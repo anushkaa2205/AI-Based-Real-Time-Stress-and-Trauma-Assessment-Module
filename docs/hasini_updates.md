@@ -148,3 +148,10 @@ Entry format:
 - **Files:** `web/src/app/api/v1/staff/cases/[id]/route.ts`, `web/src/app/api/v1/staff/alerts/[id]/ack/route.ts`, `web/src/app/api/v1/staff/interactions/[id]/claim/route.ts`, `web/src/core/referrals/service.ts` (decision function only), `web/src/core/followups/service.ts`
 - **Anushka should know:** in `referrals/service.ts` I added one import and lines inside and right after the decision transaction, away from your `isDemo → isPortal` lines. All 788 unit tests pass.
 - **Next:** the one line in `score.ts` (D5).
+
+## 2026-11-20 · H.2 (4/4) · Scoring pipeline: auto-triggered emergency support moves the stage
+- **Did:** one call in `core/pipeline/score.ts` (plus its import): `applyCaseStatus(caseDoc, …)` inside the existing transaction, just before the pipeline queues its `case.updated` events, so those events (published after commit, as before) carry the new stage. When emergency support is auto-triggered for a Critical case, the case moves to Support arranged.
+- **Decided:** as you asked in D5: fetched first (no changes to `score.ts` on `master` or `anushka`), kept to that one line, events after commit. It runs on every scored message (two small lookups by case); it only changes the stage when the facts say so.
+- **Files:** `web/src/core/pipeline/score.ts` (+2 lines)
+- **Anushka should know:** this is the only pipeline change. Typecheck, lint and all 788 unit tests pass. Not yet checked in the running app (waiting on whether my `.env.local` points to the shared database).
+- **Next:** check H.2 in the app; then H.3.

@@ -28,6 +28,7 @@ import {
 } from "@/lib/realtime/channels";
 import { Alert, Assessment, Indicator, Job, Recommendation, URGENCIES, type ActorType, type CaseDoc, type IndicatorStatus, type InteractionDoc, type Urgency } from "@/models";
 import { Types as MTypes, type HydratedDocument } from "mongoose";
+import { applyCaseStatus } from "@/core/cases/sync-status";
 
 const ID = (v: unknown) => String(v);
 const isObjectId = (s: string | null | undefined): s is string => !!s && /^[a-f0-9]{24}$/.test(s);
@@ -356,6 +357,7 @@ export async function scoreInteraction(
       ...(await raiseAlertIfNeeded(session, { caseDoc, interactionId: interaction._id, prev: prevBand, next: newBand, reason }, config, now)),
     );
   }
+  await applyCaseStatus(caseDoc, { trigger: "SCORING", actor: opts.actor, session, now: opts.now }); // H.2, D5: auto-triggered emergency support → Support arranged
   const districtId = caseDoc.districtId ? ID(caseDoc.districtId) : null;
   for (const channel of queueChannelsFor(districtId)) {
     events.push({ channel, event: "case.updated", data: caseEventData(caseDoc) });
