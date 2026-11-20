@@ -107,6 +107,7 @@ Legend: **🔒** = encrypted field, **TTL** = auto-deleted by MongoDB, **U** = u
 | `subjectId` | ObjectId → subjects | Pseudonymous victim |
 | `stateId`, `districtId` | ObjectId | Scoping for district/state roles |
 | `status` | enum | NEW → UNDER_REVIEW → ACTION_TAKEN → FOLLOW_UP_SCHEDULED → CLOSED (FR-CASE-05) |
+| `statusChangedAt` | Date | When `status` last changed, by hand or automatically (doubt D3, task H.2). The tracking page's "last updated" uses it, so it moves only when something the person can see changes. Unset until the first change. |
 | `assignedCounsellorId` | ObjectId → users | FR-CASE-02 |
 | `currentBand`, `bandRank`, `currentSvi` | enum, 0–4, 0–100 | Copied from the latest assessment for the queue |
 | `latestAssessmentId` | ObjectId → assessments | |

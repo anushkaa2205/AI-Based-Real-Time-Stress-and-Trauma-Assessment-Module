@@ -127,3 +127,10 @@ Entry format:
 - **Files:** `docs/hasini_updates.md`
 - **Anushka should know:** my branch still uses the old names (`isDemo`, `DEMO_*`, `/api/demo/track`) until you merge. Code I add that uses those names may need renaming at your merge; before H.3 or the Sample tag I will check with you first. Please send me the `.env.local` values and staff logins privately (I have not run the seed).
 - **Next:** H.2 (pull is working again); waiting on your answers about the mute button files, the D1 queue and the D6 checklist.
+
+## 2026-11-20 · H.2 (1/4) · `statusChangedAt` on the case
+- **Did:** added `statusChangedAt` (Date, optional, no index) to the case model, with the same line in `docs/models.ts` and a row in `docs/DATABASE.md` §4.1, all in this commit as you asked (D3). A stage change by hand ("Mark as", `PATCH /cases/{id}`) now sets it too.
+- **Decided:** unset until the first change (H.3 falls back to the registration date); no index (nothing queries by it).
+- **Files:** `web/src/models/case.ts`, `docs/models.ts`, `docs/DATABASE.md`, `web/src/app/api/v1/staff/cases/[id]/route.ts`
+- **Anushka should know:** my lines sit next to `status`, away from your `isDemo → isPortal` lines in the same files (trial merge: no conflict).
+- **Next:** `syncCaseStatus`.

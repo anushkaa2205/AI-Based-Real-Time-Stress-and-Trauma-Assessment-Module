@@ -21,6 +21,7 @@ const CaseSchema = new Schema(
     stateId: { type: ObjectId, ref: "State" },
     districtId: { type: ObjectId, ref: "District" },
     status: { type: String, enum: CASE_STATUSES, default: "NEW" },
+    statusChangedAt: { type: Date }, // H.2, D3: when the stage last changed (by hand or automatically); "last updated" on tracking
     assignedCounsellorId: { type: ObjectId, ref: "User" },
 
     // Denormalised from the latest assessment, for queue sorting (FR-CASE-01)

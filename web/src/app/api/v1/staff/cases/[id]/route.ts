@@ -38,6 +38,7 @@ export const PATCH = route({ auth: "staff", action: "case.review", body: CasePat
   }
   const before = { status: c.status, assigned: c.assignedCounsellorId ? String(c.assignedCounsellorId) : null };
   if (body.status) {
+    if (body.status !== c.status) c.statusChangedAt = new Date(); // D3: the person's "last updated" moves
     c.status = body.status;
     if (body.status === "CLOSED") c.closedAt = new Date();
   }
