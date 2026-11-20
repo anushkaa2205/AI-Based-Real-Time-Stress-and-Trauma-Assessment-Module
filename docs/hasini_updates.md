@@ -134,3 +134,10 @@ Entry format:
 - **Files:** `web/src/models/case.ts`, `docs/models.ts`, `docs/DATABASE.md`, `web/src/app/api/v1/staff/cases/[id]/route.ts`
 - **Anushka should know:** my lines sit next to `status`, away from your `isDemo → isPortal` lines in the same files (trial merge: no conflict).
 - **Next:** `syncCaseStatus`.
+
+## 2026-11-20 · H.2 (2/4) · `syncCaseStatus`: the case moves forward after real staff actions
+- **Did:** new `web/src/core/cases/sync-status.ts`. `syncCaseStatus(caseId, …)` (for staff actions) reads the facts (support approved or auto-triggered? follow-up scheduled?), asks `autoStatus()` (H.1) for the stage, saves it only if the case is still at the stage it read (so two people acting at once cannot overwrite each other), sets `statusChangedAt`, writes an audit entry, and returns the `case.updated` events for the caller to publish after its commit. `applyCaseStatus(caseDoc, …)` does the same on the case the scoring pipeline already holds. 12 unit tests for the pure parts (stage per event, audit entry).
+- **Decided:** new audit action `case.stage.auto` with `{fromStatus, toStatus, trigger}` only (rule 9). There is no fixed list of action names, so nothing else changes; the auditor finds them by typing the name in the existing action filter (§4.8, no new text). Unit tests have no database, so the database part is checked in the app.
+- **Files:** `web/src/core/cases/sync-status.ts` (new), `web/tests/unit/sync-status.test.ts` (new)
+- **Anushka should know:** nothing calls it yet (next two commits).
+- **Next:** call it from the five staff actions.
