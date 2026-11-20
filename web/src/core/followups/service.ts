@@ -7,6 +7,8 @@ import mongoose from "mongoose";
 import { decodeCursor, encodeCursor, type FollowUpItem } from "@/contracts/staff";
 import { record } from "@/core/audit/record";
 import { loadCaseResource } from "@/core/cases/resource";
+import { syncCaseStatus } from "@/core/cases/sync-status";
+import { publish } from "@/lib/realtime/publish";
 import { userNames, userRef } from "@/core/cases/dto";
 import { access, listScope, type PolicyUser } from "@/core/policies/rbac";
 import { ForbiddenError } from "@/core/policies/serializers";
@@ -96,6 +98,9 @@ export async function createFollowUp(
       metadata: { followUpId: ID(doc._id), channel: body.channel },
     }),
   ]);
+  // H.2: Follow-up planned, but only once support is arranged (otherwise the stage stays; plan §3.2).
+  const moved = await syncCaseStatus(loaded.caseDoc._id, { trigger: "FOLLOW_UP_SCHEDULED", seenByStaff: true, actor: { type: "USER", id: user.id }, now });
+  await publish(moved.events);
   return (await toItems([doc.toObject() as FollowUpLean]))[0]!;
 }
 

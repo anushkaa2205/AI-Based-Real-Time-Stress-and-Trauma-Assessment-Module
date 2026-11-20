@@ -4,6 +4,7 @@
  */
 import { loadAlert } from "@/core/alerts/access";
 import { record } from "@/core/audit/record";
+import { syncCaseStatus } from "@/core/cases/sync-status";
 import { ApiError } from "@/lib/problem";
 import { ONCALL, SUPERVISORS } from "@/lib/realtime/channels";
 import { publish } from "@/lib/realtime/publish";
@@ -35,5 +36,8 @@ export const POST = route({ auth: "staff", action: "alert.read" }, async ({ user
   ]);
   const data = { alertId: String(alert._id), caseId: String(alert.caseId), acknowledgedBy: { id: user.id, name: user.name }, acknowledgedAt: now.toISOString() };
   await publish([ONCALL, SUPERVISORS].map((channel) => ({ channel, event: "alert.acknowledged" as const, data })));
+  // H.2: an acknowledged alert means staff have seen the case: Registered → Being reviewed (plan §3.2).
+  const moved = await syncCaseStatus(String(alert.caseId), { trigger: "ALERT_ACKNOWLEDGED", seenByStaff: true, actor: { type: "USER", id: user.id }, now });
+  await publish(moved.events);
   return { id: String(alert._id), status: "ACKNOWLEDGED", acknowledgedAt: now.toISOString(), acknowledgedBy: { id: user.id, name: user.name } };
 });

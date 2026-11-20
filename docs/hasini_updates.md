@@ -141,3 +141,10 @@ Entry format:
 - **Files:** `web/src/core/cases/sync-status.ts` (new), `web/tests/unit/sync-status.test.ts` (new)
 - **Anushka should know:** nothing calls it yet (next two commits).
 - **Next:** call it from the five staff actions.
+
+## 2026-11-20 · H.2 (3/4) · Five staff actions move the case stage
+- **Did:** `syncCaseStatus` is called from: opening the case page (counsellor or supervisor only) → Being reviewed; acknowledging its alert → Being reviewed; an operator's "Take call" → Being reviewed; approving support (inside the existing decision transaction) → Support arranged, or Follow-up planned if one is already scheduled; scheduling a follow-up → Follow-up planned only if support is arranged. Each publishes `case.updated` after its write, so the queue, district view and operator console update live. The case page returns the new stage straight away.
+- **Decided:** a district officer opening a case does not count as "seen by staff" (the plan names counsellor or supervisor). Rejecting a proposal changes nothing. Done, missed or cancelled follow-ups and referral progress change nothing (D7).
+- **Files:** `web/src/app/api/v1/staff/cases/[id]/route.ts`, `web/src/app/api/v1/staff/alerts/[id]/ack/route.ts`, `web/src/app/api/v1/staff/interactions/[id]/claim/route.ts`, `web/src/core/referrals/service.ts` (decision function only), `web/src/core/followups/service.ts`
+- **Anushka should know:** in `referrals/service.ts` I added one import and lines inside and right after the decision transaction, away from your `isDemo → isPortal` lines. All 788 unit tests pass.
+- **Next:** the one line in `score.ts` (D5).

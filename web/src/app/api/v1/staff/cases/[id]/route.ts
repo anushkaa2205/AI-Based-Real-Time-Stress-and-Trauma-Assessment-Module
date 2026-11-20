@@ -6,6 +6,7 @@ import { CasePatchRequest } from "@/contracts/staff";
 import { record } from "@/core/audit/record";
 import { caseDetail } from "@/core/cases/detail";
 import { loadCaseResource } from "@/core/cases/resource";
+import { syncCaseStatus } from "@/core/cases/sync-status";
 import { caseEventData } from "@/core/pipeline/score";
 import { ApiError } from "@/lib/problem";
 import { queueChannelsFor } from "@/lib/realtime/channels";
@@ -17,6 +18,14 @@ export const GET = route({ auth: "staff", action: "case.read" }, async ({ user, 
   const loaded = await loadCaseResource(String(params.id));
   authorize("case.read", loaded.resource);
   await record({ actorType: "USER", actorId: user.id, action: "case.view", entityType: "case", entityId: String(loaded.caseDoc._id) });
+  // H.2: a counsellor or supervisor opening the case moves it to Being reviewed (plan §3.2).
+  if (user.role === "COUNSELLOR" || user.role === "NHAA_SUPERVISOR") {
+    const moved = await syncCaseStatus(loaded.caseDoc._id, { trigger: "CASE_OPENED", seenByStaff: true, actor: { type: "USER", id: user.id } });
+    if (moved.changed) {
+      await publish(moved.events);
+      return caseDetail(user, await loadCaseResource(String(loaded.caseDoc._id)));
+    }
+  }
   return caseDetail(user, loaded);
 });
 

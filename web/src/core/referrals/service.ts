@@ -16,6 +16,7 @@ import {
 } from "@/contracts/staff";
 import { record } from "@/core/audit/record";
 import { recommendationDto, userNames } from "@/core/cases/dto";
+import { syncCaseStatus } from "@/core/cases/sync-status";
 import { access, listScope, type PolicyResource, type PolicyUser } from "@/core/policies/rbac";
 import { ForbiddenError, serializeReferral } from "@/core/policies/serializers";
 import { ApiError } from "@/lib/problem";
@@ -192,6 +193,7 @@ export async function decideRecommendation(user: PolicyUser & { name: string }, 
     };
   }
 
+  let stageEvents: OutboundEvent[] = []; // H.2: published after the commit below
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
@@ -219,10 +221,14 @@ export async function decideRecommendation(user: PolicyUser & { name: string }, 
         },
         session,
       );
+      // H.2: approved support moves the case to Support arranged (or Follow-up planned), in this transaction.
+      const moved = await syncCaseStatus(rec.caseId, { trigger: "SUPPORT_DECIDED", seenByStaff: true, actor: { type: "USER", id: user.id }, session, now });
+      stageEvents = moved.events;
     });
   } finally {
     await session.endSession();
   }
+  await publish(stageEvents);
 
   if (referralInsert) {
     referralDoc = referralInsert as unknown as ReferralDocLike;
