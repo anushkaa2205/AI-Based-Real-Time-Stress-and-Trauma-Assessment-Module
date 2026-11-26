@@ -1,0 +1,101 @@
+/** Staff shifts service, pure parts (task A.2, FR-CASE-02; docs/hasini_allocation.md §2, §5.1). */
+import { describe, expect, it } from "vitest";
+import { ExceptionCreate, ExtendRequest, PutPatternsRequest } from "@/contracts/shifts";
+import { checkNewException, myShiftView, windowDto, type ExistingException } from "@/core/shifts/service";
+import { indiaMidnight, windowsFor, type ShiftPatternInput } from "@/core/shifts/times";
+import { can, type PolicyUser } from "@/core/policies/rbac";
+import { ROLES, type Role } from "@/models/enums";
+
+const at = (date: string, hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return new Date(indiaMidnight(date).getTime() + (h! * 60 + m!) * 60_000);
+};
+const MON = "2026-11-30";
+const TUE = "2026-12-01";
+const morning: ShiftPatternInput[] = [{ shift: "MORNING", weekdays: [0, 1, 2, 3, 4, 5, 6], validFrom: "2026-01-01" }];
+
+describe("checkNewException", () => {
+  it("accepts leave, a change and a valid extra shift on an empty day", () => {
+    expect(checkNewException({ kind: "LEAVE", date: MON }, [])).toEqual({ ok: true });
+    expect(checkNewException({ kind: "CHANGE", date: MON, shift: "EVENING" }, [])).toEqual({ ok: true });
+    expect(checkNewException({ kind: "EXTRA", date: MON, start: at(MON, "22:00"), end: at(TUE, "02:00") }, [])).toEqual({ ok: true });
+  });
+  it("refuses the same change twice on a date", () => {
+    const existing: ExistingException[] = [{ kind: "CHANGE", date: MON, shift: "EVENING" }];
+    expect(checkNewException({ kind: "CHANGE", date: MON, shift: "EVENING" }, existing)).toMatchObject({ ok: false, code: "SHIFT_CONFLICT" });
+  });
+  it("refuses leave when the whole date is already leave, but allows a different date", () => {
+    const existing: ExistingException[] = [{ kind: "LEAVE", date: MON }];
+    expect(checkNewException({ kind: "LEAVE", date: MON, shift: "MORNING" }, existing)).toMatchObject({ ok: false, code: "SHIFT_CONFLICT" });
+    expect(checkNewException({ kind: "LEAVE", date: TUE }, existing)).toEqual({ ok: true });
+  });
+  it("refuses an extra shift that is backwards, too long, or starts on another date", () => {
+    expect(checkNewException({ kind: "EXTRA", date: MON, start: at(MON, "10:00"), end: at(MON, "09:00") }, [])).toMatchObject({ ok: false, code: "VALIDATION_FAILED" });
+    expect(checkNewException({ kind: "EXTRA", date: MON, start: at(MON, "06:00"), end: at(MON, "18:30") }, [])).toMatchObject({ ok: false, code: "VALIDATION_FAILED" });
+    expect(checkNewException({ kind: "EXTRA", date: MON, start: at(TUE, "01:00"), end: at(TUE, "03:00") }, [])).toMatchObject({ ok: false, code: "VALIDATION_FAILED" });
+    expect(checkNewException({ kind: "EXTRA", date: MON }, [])).toMatchObject({ ok: false, code: "VALIDATION_FAILED" });
+  });
+  it("refuses an extra shift overlapping another one, allows one right after", () => {
+    const existing: ExistingException[] = [{ kind: "EXTRA", date: MON, start: at(MON, "18:00"), end: at(MON, "20:00") }];
+    expect(checkNewException({ kind: "EXTRA", date: MON, start: at(MON, "19:00"), end: at(MON, "21:00") }, existing)).toMatchObject({ ok: false, code: "SHIFT_CONFLICT" });
+    expect(checkNewException({ kind: "EXTRA", date: MON, start: at(MON, "20:00"), end: at(MON, "21:00") }, existing)).toEqual({ ok: true });
+  });
+});
+
+describe("myShiftView", () => {
+  it("inside a shift: current window, cover end, not ended", () => {
+    const w = windowsFor(morning, [], at(MON, "10:00"));
+    const v = myShiftView(w, true, true, at(MON, "10:00"));
+    expect(v.current).toMatchObject({ shift: "MORNING", date: MON });
+    expect(v.coverEnd).toBe(at(MON, "14:30").toISOString());
+    expect(v).toMatchObject({ windDown: false, canExtend: false, ended: false, hasPattern: true });
+  });
+  it("in the last 30 minutes: wind-down and may extend", () => {
+    const v = myShiftView(windowsFor(morning, [], at(MON, "14:10")), true, true, at(MON, "14:10"));
+    expect(v).toMatchObject({ windDown: true, canExtend: true });
+  });
+  it("after the shift while still on duty: ended, with the next start", () => {
+    const v = myShiftView(windowsFor(morning, [], at(MON, "15:00")), true, true, at(MON, "15:00"));
+    expect(v).toMatchObject({ current: null, coverEnd: null, ended: true });
+    expect(v.next).toBe(at(TUE, "06:00").toISOString());
+  });
+  it("off shift and off duty: not ended; no pattern: no next start", () => {
+    expect(myShiftView(windowsFor(morning, [], at(MON, "15:00")), false, true, at(MON, "15:00")).ended).toBe(false);
+    expect(myShiftView([], false, false, at(MON, "15:00"))).toMatchObject({ next: null, hasPattern: false, ended: false });
+  });
+  it("windowDto gives ISO times", () => {
+    const [w] = windowsFor(morning, [], at(MON, "10:00")).filter((x) => x.date === MON);
+    expect(windowDto(w!)).toEqual({ shift: "MORNING", date: MON, start: at(MON, "06:00").toISOString(), end: at(MON, "14:30").toISOString(), extendedBy: 0 });
+  });
+});
+
+describe("contracts", () => {
+  it("extend: 30 or 60 minutes and a reason of 5–200 characters", () => {
+    expect(ExtendRequest.safeParse({ minutes: 30, reason: "finishing a call" }).success).toBe(true);
+    expect(ExtendRequest.safeParse({ minutes: 45, reason: "finishing a call" }).success).toBe(false);
+    expect(ExtendRequest.safeParse({ minutes: 60, reason: "ok" }).success).toBe(false);
+  });
+  it("patterns: weekdays 0–6, dates as YYYY-MM-DD, end not before start", () => {
+    expect(PutPatternsRequest.safeParse({ patterns: [{ shift: "MORNING", weekdays: [1, 2], validFrom: MON }] }).success).toBe(true);
+    expect(PutPatternsRequest.safeParse({ patterns: [{ shift: "MORNING", weekdays: [7], validFrom: MON }] }).success).toBe(false);
+    expect(PutPatternsRequest.safeParse({ patterns: [{ shift: "MORNING", weekdays: [1], validFrom: TUE, validTo: MON }] }).success).toBe(false);
+    expect(PutPatternsRequest.safeParse({ patterns: [{ shift: "LUNCH", weekdays: [1], validFrom: MON }] }).success).toBe(false);
+  });
+  it("exceptions: a supervisor cannot create an EXTENSION; an extra shift needs times and a reason", () => {
+    const userId = "6aff27710542c5ad231f3e07";
+    expect(ExceptionCreate.safeParse({ kind: "EXTENSION", userId, date: MON, shift: "MORNING", minutes: 30 }).success).toBe(false);
+    expect(ExceptionCreate.safeParse({ kind: "EXTRA", userId, date: MON, start: at(MON, "22:00").toISOString(), end: at(TUE, "02:00").toISOString(), reason: "covering for Ravi" }).success).toBe(true);
+    expect(ExceptionCreate.safeParse({ kind: "EXTRA", userId, date: MON }).success).toBe(false);
+    expect(ExceptionCreate.safeParse({ kind: "CHANGE", userId, date: MON }).success).toBe(false);
+  });
+});
+
+describe("who may use the shift API", () => {
+  const u = (role: Role): PolicyUser => ({ id: "u1", role, districtId: "d1", stateId: "s1" });
+  it("only the supervisor manages the rota, extra shifts and coverage; a counsellor gets 403 on /shifts/*", () => {
+    for (const role of ROLES) expect(can(u(role), "shift.manage")).toBe(role === "NHAA_SUPERVISOR");
+  });
+  it("counsellors, operators and supervisors see and extend their own shift; nobody else", () => {
+    for (const role of ROLES) expect(can(u(role), "shift.self")).toBe(role === "COUNSELLOR" || role === "OPERATOR" || role === "NHAA_SUPERVISOR");
+  });
+});

@@ -29,6 +29,8 @@ const MATRIX: Record<Action, string> = {
   "referral.update": "- F - C C C - - - -",
   "alert.read": "F F F C - - - - - -",
   "followup.manage": "- F F C - - - - - -",
+  "shift.self": "F F F - - - - - - -",
+  "shift.manage": "- F - - - - - - - -",
   "analytics.read": "- F - C - - C F - -",
   "identity.read": "- F C - - - - - - -",
   "scoringConfig.read": "- - - - - - - - F F",

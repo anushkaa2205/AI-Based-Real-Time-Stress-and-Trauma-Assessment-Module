@@ -722,3 +722,43 @@ export type CaseDoc = InferSchemaType<typeof CaseSchema> & { _id: Types.ObjectId
 export type InteractionDoc = InferSchemaType<typeof InteractionSchema> & { _id: Types.ObjectId };
 export type IndicatorDoc = InferSchemaType<typeof IndicatorSchema> & { _id: Types.ObjectId };
 export type AssessmentDoc = InferSchemaType<typeof AssessmentSchema> & { _id: Types.ObjectId };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Staff shifts (task A.2, FR-CASE-02; hasini_allocation.md §2, DATABASE.md §4.7a)
+// India time; a night shift belongs to the date it starts. Reasons are staff wording, never case text.
+// ─────────────────────────────────────────────────────────────────────────────
+export const SHIFTS = ["MORNING", "EVENING", "NIGHT"] as const;
+export const SHIFT_EXCEPTION_KINDS = ["LEAVE", "CHANGE", "EXTRA", "EXTENSION"] as const;
+
+const ShiftPatternSchema = new Schema(
+  {
+    userId: { type: ObjectId, ref: "User", required: true },
+    shift: { type: String, enum: SHIFTS, required: true },
+    weekdays: { type: [Number], required: true }, // 0 = Sunday … 6, of the date the shift starts
+    validFrom: { type: String, required: true }, // India date "YYYY-MM-DD"
+    validTo: { type: String },
+    createdById: { type: ObjectId, ref: "User" },
+  },
+  base,
+);
+ShiftPatternSchema.index({ userId: 1, validFrom: 1 });
+
+const ShiftExceptionSchema = new Schema(
+  {
+    userId: { type: ObjectId, ref: "User", required: true },
+    date: { type: String, required: true }, // India date
+    kind: { type: String, enum: SHIFT_EXCEPTION_KINDS, required: true },
+    shift: { type: String, enum: SHIFTS },
+    start: Date, // EXTRA
+    end: Date, // EXTRA (≤ 12 h)
+    minutes: Number, // EXTENSION: 30 or 60
+    reason: { type: String, maxlength: 200 },
+    createdById: { type: ObjectId, ref: "User" },
+  },
+  base,
+);
+ShiftExceptionSchema.index({ userId: 1, date: 1 });
+ShiftExceptionSchema.index({ userId: 1, date: 1, shift: 1 }, { unique: true, partialFilterExpression: { kind: "EXTENSION" } });
+
+export const ShiftPattern = getModel("ShiftPattern", ShiftPatternSchema, "shift_patterns");
+export const ShiftException = getModel("ShiftException", ShiftExceptionSchema, "shift_exceptions");

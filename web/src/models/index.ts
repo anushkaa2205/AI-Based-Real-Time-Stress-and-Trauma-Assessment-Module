@@ -16,6 +16,8 @@ import { RateLimit } from "./rate-limit";
 import { Recommendation } from "./recommendation";
 import { Referral } from "./referral";
 import { ScoringConfig } from "./scoring-config";
+import { ShiftException } from "./shift-exception";
+import { ShiftPattern } from "./shift-pattern";
 import { State } from "./state";
 import { StoredAudio } from "./stored-audio";
 import { Subject } from "./subject";
@@ -45,6 +47,8 @@ export {
   Recommendation,
   Referral,
   ScoringConfig,
+  ShiftException,
+  ShiftPattern,
   State,
   StoredAudio,
   Subject,
@@ -67,6 +71,8 @@ export const ASSESS_MODELS = [
   Indicator,
   Assessment,
   ScoringConfig,
+  ShiftException,
+  ShiftPattern,
   CaseNote,
   Recommendation,
   Referral,

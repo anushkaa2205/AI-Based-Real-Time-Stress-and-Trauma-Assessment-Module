@@ -1,0 +1,73 @@
+/**
+ * Staff shifts API contracts (task A.2, FR-CASE-02; docs/hasini_allocation.md §5.1, API_CONTRACTS §5.1a).
+ * Times are ISO instants; dates are India dates "YYYY-MM-DD"; reasons are staff wording, never case text.
+ */
+import { z } from "zod";
+import { SHIFTS } from "@/models/enums";
+import { ObjectIdStr, Role } from "./common";
+
+export const IndiaDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date YYYY-MM-DD");
+export const Shift = z.enum(SHIFTS);
+const Reason = z.string().trim().min(5, "give a reason of at least 5 characters").max(200);
+
+export const ShiftWindowDto = z.object({
+  shift: z.union([Shift, z.literal("EXTRA")]),
+  date: IndiaDate,
+  start: z.string(),
+  end: z.string(),
+  extendedBy: z.number(),
+});
+export type ShiftWindowDto = z.infer<typeof ShiftWindowDto>;
+
+/** GET /me/shift */
+export const MyShiftDto = z.object({
+  current: ShiftWindowDto.nullable(),
+  /** end of continuous cover (handovers count as one), when on shift */
+  coverEnd: z.string().nullable(),
+  next: z.string().nullable(),
+  windDown: z.boolean(),
+  canExtend: z.boolean(),
+  /** on duty but no longer inside a shift: "Your shift has ended" */
+  ended: z.boolean(),
+  hasPattern: z.boolean(),
+});
+export type MyShiftDto = z.infer<typeof MyShiftDto>;
+
+/** POST /me/shift/extend */
+export const ExtendRequest = z.object({ minutes: z.union([z.literal(30), z.literal(60)]), reason: Reason });
+
+export const ShiftPatternItem = z
+  .object({
+    shift: Shift,
+    weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+    validFrom: IndiaDate,
+    validTo: IndiaDate.nullable().optional(),
+  })
+  .refine((p) => !p.validTo || p.validTo >= p.validFrom, { message: "validTo must not be before validFrom" });
+
+/** PUT /shifts/patterns/{userId}: replaces the person's weekly pattern */
+export const PutPatternsRequest = z.object({ patterns: z.array(ShiftPatternItem).max(21) });
+export const PatternsQuery = z.object({ userId: ObjectIdStr.optional() });
+
+/** POST /shifts/exceptions (EXTENSION is made through /me/shift/extend only) */
+export const ExceptionCreate = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("LEAVE"), userId: ObjectIdStr, date: IndiaDate, shift: Shift.optional() }),
+  z.object({ kind: z.literal("CHANGE"), userId: ObjectIdStr, date: IndiaDate, shift: Shift }),
+  z.object({ kind: z.literal("EXTRA"), userId: ObjectIdStr, date: IndiaDate, start: z.iso.datetime({ offset: true }), end: z.iso.datetime({ offset: true }), reason: Reason }),
+]);
+export type ExceptionCreate = z.infer<typeof ExceptionCreate>;
+export const ExceptionsQuery = z.object({ from: IndiaDate, to: IndiaDate, userId: ObjectIdStr.optional() });
+
+export const CoverageQuery = z.object({ date: IndiaDate });
+
+/** GET /shifts/staff: the people the supervisor plans for */
+export const ShiftStaffItem = z.object({
+  id: z.string(),
+  name: z.string(),
+  role: Role,
+  languages: z.array(z.string()),
+  isOnDuty: z.boolean(),
+  current: ShiftWindowDto.nullable(),
+  hasPattern: z.boolean(),
+});
+export type ShiftStaffItem = z.infer<typeof ShiftStaffItem>;

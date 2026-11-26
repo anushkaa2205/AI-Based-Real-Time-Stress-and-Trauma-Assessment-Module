@@ -209,6 +209,26 @@ Base: `/api/v1/staff`. Auth.js session. Responses shaped by role (§4).
 | `GET` | `/me` | → `200 { id, name, role, districtId, stateId, languages, isOnDuty }` |
 | `PATCH` | `/me/duty` | `{ isOnDuty: boolean }` → `200` (alert routing, FR-ALR-01) |
 
+### 5.1a Staff shifts (task A.2, FR-CASE-02; `hasini_allocation.md` §2, §5.1)
+
+Contracts: `web/src/contracts/shifts.ts`. Dates are India dates `YYYY-MM-DD`; times are ISO instants. `Window = { shift: MORNING|EVENING|NIGHT|"EXTRA", date, start, end, extendedBy }`.
+
+| Method | Path | Permission | Body → Response |
+|---|---|---|---|
+| `GET` | `/me/shift` | `shift.self` | → `200 { current: Window\|null, coverEnd, next, windDown, canExtend, ended, hasPattern }` |
+| `POST` | `/me/shift/extend` | `shift.self` | `{ minutes: 30\|60, reason (5–200) }` → `200` (as `/me/shift`); once per shift, only in its last 30 min, else `409 EXTEND_NOT_ALLOWED`. Audited `shift.extend` |
+| `GET` | `/shifts/patterns?userId=` | `shift.manage` | → `200 { items: [{ id, userId, shift, weekdays[], validFrom, validTo }] }` |
+| `PUT` | `/shifts/patterns/{userId}` | `shift.manage` | `{ patterns: [{ shift, weekdays[0–6], validFrom, validTo? }] }` → `200 { items }` (replaces the person's pattern; counsellors, operators, supervisors only). Audited `shift.pattern.set` |
+| `GET` | `/shifts/exceptions?from=&to=&userId=` | `shift.manage` | → `200 { items: [{ id, userId, date, kind, shift, start, end, minutes, reason }] }` |
+| `POST` | `/shifts/exceptions` | `shift.manage` | `{ kind: LEAVE, userId, date, shift? }` \| `{ kind: CHANGE, userId, date, shift }` \| `{ kind: EXTRA, userId, date, start, end, reason }` → `200` item; clash → `409 SHIFT_CONFLICT`. Audited `shift.exception` / `shift.extra` |
+| `DELETE` | `/shifts/exceptions/{id}` | `shift.manage` | → `204`. Audited `shift.exception.delete` |
+| `GET` | `/shifts/coverage?date=` | `shift.manage` | → `200 { date, hours: [{ hour, counsellors, operators, supervisors, languages: {en,hi,mr,ta,bn}, gaps: [{kind: FEW_COUNSELLORS\|LANGUAGE\|NO_SUPERVISOR, …}] }] }` |
+| `GET` | `/shifts/staff` | `shift.manage` | → `200 { items: [{ id, name, role, languages, isOnDuty, current: Window\|null, hasPattern }] }` |
+
+**Permissions** (rows to add to the §4 matrix; Anushka's OK, doubt AL-D1): `shift.self`: OPERATOR, NHAA_SUPERVISOR, COUNSELLOR. `shift.manage`: NHAA_SUPERVISOR only.
+
+**New error codes** (to add to §9): `OFF_SHIFT` 409 (switching on duty outside a shift, task A.3), `EXTEND_NOT_ALLOWED` 409, `SHIFT_CONFLICT` 409.
+
 ### 5.2 Case queue and detail
 #### `GET /cases`
 Query: `status` (multi), `band` (multi), `districtId`, `assignedTo=me|unassigned|<id>`, `channel`, `language`, `from`, `to`, `docket` (docket number or its start, case-insensitive), `limit`, `cursor`.
