@@ -66,7 +66,7 @@
   - `CHANGE`: a different shift that date (swaps are two `CHANGE`s, one per person).
   - `EXTRA`: an extra window with exact start and end (≤ 12 h), e.g. "today 22:00–02:00, covering for Ravi". Audited (`shift.extra`).
 - **Extension** (by the staff member, not the supervisor): once per shift, only in its last 30 minutes, +30 or +60 minutes, reason 5–200 characters. Audited (`shift.extend`). Stored as an exception of kind `EXTENSION`.
-- **New staff** created by the admin have no pattern until the supervisor gives them one (doubt **AL-D7**: until then they cannot go on duty).
+- **People with no schedule** (no weekly pattern), for example staff the admin has just created, are **not limited by shifts**: their duty switch works as before, at any time (AL-D7, AL-D21, Hasini 26 Nov 2026). The rules below apply only once the supervisor gives someone a pattern.
 
 The **effective windows** of a person around `now` = pattern shifts for the dates around now − `LEAVE`, replaced by `CHANGE`, plus `EXTRA`, with `EXTENSION` added to the end of the shift it extends. Overlapping windows are merged.
 
@@ -74,7 +74,7 @@ The **effective windows** of a person around `now` = pattern shifts for the date
 
 | Moment | Switch | What the person sees |
 |---|---|---|
-| Outside every effective window | **Off and disabled** (server returns `OFF_SHIFT`, see §5.3) | "Your next shift starts at 14:00" (or "No shift planned. Ask your supervisor.") |
+| Has a schedule, outside every effective window | **Off and disabled** (server returns `OFF_SHIFT`, see §5.3) | "Your next shift starts at 14:00" (or "No shift planned. Ask your supervisor.") |
 | Inside a window | Enabled; switching on is by hand | "Evening shift · until 22:30" |
 | Last 30 minutes (wind-down) | Still on; **no new cases** | "Shift ends at 22:30 · Extend" (button, once) |
 | Shift over, nothing in hand | Switched **off automatically** (audit `staff.duty`, reason `SHIFT_END`) | "Your shift has ended" |
@@ -130,7 +130,7 @@ export function chooseCounsellor(c: CaseFacts, candidates: readonly Candidate[],
 
 `random(n)` returns an integer in `[0, n)`. Production passes Node's built-in `crypto.randomInt`; tests pass a fixed function. No new dependency.
 
-**Step 1: filters** (all must pass): role `COUNSELLOR`, `isActive`, `isOnDuty`, inside an effective window **and** not in its last `windDownMin` (30) minutes, `openCases < maxOpenCases` (5), not in `excludeCounsellorIds`, and speaks `language`. If nobody passes the language filter, run the filters again with `fallbackLanguages` (`hi`, `en`) and mark the match `FALLBACK`. A case with no language skips the language filter. If still nobody: no assignment, with the most specific reason.
+**Step 1: filters** (all must pass): role `COUNSELLOR`, `isActive`, `isOnDuty`, inside an effective window **and** not in its last `windDownMin` (30) minutes (a counsellor with **no schedule** counts as inside a shift while on duty, AL-D21), `openCases < maxOpenCases` (5), not in `excludeCounsellorIds`, and speaks `language`. If nobody passes the language filter, run the filters again with `fallbackLanguages` (`hi`, `en`) and mark the match `FALLBACK`. A case with no language skips the language filter. If still nobody: no assignment, with the most specific reason.
 
 **Step 2: tie-breakers**, in order; stop at the first that leaves exactly one:
 
@@ -392,7 +392,7 @@ Indexes `{counsellorId: 1, at: -1}` (today's count, last assignment), `{caseId: 
 | AL-D4 | Allocation limits in `scoring_configs.allocationPolicy` (versioned, audited, admin-activated), not a new settings collection | Yes: same place and flow as `alertPolicy`. |
 | AL-D5 | `users.openCaseCount` is never updated. Leave it unused (open cases counted by query) or remove it? | Leave it now; remove in a later clean-up. |
 | AL-D6 | Continuity across **different** dockets (same person, new docket) would need `subject_identities.phoneHash`, i.e. reading the PII database for routing. Do it? | No. Continuity only within the same docket. |
-| AL-D7 | A newly created counsellor/operator/supervisor has no rota. Can they go on duty? | No, until the supervisor gives them a pattern (the switch says "No shift planned. Ask your supervisor."). |
+| AL-D7 | A newly created counsellor/operator/supervisor has no rota. Can they go on duty? | **Yes (Hasini, 26 Nov 2026):** people with no schedule switch on and off as before; the shift check applies only to people who have been given a pattern (AL-D21). |
 | AL-D8 | End of shift with work in hand: what counts as "in hand", and is there a hard stop? | Operator: an `ACTIVE` claimed interaction. Counsellor: an assigned case opened in the last 15 min that still has an `ACTIVE` interaction. Hard stop at end + 2 h. |
 | AL-D9 | Telling the supervisor that nobody could be assigned: new real-time event `allocation.unassigned` on the supervisors' channel (API_CONTRACTS §7), or only a tag and a count from the existing `case.updated`? | New event: supervisors need to know at once (it is a staffing gap). |
 | AL-D10 | Supervisors get shifts. Do they also get the duty switch (today only counsellors and operators)? | Yes, so coverage and escalation match who is really there. Alerts still go to the supervisors' channel as today. |
@@ -406,7 +406,7 @@ Indexes `{counsellorId: 1, at: -1}` (today's count, last assignment), `{caseId: 
 | AL-D18 | Counsellors stop joining the queue channels (their `case.updated` events carry every case's docket, band and SVI). Their queue listens on `private-user-{id}`, where `case.updated` for their own cases and a new `case.assigned` / `case.unassigned` event are published. New events in API_CONTRACTS §7. | Yes. |
 | AL-D19 | Samples: each seeded counsellor must see at least 2 cases. 6 counsellors × 2 = 12, but §5.1 has 8 samples, with S2 meant to stay unassigned. | Add S9–S13 (synthetic, calm), assign 12 samples two per counsellor; S2 stays unassigned for the supervisor's pool. |
 | AL-D20 | `API_CONTRACTS.md` §4 (authorisation matrix) changes for COUNSELLOR rows, and `hasini_portals.md` §7 said "no permission changes" | Update the matrix in the same commit as each `rbac.ts` change; this plan supersedes §7 for these rules. |
-| AL-D21 | **Transition rule for the duty switch.** No rota exists yet (shared database included). If the switch refused everyone without a shift (AL-D7) from the day A.3 merges, every counsellor, operator and supervisor would be locked out of going on duty. | The shift check applies only once at least one `shift_patterns` record exists anywhere; before that the switch works as today. Turning shifts on = the supervisor saving the first rota (or `seed:shifts`). |
+| AL-D21 | **Who the shift check applies to.** No rota exists yet (shared database included); refusing everyone without a shift would lock all staff out of going on duty. | **Only people with a schedule (Hasini, 26 Nov 2026):** someone with no weekly pattern at all is let through as now; someone with a pattern may switch on only inside one of their windows (pattern, extra shift or extension). A counsellor with no schedule counts as inside a shift for allocation while on duty. |
 
 ---
 
@@ -422,7 +422,7 @@ Tick each one here when it is done (`[x]`, date, one line). Do not start a task 
   *Done when:* tests pass with full coverage: each shift's window, night shift crossing midnight (Mon 22:00 → Tue 06:30, and a query at Tue 03:00 finds Monday's night shift), overlaps merged, leave, change, swap, extra shift, extension (only in the last 30 min, once), wind-down, `nextShiftStart` across a week end, India date at 23:59 and 00:01.
 - [x] **A.2 Rota data and API** (needs AL-D1, AL-D3). 2026-11-26: done (2 models, 8 routes, `shift.self`/`shift.manage`, 3 error codes, docs; 30 tests). Models, contracts, `core/shifts/service.ts`, the `/shifts/*` and `/me/shift*` routes, `DATABASE.md`, `docs/models.ts`, `API_CONTRACTS.md`.
   *Done when:* unit tests pass; extra and extend write audit entries with ids only; a counsellor calling `/shifts/*` gets 403.
-- [x] **A.3 Duty switch follows the shift** (needs AL-D7, AL-D10). 2026-11-26: done in code and unit tests (server refuses `OFF_SHIFT`, switch shows the shift and extend, supervisors get the switch, transition rule AL-D21); **not yet checked in the app** (needs a private database: one test pattern would switch shifts on for everyone on the shared one). Server refuses `OFF_SHIFT`; switch shows current/next shift; Extend in wind-down.
+- [x] **A.3 Duty switch follows the shift** (needs AL-D7, AL-D10). 2026-11-26: done in code and unit tests (server refuses `OFF_SHIFT`, switch shows the shift and extend, supervisors get the switch, rule AL-D21: only people with a schedule are checked); not yet checked in the app (a test pattern affects only the person it is given to). Server refuses `OFF_SHIFT`; switch shows current/next shift; Extend in wind-down.
   *Done when:* outside a shift the switch is disabled and `PATCH /me/duty` returns 409; inside it switches on; extend works once in the last 30 minutes.
 - [ ] **A.4 Rota editor and coverage strip** (needs A.2). `/rota`, nav entry, `rota-editor.tsx`, `coverage-strip.tsx`.
   *Done when:* checked in the browser at 1280 px and 375 px; gaps show red with a written label; `npm run e2e -- accessibility` passes.
@@ -456,7 +456,7 @@ On 26 Nov 2026 Hasini decided to go ahead with every suggested answer in section
 | AL-D4 | 2026-11-26 | Where the limits live | `scoring_configs.allocationPolicy` | | |
 | AL-D5 | 2026-11-26 | `openCaseCount` | Left unused | | |
 | AL-D6 | 2026-11-26 | Continuity across dockets | No; same docket only | | |
-| AL-D7 | 2026-11-26 | New staff with no rota | Cannot go on duty until given a pattern | | |
+| AL-D7 | 2026-11-26 | New staff with no rota | Not limited: switch works as before (changed with AL-D21) | | |
 | AL-D8 | 2026-11-26 | Work in hand at shift end | Operator: active claimed call; counsellor: assigned case opened in the last 15 min with an active interaction; hard stop end + 2 h | | |
 | AL-D9 | 2026-11-26 | Telling supervisors | New event `allocation.unassigned` on the supervisors' channel | | |
 | AL-D10 | 2026-11-26 | Duty switch for supervisors | Yes | | |
@@ -470,7 +470,7 @@ On 26 Nov 2026 Hasini decided to go ahead with every suggested answer in section
 | AL-D18 | 2026-11-26 | Counsellors off the queue channels | Personal channel `private-user-{id}`; new `case.assigned` / `case.unassigned` events | | |
 | AL-D19 | 2026-11-26 | Samples per counsellor | Add S9–S13; 12 assigned two per counsellor; S2 unassigned | | |
 | AL-D20 | 2026-11-26 | Authorisation matrix | `API_CONTRACTS.md` §4 updated with each `rbac.ts` change | | |
-| AL-D21 | 2026-11-26 | Duty-switch transition rule | Shift check only once any rota pattern exists (Claude found the lock-out risk while building A.3; Hasini to confirm) | | |
+| AL-D21 | 2026-11-26 | Who the shift check applies to | Only people with a weekly pattern; no pattern = let through as now (Hasini) | | |
 
 ---
 

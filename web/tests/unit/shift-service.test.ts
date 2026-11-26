@@ -100,43 +100,45 @@ describe("who may use the shift API", () => {
   });
 });
 
-describe("checkGoOnDuty (task A.3, §2.3)", () => {
-  const rota = { rotaInUse: true };
+describe("checkGoOnDuty (task A.3, §2.3; AL-D21: only people with a schedule are checked)", () => {
+  const scheduled = { hasPattern: true };
 
-  it("inside the shift: may switch on", () => {
-    expect(checkGoOnDuty("COUNSELLOR", windowsFor(morning, [], at(MON, "10:00")), rota, at(MON, "10:00"))).toEqual({ ok: true });
+  it("scheduled, inside the shift: may switch on", () => {
+    expect(checkGoOnDuty("COUNSELLOR", windowsFor(morning, [], at(MON, "10:00")), scheduled, at(MON, "10:00"))).toEqual({ ok: true });
   });
-  it("outside the shift: refused with the next start", () => {
-    expect(checkGoOnDuty("COUNSELLOR", windowsFor(morning, [], at(MON, "20:00")), rota, at(MON, "20:00"))).toEqual({ ok: false, code: "OFF_SHIFT", next: at(TUE, "06:00") });
+  it("scheduled, outside the shift: refused with the next start", () => {
+    expect(checkGoOnDuty("COUNSELLOR", windowsFor(morning, [], at(MON, "20:00")), scheduled, at(MON, "20:00"))).toEqual({ ok: false, code: "OFF_SHIFT", next: at(TUE, "06:00") });
   });
-  it("no pattern at all (AL-D7): refused, with no next start", () => {
-    expect(checkGoOnDuty("OPERATOR", [], rota, at(MON, "10:00"))).toEqual({ ok: false, code: "OFF_SHIFT", next: null });
+  it("scheduled, but on leave with nothing else planned in view: refused, no next start", () => {
+    expect(checkGoOnDuty("OPERATOR", [], scheduled, at(MON, "10:00"))).toEqual({ ok: false, code: "OFF_SHIFT", next: null });
   });
-  it("every shift role is checked: counsellor, operator and supervisor", () => {
-    for (const role of ["COUNSELLOR", "OPERATOR", "NHAA_SUPERVISOR"] as const) expect(checkGoOnDuty(role, [], rota, at(MON, "10:00")).ok).toBe(false);
+  it("every shift role with a schedule is checked: counsellor, operator and supervisor", () => {
+    for (const role of ["COUNSELLOR", "OPERATOR", "NHAA_SUPERVISOR"] as const) expect(checkGoOnDuty(role, [], scheduled, at(MON, "10:00")).ok).toBe(false);
+  });
+  it("no schedule at all: switches on as before, at any time, for every shift role", () => {
+    for (const role of ["COUNSELLOR", "OPERATOR", "NHAA_SUPERVISOR"] as const) {
+      expect(checkGoOnDuty(role, [], { hasPattern: false }, at(MON, "03:00"))).toEqual({ ok: true });
+      expect(checkGoOnDuty(role, [], { hasPattern: false }, at(MON, "20:00"))).toEqual({ ok: true });
+    }
   });
   it("roles without shifts are never blocked", () => {
-    for (const role of ROLES.filter((r) => r !== "COUNSELLOR" && r !== "OPERATOR" && r !== "NHAA_SUPERVISOR")) expect(checkGoOnDuty(role, [], rota, at(MON, "10:00")).ok).toBe(true);
+    for (const role of ROLES.filter((r) => r !== "COUNSELLOR" && r !== "OPERATOR" && r !== "NHAA_SUPERVISOR")) expect(checkGoOnDuty(role, [], scheduled, at(MON, "10:00")).ok).toBe(true);
   });
-  it("transition rule (AL-D21): while no rota exists anywhere, nobody is blocked", () => {
-    expect(checkGoOnDuty("COUNSELLOR", [], { rotaInUse: false }, at(MON, "20:00"))).toEqual({ ok: true });
-  });
-  it("an extension keeps the person inside their shift", () => {
+  it("an extension keeps a scheduled person inside their shift", () => {
     const w = windowsFor(morning, [{ date: MON, kind: "EXTENSION", shift: "MORNING", minutes: 60 }], at(MON, "15:00"));
-    expect(checkGoOnDuty("COUNSELLOR", w, rota, at(MON, "15:00")).ok).toBe(true);
+    expect(checkGoOnDuty("COUNSELLOR", w, scheduled, at(MON, "15:00")).ok).toBe(true);
   });
   it("an extra shift (today 22:00–02:00) lets a morning person go on duty at 23:00", () => {
     const w = windowsFor(morning, [{ date: MON, kind: "EXTRA", start: at(MON, "22:00"), end: at(TUE, "02:00") }], at(MON, "23:00"));
-    expect(checkGoOnDuty("COUNSELLOR", w, rota, at(MON, "23:00")).ok).toBe(true);
+    expect(checkGoOnDuty("COUNSELLOR", w, scheduled, at(MON, "23:00")).ok).toBe(true);
   });
 });
 
-describe("myShiftView and the transition rule", () => {
-  it("not enforced: never 'ended', even on duty outside a shift", () => {
-    const v = myShiftView([], true, false, at(MON, "15:00"), false);
-    expect(v).toMatchObject({ ended: false, enforced: false });
+describe("myShiftView: enforced only for people with a schedule", () => {
+  it("no schedule: not enforced, never 'ended', even on duty", () => {
+    expect(myShiftView([], true, false, at(MON, "15:00"))).toMatchObject({ ended: false, enforced: false, hasPattern: false });
   });
-  it("enforced by default", () => {
-    expect(myShiftView([], false, false, at(MON, "15:00")).enforced).toBe(true);
+  it("with a schedule: enforced, and 'ended' when on duty after the shift", () => {
+    expect(myShiftView(windowsFor(morning, [], at(MON, "15:00")), true, true, at(MON, "15:00"))).toMatchObject({ ended: true, enforced: true });
   });
 });
