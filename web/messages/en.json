@@ -317,6 +317,32 @@
       "goOff": "Go off duty",
       "goOn": "Go on duty"
     },
+      "shift": {
+        "names": {
+          "MORNING": "Morning shift",
+          "EVENING": "Evening shift",
+          "NIGHT": "Night shift",
+          "EXTRA": "Extra shift"
+        },
+        "current": "{shift} · until {time}",
+        "next": "Your next shift starts {when}",
+        "noShift": "No shift planned. Ask your supervisor.",
+        "windDown": "Shift ends at {time}. No new cases now.",
+        "extend": "Extend",
+        "extendTitle": "Extend your shift",
+        "extendBy": "Extend by",
+        "minutes30": "30 minutes",
+        "minutes60": "1 hour",
+        "reason": "Reason",
+        "reasonHint": "At least 5 characters",
+        "save": "Extend shift",
+        "cancel": "Cancel",
+        "extended": "Your shift now ends at {time}.",
+        "ended": "Your shift has ended",
+        "endedHint": "Finish what you are doing; you will be switched off duty.",
+        "offShift": "You can go on duty only during your shift.",
+        "failed": "That did not work. Please try again."
+      },
     "bands": {
       "CRITICAL": "Critical",
       "HIGH": "High",

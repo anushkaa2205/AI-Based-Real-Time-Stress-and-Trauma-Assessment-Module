@@ -30,6 +30,8 @@ export const MyShiftDto = z.object({
   /** on duty but no longer inside a shift: "Your shift has ended" */
   ended: z.boolean(),
   hasPattern: z.boolean(),
+  /** false while no rota exists anywhere yet (AL-D21): the switch is not limited by shifts */
+  enforced: z.boolean(),
 });
 export type MyShiftDto = z.infer<typeof MyShiftDto>;
 

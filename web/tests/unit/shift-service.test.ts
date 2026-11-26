@@ -1,7 +1,7 @@
 /** Staff shifts service, pure parts (task A.2, FR-CASE-02; docs/hasini_allocation.md §2, §5.1). */
 import { describe, expect, it } from "vitest";
 import { ExceptionCreate, ExtendRequest, PutPatternsRequest } from "@/contracts/shifts";
-import { checkNewException, myShiftView, windowDto, type ExistingException } from "@/core/shifts/service";
+import { checkGoOnDuty, checkNewException, myShiftView, windowDto, type ExistingException } from "@/core/shifts/service";
 import { indiaMidnight, windowsFor, type ShiftPatternInput } from "@/core/shifts/times";
 import { can, type PolicyUser } from "@/core/policies/rbac";
 import { ROLES, type Role } from "@/models/enums";
@@ -97,5 +97,46 @@ describe("who may use the shift API", () => {
   });
   it("counsellors, operators and supervisors see and extend their own shift; nobody else", () => {
     for (const role of ROLES) expect(can(u(role), "shift.self")).toBe(role === "COUNSELLOR" || role === "OPERATOR" || role === "NHAA_SUPERVISOR");
+  });
+});
+
+describe("checkGoOnDuty (task A.3, §2.3)", () => {
+  const rota = { rotaInUse: true };
+
+  it("inside the shift: may switch on", () => {
+    expect(checkGoOnDuty("COUNSELLOR", windowsFor(morning, [], at(MON, "10:00")), rota, at(MON, "10:00"))).toEqual({ ok: true });
+  });
+  it("outside the shift: refused with the next start", () => {
+    expect(checkGoOnDuty("COUNSELLOR", windowsFor(morning, [], at(MON, "20:00")), rota, at(MON, "20:00"))).toEqual({ ok: false, code: "OFF_SHIFT", next: at(TUE, "06:00") });
+  });
+  it("no pattern at all (AL-D7): refused, with no next start", () => {
+    expect(checkGoOnDuty("OPERATOR", [], rota, at(MON, "10:00"))).toEqual({ ok: false, code: "OFF_SHIFT", next: null });
+  });
+  it("every shift role is checked: counsellor, operator and supervisor", () => {
+    for (const role of ["COUNSELLOR", "OPERATOR", "NHAA_SUPERVISOR"] as const) expect(checkGoOnDuty(role, [], rota, at(MON, "10:00")).ok).toBe(false);
+  });
+  it("roles without shifts are never blocked", () => {
+    for (const role of ROLES.filter((r) => r !== "COUNSELLOR" && r !== "OPERATOR" && r !== "NHAA_SUPERVISOR")) expect(checkGoOnDuty(role, [], rota, at(MON, "10:00")).ok).toBe(true);
+  });
+  it("transition rule (AL-D21): while no rota exists anywhere, nobody is blocked", () => {
+    expect(checkGoOnDuty("COUNSELLOR", [], { rotaInUse: false }, at(MON, "20:00"))).toEqual({ ok: true });
+  });
+  it("an extension keeps the person inside their shift", () => {
+    const w = windowsFor(morning, [{ date: MON, kind: "EXTENSION", shift: "MORNING", minutes: 60 }], at(MON, "15:00"));
+    expect(checkGoOnDuty("COUNSELLOR", w, rota, at(MON, "15:00")).ok).toBe(true);
+  });
+  it("an extra shift (today 22:00–02:00) lets a morning person go on duty at 23:00", () => {
+    const w = windowsFor(morning, [{ date: MON, kind: "EXTRA", start: at(MON, "22:00"), end: at(TUE, "02:00") }], at(MON, "23:00"));
+    expect(checkGoOnDuty("COUNSELLOR", w, rota, at(MON, "23:00")).ok).toBe(true);
+  });
+});
+
+describe("myShiftView and the transition rule", () => {
+  it("not enforced: never 'ended', even on duty outside a shift", () => {
+    const v = myShiftView([], true, false, at(MON, "15:00"), false);
+    expect(v).toMatchObject({ ended: false, enforced: false });
+  });
+  it("enforced by default", () => {
+    expect(myShiftView([], false, false, at(MON, "15:00")).enforced).toBe(true);
   });
 });

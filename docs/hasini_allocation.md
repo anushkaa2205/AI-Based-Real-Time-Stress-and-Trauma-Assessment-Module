@@ -406,6 +406,7 @@ Indexes `{counsellorId: 1, at: -1}` (today's count, last assignment), `{caseId: 
 | AL-D18 | Counsellors stop joining the queue channels (their `case.updated` events carry every case's docket, band and SVI). Their queue listens on `private-user-{id}`, where `case.updated` for their own cases and a new `case.assigned` / `case.unassigned` event are published. New events in API_CONTRACTS §7. | Yes. |
 | AL-D19 | Samples: each seeded counsellor must see at least 2 cases. 6 counsellors × 2 = 12, but §5.1 has 8 samples, with S2 meant to stay unassigned. | Add S9–S13 (synthetic, calm), assign 12 samples two per counsellor; S2 stays unassigned for the supervisor's pool. |
 | AL-D20 | `API_CONTRACTS.md` §4 (authorisation matrix) changes for COUNSELLOR rows, and `hasini_portals.md` §7 said "no permission changes" | Update the matrix in the same commit as each `rbac.ts` change; this plan supersedes §7 for these rules. |
+| AL-D21 | **Transition rule for the duty switch.** No rota exists yet (shared database included). If the switch refused everyone without a shift (AL-D7) from the day A.3 merges, every counsellor, operator and supervisor would be locked out of going on duty. | The shift check applies only once at least one `shift_patterns` record exists anywhere; before that the switch works as today. Turning shifts on = the supervisor saving the first rota (or `seed:shifts`). |
 
 ---
 
@@ -421,7 +422,7 @@ Tick each one here when it is done (`[x]`, date, one line). Do not start a task 
   *Done when:* tests pass with full coverage: each shift's window, night shift crossing midnight (Mon 22:00 → Tue 06:30, and a query at Tue 03:00 finds Monday's night shift), overlaps merged, leave, change, swap, extra shift, extension (only in the last 30 min, once), wind-down, `nextShiftStart` across a week end, India date at 23:59 and 00:01.
 - [x] **A.2 Rota data and API** (needs AL-D1, AL-D3). 2026-11-26: done (2 models, 8 routes, `shift.self`/`shift.manage`, 3 error codes, docs; 30 tests). Models, contracts, `core/shifts/service.ts`, the `/shifts/*` and `/me/shift*` routes, `DATABASE.md`, `docs/models.ts`, `API_CONTRACTS.md`.
   *Done when:* unit tests pass; extra and extend write audit entries with ids only; a counsellor calling `/shifts/*` gets 403.
-- [ ] **A.3 Duty switch follows the shift** (needs AL-D7, AL-D10). Server refuses `OFF_SHIFT`; switch shows current/next shift; Extend in wind-down.
+- [x] **A.3 Duty switch follows the shift** (needs AL-D7, AL-D10). 2026-11-26: done in code and unit tests (server refuses `OFF_SHIFT`, switch shows the shift and extend, supervisors get the switch, transition rule AL-D21); **not yet checked in the app** (needs a private database: one test pattern would switch shifts on for everyone on the shared one). Server refuses `OFF_SHIFT`; switch shows current/next shift; Extend in wind-down.
   *Done when:* outside a shift the switch is disabled and `PATCH /me/duty` returns 409; inside it switches on; extend works once in the last 30 minutes.
 - [ ] **A.4 Rota editor and coverage strip** (needs A.2). `/rota`, nav entry, `rota-editor.tsx`, `coverage-strip.tsx`.
   *Done when:* checked in the browser at 1280 px and 375 px; gaps show red with a written label; `npm run e2e -- accessibility` passes.
@@ -469,6 +470,7 @@ On 26 Nov 2026 Hasini decided to go ahead with every suggested answer in section
 | AL-D18 | 2026-11-26 | Counsellors off the queue channels | Personal channel `private-user-{id}`; new `case.assigned` / `case.unassigned` events | | |
 | AL-D19 | 2026-11-26 | Samples per counsellor | Add S9–S13; 12 assigned two per counsellor; S2 unassigned | | |
 | AL-D20 | 2026-11-26 | Authorisation matrix | `API_CONTRACTS.md` §4 updated with each `rbac.ts` change | | |
+| AL-D21 | 2026-11-26 | Duty-switch transition rule | Shift check only once any rota pattern exists (Claude found the lock-out risk while building A.3; Hasini to confirm) | | |
 
 ---
 

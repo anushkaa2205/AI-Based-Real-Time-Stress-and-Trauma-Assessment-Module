@@ -73,7 +73,7 @@ export function windowDto(w: ShiftWindow): ShiftWindowDto {
 }
 
 /** Pure: what `GET /me/shift` returns, from the person's windows. */
-export function myShiftView(windows: readonly ShiftWindow[], isOnDuty: boolean, hasPattern: boolean, now: Date): MyShiftDto {
+export function myShiftView(windows: readonly ShiftWindow[], isOnDuty: boolean, hasPattern: boolean, now: Date, enforced = true): MyShiftDto {
   const current = currentWindow(windows, now);
   const end = coverageEnd(windows, now);
   const next = nextShiftStart(windows, now);
@@ -83,9 +83,41 @@ export function myShiftView(windows: readonly ShiftWindow[], isOnDuty: boolean, 
     next: next ? next.toISOString() : null,
     windDown: inWindDown(windows, now),
     canExtend: canExtend(windows, now).ok,
-    ended: isOnDuty && !current,
+    ended: enforced && isOnDuty && !current,
     hasPattern,
+    enforced,
   };
+}
+
+/**
+ * Pure: may this person switch ON duty now (task A.3, §2.3)? Only shift roles are checked. Outside every
+ * window → refused with the next start (or "no shift planned", AL-D7). Transition rule (AL-D21): while no
+ * rota exists anywhere yet, nobody is blocked, so switching shifts on does not lock everyone out.
+ */
+export function checkGoOnDuty(
+  role: Role,
+  windows: readonly ShiftWindow[],
+  opts: { rotaInUse: boolean },
+  now: Date,
+): { ok: true } | { ok: false; code: "OFF_SHIFT"; next: Date | null } {
+  if (!(SHIFT_ROLES as readonly string[]).includes(role) || !opts.rotaInUse) return { ok: true };
+  if (currentWindow(windows, now)) return { ok: true };
+  return { ok: false, code: "OFF_SHIFT", next: nextShiftStart(windows, now) };
+}
+
+/** Whether any rota exists yet (the transition rule, AL-D21). */
+export async function rotaInUse(): Promise<boolean> {
+  return (await ShiftPattern.exists({})) !== null;
+}
+
+/** For `PATCH /me/duty { isOnDuty: true }`: refuses outside a shift (server-side, not only in the UI). */
+export async function assertMayGoOnDuty(user: { id: string; role: Role }, now = new Date()): Promise<void> {
+  if (!(SHIFT_ROLES as readonly string[]).includes(user.role)) return;
+  const [inUse, rota] = await Promise.all([rotaInUse(), rotaFor([new Types.ObjectId(user.id)], now)]);
+  const check = checkGoOnDuty(user.role, rota.get(user.id)!.windows, { rotaInUse: inUse }, now);
+  if (!check.ok) {
+    throw new ApiError("OFF_SHIFT", check.next ? `Your next shift starts at ${check.next.toISOString()}` : "No shift planned. Ask your supervisor.");
+  }
 }
 
 // ---- Loading the rota ---------------------------------------------------------------------------
@@ -121,8 +153,9 @@ export async function rotaFor(userIds: readonly Types.ObjectId[], around: Date, 
 
 export async function myShift(user: { id: string; isOnDuty?: boolean }, now = new Date()): Promise<MyShiftDto> {
   const id = new Types.ObjectId(user.id);
-  const rota = (await rotaFor([id], now)).get(user.id)!;
-  return myShiftView(rota.windows, user.isOnDuty === true, rota.hasPattern, now);
+  const [rotaMap, enforced] = await Promise.all([rotaFor([id], now), rotaInUse()]);
+  const rota = rotaMap.get(user.id)!;
+  return myShiftView(rota.windows, user.isOnDuty === true, rota.hasPattern, now, enforced);
 }
 
 /** Extend once, in the last 30 minutes, by 30 or 60 minutes (§2.2). */

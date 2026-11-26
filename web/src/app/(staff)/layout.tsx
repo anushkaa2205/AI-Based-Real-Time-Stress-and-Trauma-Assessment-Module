@@ -15,6 +15,7 @@ import { env } from "@/lib/env";
 import { ONCALL, SUPERVISORS, roleChannel } from "@/lib/realtime/channels";
 import { canOpen, navFor, pageKeyOf } from "@/lib/staff-nav";
 import { currentStaff } from "@/lib/staff-session";
+import { SHIFT_ROLES } from "@/models/enums";
 import { DutyToggle } from "./duty-toggle";
 import { SignOutButton } from "./sign-out-button";
 import { StaffNavLinks } from "./staff-nav-links";
@@ -60,7 +61,8 @@ export default async function StaffLayout({ children }: { children: React.ReactN
             <StaffNavLinks items={nav} />
           </nav>
           <div className="flex flex-col gap-3 border-t border-white/10 pt-4">
-            {(user.role === "COUNSELLOR" || user.role === "OPERATOR") && <DutyToggle initial={user.isOnDuty} />}
+            {/* Task A.3, AL-D10: every shift role (counsellor, operator, supervisor) has the switch. */}
+            {(SHIFT_ROLES as readonly string[]).includes(user.role) && <DutyToggle initial={user.isOnDuty} />}
             <div className="flex items-center gap-2.5 px-1">
               <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-semibold text-white">
                 {initials}
