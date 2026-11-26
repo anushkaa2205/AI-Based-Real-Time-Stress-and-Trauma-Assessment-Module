@@ -92,3 +92,12 @@ export type IndicatorStatus = (typeof INDICATOR_STATUSES)[number];
 
 /** Roles that must pass a TOTP step at login (NFR-SEC-02, API_CONTRACTS §1). */
 export const TOTP_ROLES: readonly Role[] = ["NHAA_SUPERVISOR", "STATE_ADMIN", "MINISTRY_ADMIN", "SYS_ADMIN", "AUDITOR"];
+
+// Staff shifts (hasini_allocation.md §2, task A.1, FR-CASE-02). India time; the night shift belongs to the date it starts.
+export const SHIFTS = ["MORNING", "EVENING", "NIGHT"] as const;
+export type Shift = (typeof SHIFTS)[number];
+/** One-off rota changes: LEAVE (no shift), CHANGE (another shift), EXTRA (supervisor-added window), EXTENSION (+30/+60 min, once per shift). */
+export const SHIFT_EXCEPTION_KINDS = ["LEAVE", "CHANGE", "EXTRA", "EXTENSION"] as const;
+export type ShiftExceptionKind = (typeof SHIFT_EXCEPTION_KINDS)[number];
+/** Roles that work shifts. */
+export const SHIFT_ROLES: readonly Role[] = ["COUNSELLOR", "OPERATOR", "NHAA_SUPERVISOR"];

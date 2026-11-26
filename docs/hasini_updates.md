@@ -200,3 +200,10 @@ Entry format:
 - **Files:** `web/src/core/cases/assignment.ts` (new), `web/src/app/api/v1/staff/cases/[id]/route.ts`, `web/tests/unit/case-assignment.test.ts` (new), `docs/hasini_allocation.md` (A.U ticked)
 - **Anushka should know:** this is a privacy fix for what is on `master` today; it can be merged on its own. The route test is at the guard level (unit tests have no database); not yet checked against the running app.
 - **Next:** commit A.1 (shift times, already written and checked) if Hasini agrees, then A.2.
+
+## 2026-11-26 · A.1 · Shift times (pure)
+- **Did:** `core/shifts/times.ts`: the three India-time shifts (Morning 06:00–14:30, Evening 14:00–22:30, Night 22:00–06:30 next day, belonging to the date it starts), India dates (fixed UTC+05:30, no library), effective windows from a weekly pattern plus leave, change, swap, extra shift (≤ 12 h) and extension (+30/+60), continuous cover across handovers, minutes left, wind-down (last 30 min), next shift start, whether an extension is allowed (last 30 min, once, not on an extra shift), and the 24-hour coverage strip with gaps (too few counsellors, a language with nobody, no supervisor). Enum lists `SHIFTS`, `SHIFT_EXCEPTION_KINDS`, `SHIFT_ROLES` added at the end of `models/enums.ts`. 29 unit tests, 100% coverage (including the night shift crossing midnight and India-date edges).
+- **Decided:** a person counts for an hour on the coverage strip when scheduled for at least half of it, so both sides of a handover count. Overlapping windows stay separate (an extension needs to know which shift it extends); cover treats them as one.
+- **Files:** `web/src/core/shifts/times.ts` (new), `web/tests/unit/shift-times.test.ts` (new), `web/src/models/enums.ts` (added at the end; your branch did not touch this file)
+- **Anushka should know:** nothing calls it yet.
+- **Next:** A.2 rota data and API.
