@@ -186,3 +186,10 @@ Entry format:
 - **Files:** `docs/hasini_allocation.md`, `docs/hasini_updates.md`
 - **Anushka should know:** please fill in your answer column in §11; anything you change, I will adjust.
 - **Next:** A.1 shift times.
+
+## 2026-11-26 · Allocation · Who sees which cases, alerts follow the assignment, URGENT identity gap
+- **Did:** added Hasini's visibility rules to `hasini_allocation.md` (new §3A, plus §1.1, §5.2, §6, §7.2, §8, §9, §10, §11, §12): the shared queue is a backend pool counsellors never see; a counsellor's portal (queue, counts, Approvals, case page, transcripts) shows only cases assigned to them, enforced on the server; supervisors see the whole pool and are the only ones who assign; alerts go to the case's assignee and supervisors (supervisors only when unassigned), escalation unchanged. Checked in the code: `identity.read` depends on the assignment and any counsellor can set `assignedCounsellorId` through `PATCH /cases/{id}`, so a counsellor can assign a case to themselves and read the victim's identity; counsellors can also approve, review and schedule follow-ups on any case; alerts and queue events reach every counsellor through `private-oncall` and the queue channels.
+- **Decided:** the identity gap is URGENT (AL-D0) and gets its own task, A.U, before everything else: a non-supervisor sending `assignedCounsellorId` gets 403 (not ignored); counsellors can still change the stage. New doubts AL-D15 to AL-D20 (own-cases rules, alerts and operators, a personal channel `private-user-{id}`, more samples so each counsellor sees 2, the authorisation matrix). AL-D1(c) changed to "counsellors open only their own cases". New task A.6b. Permission tests listed in §12.
+- **Files:** `docs/hasini_allocation.md`, `docs/hasini_updates.md`
+- **Anushka should know:** please look at AL-D0 first; it is a privacy gap on `master` today. A.1 (pure shift-time helpers, 29 tests, 100% coverage) is written but not committed yet, waiting for Hasini.
+- **Next:** stop; Hasini decides whether to start with A.U.

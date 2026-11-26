@@ -6,6 +6,7 @@
 > **Read with:** `/CLAUDE.md` (rules), `docs/hasini_portals.md` §2 (how Hasini works: branch, files, doubts, logs), `docs/NIVARA_FLOW_AND_UI_PLAN.md` §9 (the look).
 > **Branch:** `hasini/portals-tracking` (Hasini's decision, 26 Nov 2026: one branch; `master` is never merged into it; Anushka reviews and merges). Before every push: fetch, read Anushka's log, trial merge in memory against `origin/master` and `origin/anushka`; stop and ask on any conflict.
 > **This plan replaces** parts of the on-hold items in `hasini_portals.md` where they clash (section 8).
+> **Updated 26 Nov 2026 (Hasini's addition):** who sees which cases, alerts following the assignment, and an **URGENT** identity gap. See section 3A and doubts AL-D0, AL-D15 to AL-D20.
 
 ---
 
@@ -31,6 +32,10 @@
 | Jobs run inside requests through `runDue()`; types in `JOB_TYPES` | `core/jobs/runDue.ts`, `models/enums.ts` |
 | The seed makes **one account per role** (one counsellor, `en` + `hi`); every run gives every staff login a **new password** | `scripts/seed.ts` |
 | Since H.2 the stage moves only after real staff actions; assigning must not move it | `core/cases/sync-status.ts` |
+| **URGENT identity gap.** `identity.read` lets a counsellor read the victim's identity when `assignedCounsellorId` is their own id. Any counsellor can set `assignedCounsellorId` through `PATCH /cases/{id}` (they have `case.review` and `case.read`), so they can assign a case to themselves and then read the identity | `rbac.ts` (`identity.read`, `case.review`), `app/api/v1/staff/cases/[id]/route.ts` |
+| Counsellors see and act on **every** case: `case.list` scope is "all"; `case.read` and `case.transcript.read` use `assignedOrOnDuty` (any on-duty counsellor); `case.review`, `recommendation.decide` and `followup.manage` are "full" for counsellors | `rbac.ts`, `core/cases/queue.ts`, `core/referrals/service.ts` (`recommendationInbox`) |
+| Alerts reach **every** counsellor: `alert.created` is published only on `private-oncall`, which any role with full `alert.read` (operator, supervisor, counsellor) may join; `GET /alerts` is not filtered for counsellors; the banner's "Open case" link is shown to every counsellor | `core/pipeline/score.ts` (`raiseAlertIfNeeded`), `lib/realtime/authorize.ts`, `app/api/v1/staff/alerts/route.ts`, `app/(staff)/layout.tsx` |
+| Counsellors listen on the queue channels (`private-queue-national` / `-{district}`), whose `case.updated` events carry every case's docket, band and SVI | `app/(staff)/counsellor/page.tsx`, `lib/realtime/authorize.ts` |
 
 ### 1.2 Answers to Hasini's questions
 
@@ -188,6 +193,46 @@ The case stays unassigned in the shared queue (as today). The supervisor is told
 
 ---
 
+## 3A. Who sees which cases, alerts, and the identity gap (Hasini's decision, 26 Nov 2026)
+
+### 3A.1 The rule
+
+- **The shared queue is a backend pool. Counsellors never see it.**
+- **A counsellor's portal shows only the cases assigned to them**: the case queue (and the stage tabs and counts of H.4), Approvals, the case page, transcripts, assessments, notes, follow-ups. Enforced **on the server**, not only in the UI.
+- **Supervisors see the whole pool**, including unassigned cases, and are the **only** ones who assign or reassign.
+- District officers, state and ministry admins, police and welfare keep their current views (unchanged).
+
+### 3A.2 What changes on the server
+
+| Where | Today | After |
+|---|---|---|
+| `core/cases/queue.ts` (`caseQueue`) | filters by what the client sends (`assignedTo=me` is optional) | for a **counsellor**, `assignedCounsellorId = user.id` is always added, whatever filter is sent (a counsellor's `assignedTo=unassigned` or someone else's id returns nothing) |
+| `rbac.ts` `case.read`, `case.transcript.read` (COUNSELLOR) | `assignedOrOnDuty` (any on-duty counsellor) | **assigned to this counsellor** (`r.assignedCounsellorId === u.id`); otherwise 403 |
+| `rbac.ts` `case.assessment.read`, `case.review`, `recommendation.decide`, `followup.manage` (COUNSELLOR) | full (any case) | **own cases only** (same check), doubt AL-D16 |
+| `recommendationInbox` (Approvals) | all proposals for a counsellor | a counsellor's inbox lists only proposals on cases assigned to them (supervisor: all, as today) |
+| `PATCH /cases/{id}` | any counsellor may set `assignedCounsellorId` | **a non-supervisor sending `assignedCounsellorId` gets 403** (`FORBIDDEN`), even with other fields; the field is not ignored. Counsellors can still change the **stage** of their own case through this route. Supervisors may assign here or through `POST /cases/{id}/assign` (same service) |
+| `rbac.ts` `identity.read` (COUNSELLOR) | assigned + `shareWithCounsellor` | unchanged rule, but now safe, because only a supervisor (or the allocation system) can make someone the assignee |
+| `rbac.ts` `case.list` (COUNSELLOR) | scope "all" | scope "own" (new `ListScope` kind, or the queue override above), doubt AL-D16 |
+
+### 3A.3 Alerts follow the assignment
+
+- A **Critical or High** alert goes to the **case's assigned counsellor** and to **supervisors**. If the case is unassigned, to **supervisors only**. Escalation is unchanged: level 1 supervisors, level 2 district officer (FR-ALR-03).
+- **Channels.** `alert.created` today goes only to `private-oncall`, which every counsellor, operator and supervisor joins. After: a new personal channel **`private-user-{userId}`** (only that user may subscribe) for the assigned counsellor, plus `private-supervisors`. When a case is (re)assigned while its alert is open, the new assignee gets the alert on their channel. `private-oncall` is no longer used for alerts (doubt AL-D17: what operators get).
+- **`GET /alerts`** for a counsellor lists only alerts on cases assigned to them; `POST /alerts/{id}/ack` by a counsellor is allowed only for their own cases (`alert.read` becomes resource-checked for COUNSELLOR).
+- **The banner's "Open case" link** is then always a case the counsellor can open, because the list only holds their own cases. Supervisors keep the link for every alert.
+- **Queue updates.** Counsellors stop subscribing to the queue channels; their queue listens on `private-user-{id}`, where `case.updated` (and `case.assigned`, doubt AL-D18) is published for their own cases only. Supervisors keep the queue channels.
+- **Assignment ends an alert's reach.** When a case is reassigned, the previous counsellor no longer sees its alert (the list is filtered on every poll).
+
+### 3A.4 The URGENT identity fix (its own task, before everything else)
+
+Task **A.U** (section 10) fixes only the gap, so it can ship on its own: `PATCH /cases/{id}` returns 403 when a non-supervisor sends `assignedCounsellorId`. It touches one route and its test, no permission table, no model. Everything else in this section waits for its doubts.
+
+### 3A.5 Sample cases
+
+Each seeded counsellor must still see at least 2 cases. With 6 seeded counsellors (AL-D12) that needs 12 assigned samples, but `hasini_portals.md` §5.1 has 8 (and S2 is meant to be unassigned, so supervisors see the pool). Suggested: add S9–S13 (synthetic, calm, non-graphic, same reserved docket range), assign 12 of them two per counsellor by name in `seed-samples`, keep S2 unassigned (doubt AL-D19).
+
+---
+
 ## 4. Data model changes (need Anushka's OK, doubt AL-D3; `DATABASE.md` and `docs/models.ts` updated in the same commit)
 
 ### 4.1 New collection `shift_patterns`
@@ -266,7 +311,7 @@ Indexes `{counsellorId: 1, at: -1}` (today's count, last assignment), `{caseId: 
 |---|---|---|---|
 | `POST` | `/cases/{id}/assign` | supervisor | `{ counsellorId: ObjectId \| null }` → case detail (null = unassign, back to automatic) |
 | `GET` | `/cases/{id}` | (as today) | adds `assignment: { at, rule, tiedBefore, languageMatch, manual }` to the staff case detail |
-| `PATCH` | `/cases/{id}` | (as today) | `assignedCounsellorId` is **no longer accepted** here (moved to `/assign`, supervisor only), doubt AL-D1 |
+| `PATCH` | `/cases/{id}` | counsellor (own case), supervisor | stage changes as today. `assignedCounsellorId` from a **non-supervisor → 403 `FORBIDDEN`** (never silently ignored); from a supervisor → the same service as `/assign` (§3A.2, AL-D0) |
 
 ### 5.3 Changed: duty
 
@@ -285,7 +330,8 @@ Indexes `{counsellorId: 1, at: -1}` (today's count, last assignment), `{caseId: 
 3. **Coverage strip** (top of `/rota`): date picker and the 24-hour strip (§2.4), gaps in red with a written label, names on hover/tap.
 4. **"Assign to" menu** (case page header, supervisor only, `assign-menu.tsx`): on-duty counsellors with "3 open · en, hi", off-duty ones greyed; "Unassign".
 5. **"Decided by" line** (case page, under "Assigned to"): "Assigned automatically · rule 3: fewest open cases" / "random among 2" / "assigned by Nivara Supervisor". Staff only; never on any public page.
-6. **Queue**: newly assigned cases appear live in that counsellor's "Only my cases" view (existing filter); unassigned-with-no-one-available cases carry a tag.
+6. **Queue**: a counsellor's queue holds only their own cases, so the "Only my cases" checkbox is hidden for counsellors (kept for supervisors, next to a new "Unassigned" filter). A newly assigned case appears live (`private-user-{id}`). Unassigned-with-no-one-available cases carry a tag (supervisors only).
+7. **Alert banner**: counsellors see only alerts on their own cases; supervisors see all (§3A.3).
 
 ---
 
@@ -312,6 +358,8 @@ Indexes `{counsellorId: 1, at: -1}` (today's count, last assignment), `{caseId: 
 
 **On Hasini's lists already:** `core/cases/sync-status.ts` (untouched in behaviour; only read), `app/api/v1/staff/cases/[id]/route.ts` (set `openedAt`; drop `assignedCounsellorId` from PATCH after AL-D1), `components/staff/case-detail.tsx` (decided-by line, Assign menu), `components/staff/case-queue.tsx` (no-one-available tag).
 
+**For §3A (visibility and alerts), shared, need Anushka's OK (AL-D0, AL-D15 to AL-D18):** `core/policies/rbac.ts` (case.read, case.transcript.read, case.assessment.read, case.review, recommendation.decide, followup.manage, alert.read, case.list for COUNSELLOR), `core/cases/queue.ts`, `core/referrals/service.ts` (`recommendationInbox`), `lib/realtime/channels.ts` (`private-user-{id}`), `lib/realtime/authorize.ts`, `core/pipeline/score.ts` (`raiseAlertIfNeeded` publish targets), `app/api/v1/staff/alerts/route.ts`, `app/api/v1/staff/alerts/[id]/ack/route.ts`, `app/(staff)/counsellor/page.tsx`, `app/(staff)/layout.tsx` (channels), `components/staff/case-queue.tsx`, `tests/unit/policies.test.ts`, `tests/unit/route-guards.test.ts`, `docs/API_CONTRACTS.md` §4 (matrix) and §7 (events).
+
 **Shared, need Anushka's OK (AL-D3):** `models/case.ts`, `models/user.ts`, `models/scoring-config.ts`, `models/enums.ts`, `models/index.ts`, `core/policies/rbac.ts` (AL-D1), `core/interactions/service.ts` (call allocation after the case is created), `core/jobs/runDue.ts` (two job types), `app/api/v1/staff/me/duty/route.ts`, `app/(staff)/duty-toggle.tsx`, `app/(staff)/layout.tsx` (switch for supervisors, shift line), `lib/staff-nav.ts` (`/rota`), `contracts/staff.ts`, `messages/*.json`, `scripts/seed.ts`, `docs/DATABASE.md`, `docs/models.ts`, `docs/API_CONTRACTS.md`.
 
 **Note on Anushka's rename:** this branch still has the old names (`isDemo`, `core/demo`). The plan does not touch those files or names, so nothing here should clash; every push gets a trial merge first.
@@ -325,7 +373,9 @@ Indexes `{counsellorId: 1, at: -1}` (today's count, last assignment), `{caseId: 
 | Idea ⑤ "Take case" button (counsellor claims a case) | **Replaced** by automatic allocation plus the supervisor "Assign to" menu. Counsellors do not claim cases (AL-D1 asks whether they may still pick an unassigned case). |
 | Idea ⑥ supervisor handover page | **Partly replaced**: the coverage strip and the "no counsellor available" count live on `/rota`. A full handover page stays on hold. |
 | D1 (closed case with a new message) | Compatible: allocation never touches `CLOSED` cases. The "show in the default queue" part stays on hold. |
-| H.5 sample cases | Samples are created through `startInteraction`, which would now allocate them. `startInteraction` gets an `autoAssign` option (default on); `seed-samples` passes `false` and sets each sample's starting assignment itself, so S2 stays unassigned. The sweep skips the reserved sample range (`isSampleDocket`). |
+| H.5 sample cases | Samples are created through `startInteraction`, which would now allocate them. `startInteraction` gets an `autoAssign` option (default on); `seed-samples` passes `false` and sets each sample's starting assignment itself, so S2 stays unassigned. The sweep skips the reserved sample range (`isSampleDocket`). **And** every seeded counsellor must see at least 2 samples (§3A.5): add S9–S13 and assign 12 samples two per counsellor (AL-D19). |
+| `hasini_portals.md` §4.2 counsellor queue ("decide who to help first", all open samples visible) | **Replaced**: a counsellor's queue shows only their own cases (§3A). The stage tabs and counts of H.4 count only their own cases. The full pool view belongs to supervisors. |
+| `hasini_portals.md` §4.3 Approvals (S1, S3, S4 for counsellors) | Counsellors see only proposals on their own cases; supervisors see all. |
 | `hasini_portals.md` §7 "no permission changes" | Superseded for this plan by AL-D1 (only with Anushka's OK). |
 | H.4, H.6 part 2, other ideas | Unaffected. |
 
@@ -335,7 +385,8 @@ Indexes `{counsellorId: 1, at: -1}` (today's count, last assignment), `{caseId: 
 
 | # | Question | Suggested answer (needs Anushka's yes) |
 |---|---|---|
-| AL-D1 | **Permissions (`rbac.ts`).** (a) New actions `shift.manage` (supervisor: rota, extra shifts, coverage) and `shift.self` (counsellor, operator, supervisor: own shift, extend). (b) Assignment moves from `PATCH /cases/{id}` (counsellors have `case.review` today, so any counsellor can reassign any case) to `POST /cases/{id}/assign`, new action `case.assign`, supervisor only. (c) Should an on-duty counsellor still open **any** case (`assignedOrOnDuty`)? | (a) yes; (b) yes; (c) keep it: others can still help with a Critical case and open unassigned ones. Only the assignee's opening counts for "opened in time". |
+| **AL-D0** | **URGENT, fix on its own first (task A.U).** Any counsellor can set `assignedCounsellorId` through `PATCH /cases/{id}` (they have `case.review` and `case.read`). `identity.read` lets the assigned counsellor read the victim's name, phone and address (with `shareWithCounsellor`). So a counsellor can assign any case to themselves and read the identity. | Fix now, alone: `PATCH /cases/{id}` returns **403** when a non-supervisor sends `assignedCounsellorId` (not silently ignored); counsellors can still change the stage. Tests: blocked self-assignment, then `identity.read` still denied. |
+| AL-D1 | **Permissions (`rbac.ts`).** (a) New actions `shift.manage` (supervisor: rota, extra shifts, coverage) and `shift.self` (counsellor, operator, supervisor: own shift, extend). (b) Assignment is supervisor-only: new action `case.assign`, used by `POST /cases/{id}/assign` and by `PATCH` when it carries `assignedCounsellorId`. (c) Can an on-duty counsellor still open **any** case (`assignedOrOnDuty`)? | (a) yes; (b) yes; (c) **no (Hasini's decision, §3A)**: a counsellor opens only cases assigned to them; otherwise 403. |
 | AL-D2 | Not-opened limits | Critical 2 min (same as alert escalation), High 10, Moderate 30, Low and unscored 60. |
 | AL-D3 | New collections `shift_patterns`, `shift_exceptions`, `case_assignments`; new fields on `cases`, `users`, `scoring_configs`; new enums and job types; new contracts file and endpoints; new error codes. OK to change the shared model, contract and doc files listed in §7.2? | Yes, each with `DATABASE.md`, `docs/models.ts` and `API_CONTRACTS.md` in the same commit. |
 | AL-D4 | Allocation limits in `scoring_configs.allocationPolicy` (versioned, audited, admin-activated), not a new settings collection | Yes: same place and flow as `alertPolicy`. |
@@ -349,6 +400,12 @@ Indexes `{counsellorId: 1, at: -1}` (today's count, last assignment), `{caseId: 
 | AL-D12 | **Seed.** 24-hour cover needs about 6 counsellors (2 per shift, ≥ 2 languages each), 3 operators and 3 supervisors; today the seed makes one of each. And every `npm run seed` gives every staff login a new password (your H.0 note: do not run it on the shared database). OK to (a) add these demo staff to `seed.ts`, and (b) add `npm run seed:shifts`, which only adds shift patterns for existing staff and never touches passwords? | (a) yes, synthetic names; (b) yes. Hasini never runs `seed` on the shared database; you run it, or the supervisor sets the rota in the app. |
 | AL-D13 | Manual assignment beats the limit and wind-down, and is not undone by the not-opened job, only by that person going off duty | Yes. |
 | AL-D14 | `cases.language`: copy the interaction's `uiLanguage` when the case is created, update it when a later interaction on the same docket uses another language | Yes. |
+| AL-D15 | **Counsellors see only their own cases (§3A).** `case.read` and `case.transcript.read` for COUNSELLOR become "assigned to this counsellor"; `core/cases/queue.ts` always filters a counsellor's list to their own cases, whatever filter is sent; opening someone else's case → 403. Supervisors see the whole pool. | Yes (Hasini's decision). |
+| AL-D16 | The same "own cases only" rule for the counsellor's other actions, which today work on **any** case: `case.assessment.read`, `case.review` (notes, band override, indicator review), `recommendation.decide` (Approvals inbox filtered too), `followup.manage`; and `case.list` scope "own" for COUNSELLOR | Yes, all of them; otherwise a counsellor could still act on a case they cannot see. |
+| AL-D17 | **Alerts follow the assignment.** New personal channel `private-user-{id}` (only that user may join); `alert.created` goes to the assignee's channel and `private-supervisors` (unassigned: supervisors only); `GET /alerts` and acknowledging are limited to a counsellor's own cases. `private-oncall` stops carrying alerts. **What do operators get?** Today they receive every alert on `private-oncall`. | Operators get alerts only for the call they hold (the interaction's `operatorId` channel), so the person on the line knows. Escalation unchanged. |
+| AL-D18 | Counsellors stop joining the queue channels (their `case.updated` events carry every case's docket, band and SVI). Their queue listens on `private-user-{id}`, where `case.updated` for their own cases and a new `case.assigned` / `case.unassigned` event are published. New events in API_CONTRACTS §7. | Yes. |
+| AL-D19 | Samples: each seeded counsellor must see at least 2 cases. 6 counsellors × 2 = 12, but §5.1 has 8 samples, with S2 meant to stay unassigned. | Add S9–S13 (synthetic, calm), assign 12 samples two per counsellor; S2 stays unassigned for the supervisor's pool. |
+| AL-D20 | `API_CONTRACTS.md` §4 (authorisation matrix) changes for COUNSELLOR rows, and `hasini_portals.md` §7 said "no permission changes" | Update the matrix in the same commit as each `rbac.ts` change; this plan supersedes §7 for these rules. |
 
 ---
 
@@ -358,6 +415,8 @@ Tick each one here when it is done (`[x]`, date, one line). Do not start a task 
 
 - [x] **A.0 Doubts.** 2026-11-26: Hasini went ahead with every suggested answer (section 11); Anushka to confirm. Send section 9 to Anushka; record answers in section 11 and in `hasini_updates.md`.
   *Done when:* every doubt that a task below depends on has an answer.
+- [ ] **A.U URGENT: close the self-assignment identity gap** (needs AL-D0). `PATCH /cases/{id}`: a non-supervisor sending `assignedCounsellorId` gets 403 `FORBIDDEN`; counsellors can still change the stage. One route and its tests; nothing else.
+  *Done when:* tests pass: a counsellor's PATCH with `assignedCounsellorId` (someone else, or themselves) → 403 and nothing saved; a counsellor's PATCH with only `status` on their own case → 200; a supervisor's PATCH with `assignedCounsellorId` → 200; after the blocked self-assignment, `identity.read` for that counsellor is still denied. Can be pushed and merged on its own.
 - [ ] **A.1 Shift times (pure).** `core/shifts/times.ts` + `tests/unit/shift-times.test.ts`.
   *Done when:* tests pass with full coverage: each shift's window, night shift crossing midnight (Mon 22:00 → Tue 06:30, and a query at Tue 03:00 finds Monday's night shift), overlaps merged, leave, change, swap, extra shift, extension (only in the last 30 min, once), wind-down, `nextShiftStart` across a week end, India date at 23:59 and 00:01.
 - [ ] **A.2 Rota data and API** (needs AL-D1, AL-D3). Models, contracts, `core/shifts/service.ts`, the `/shifts/*` and `/me/shift*` routes, `DATABASE.md`, `docs/models.ts`, `API_CONTRACTS.md`.
@@ -370,6 +429,8 @@ Tick each one here when it is done (`[x]`, date, one line). Do not start a task 
   *Done when:* a test for every filter, every tie-breaker (each one deciding alone), the language fallback, "nobody eligible" with each reason, the random fallback with a fixed `random`, wind-down, night-shift windows; full coverage of the file.
 - [ ] **A.6 Allocation service and triggers** (needs AL-D3, AL-D11, AL-D14). `core/allocation/service.ts`; called from `startInteraction` (after save) and `PATCH /me/duty`; `case_assignments`; `cases.assignment`; audit; `case.updated` after commit.
   *Done when:* `tests/unit/allocation-race.test.ts` (the transaction logic with an in-memory stand-in: two cases at once never exceed the limit, a write conflict retries) passes; a new case is assigned in the app; assigning never changes the stage.
+- [ ] **A.6b Counsellors see only their own cases; alerts follow the assignment** (needs AL-D15 to AL-D18, AL-D20). §3A.2 and §3A.3: `rbac.ts` rules and `case.list` scope, `queue.ts` override, Approvals inbox filter, `private-user-{id}` channel and its subscribe rule, alert publish targets, `GET /alerts` and ack filtered, counsellor page channels, "Only my cases" hidden for counsellors, API_CONTRACTS §4 and §7. Must land together with or after A.6, so counsellors never face an empty portal while cases are still unassigned.
+  *Done when:* the permission tests in §12 pass; in the app a counsellor's queue, Approvals and alert banner show only their cases and opening another case gives 403; a supervisor sees the whole pool and every alert.
 - [ ] **A.7 Not opened in time and end of shift** (needs AL-D2, AL-D8). Jobs `case.openCheck` and `shift.sweep`; `openedAt` on the case page route.
   *Done when:* an unopened Critical case moves to another counsellor after 2 minutes (excluding the first); at shift end the counsellor is switched off and their unopened cases move; a counsellor mid-case is not cut off.
 - [ ] **A.8 Supervisor "Assign to" and the decided-by line** (needs AL-D1, AL-D13). `POST /cases/{id}/assign`, `assign-menu.tsx`, case page line; `PATCH /cases/{id}` stops accepting `assignedCounsellorId`.
@@ -387,7 +448,8 @@ On 26 Nov 2026 Hasini decided to go ahead with every suggested answer in section
 
 | # | Date | Question | Answer used | Anushka's answer | Date answered |
 |---|---|---|---|---|---|
-| AL-D1 | 2026-11-26 | Permissions | (a) `shift.manage` (supervisor), `shift.self` (counsellor, operator, supervisor); (b) assignment only through `POST /cases/{id}/assign`, action `case.assign`, supervisor only; (c) on-duty counsellors still open any case | | |
+| AL-D0 | 2026-11-26 | **URGENT** self-assignment identity gap | Fix on its own first (task A.U): non-supervisor `assignedCounsellorId` → 403 | | |
+| AL-D1 | 2026-11-26 | Permissions | (a) `shift.manage` (supervisor), `shift.self` (counsellor, operator, supervisor); (b) assigning is supervisor-only (`case.assign`, via `/assign` or `PATCH`); (c) **changed by Hasini's addition: counsellors open only their own cases** | | |
 | AL-D2 | 2026-11-26 | Not-opened limits | Critical 120 s, High 600 s, Moderate 1 800 s, Low and unscored 3 600 s | | |
 | AL-D3 | 2026-11-26 | Shared model, contract and doc files | Yes, docs in the same commit | | |
 | AL-D4 | 2026-11-26 | Where the limits live | `scoring_configs.allocationPolicy` | | |
@@ -401,6 +463,12 @@ On 26 Nov 2026 Hasini decided to go ahead with every suggested answer in section
 | AL-D12 | 2026-11-26 | Seed | More demo staff in `seed.ts`; `seed:shifts` never changes passwords; Hasini never runs `seed` on the shared database | | |
 | AL-D13 | 2026-11-26 | Manual assignment | Beats the limits; not undone by the not-opened job | | |
 | AL-D14 | 2026-11-26 | `cases.language` | Copied from the interaction, updated by later interactions on the same docket | | |
+| AL-D15 | 2026-11-26 | Counsellors see only their own cases | Hasini's decision (§3A) | | |
+| AL-D16 | 2026-11-26 | Own-cases rule for assessments, review, decisions, follow-ups, list scope | Yes, all of them | | |
+| AL-D17 | 2026-11-26 | Alerts follow the assignment; operators | Assignee + supervisors (supervisors only when unassigned); operators only for the call they hold | | |
+| AL-D18 | 2026-11-26 | Counsellors off the queue channels | Personal channel `private-user-{id}`; new `case.assigned` / `case.unassigned` events | | |
+| AL-D19 | 2026-11-26 | Samples per counsellor | Add S9–S13; 12 assigned two per counsellor; S2 unassigned | | |
+| AL-D20 | 2026-11-26 | Authorisation matrix | `API_CONTRACTS.md` §4 updated with each `rbac.ts` change | | |
 
 ---
 
@@ -412,5 +480,13 @@ On 26 Nov 2026 Hasini decided to go ahead with every suggested answer in section
 - *Choice, tie-breakers:* each of the nine rules deciding on its own; a rule that keeps nobody is skipped; `FEWEST_HEAVY` applies only to High/Critical; `RANDOM` uses the passed function and reports "random among n".
 - *Race:* two allocations for the same counsellor at their last free slot: one succeeds, the other retries and goes elsewhere; two allocations for the same case: one wins.
 - *Audit:* metadata holds rule names, counts and ids only.
+- *Permissions (§3A; `tests/unit/policies.test.ts` for the rules, `tests/unit/route-guards.test.ts` for the routes):*
+  - a counsellor cannot **list**, **open** or **read the transcript of** a case that is not assigned to them (list: their filter is overridden; open and transcript: 403);
+  - a counsellor cannot **assign** a case to anyone, **or to themselves** (`PATCH` with `assignedCounsellorId` → 403, and `POST /assign` → 403);
+  - a counsellor **can still change the stage** of their own case (`PATCH` with only `status` → 200);
+  - a **supervisor can assign** (and reassign, and unassign);
+  - **after a blocked self-assignment, `identity.read` is still denied** for that counsellor (A.U);
+  - a counsellor cannot approve, review, schedule a follow-up for, or acknowledge the alert of, a case that is not theirs (AL-D16, AL-D17);
+  - a counsellor may subscribe only to their own `private-user-{id}`, not another user's and not the queue channels (AL-D18).
 
 **E2E:** a portal case arrives → assigned to the eligible on-duty counsellor whose language matches → that counsellor's "Only my cases" view shows it without a reload; the case page shows the decided-by line. (Needs working staff logins: `.seed-output` is out of date today.)
