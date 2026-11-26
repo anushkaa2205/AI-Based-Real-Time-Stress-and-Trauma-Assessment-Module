@@ -101,3 +101,20 @@ export const SHIFT_EXCEPTION_KINDS = ["LEAVE", "CHANGE", "EXTRA", "EXTENSION"] a
 export type ShiftExceptionKind = (typeof SHIFT_EXCEPTION_KINDS)[number];
 /** Roles that work shifts. */
 export const SHIFT_ROLES: readonly Role[] = ["COUNSELLOR", "OPERATOR", "NHAA_SUPERVISOR"];
+
+// Automatic allocation (hasini_allocation.md §3.1, task A.5, FR-CASE-02). The rule that decided an assignment is
+// saved and shown. ONLY_ELIGIBLE: the filters left one counsellor; MANUAL: a supervisor chose (A.8).
+export const ALLOCATION_RULES = [
+  "ONLY_ELIGIBLE",
+  "CONTINUITY",
+  "EXACT_LANGUAGE",
+  "FEWEST_OPEN",
+  "FEWEST_HEAVY",
+  "FEWEST_TODAY",
+  "LONGEST_IDLE",
+  "MOST_SHIFT_LEFT",
+  "SAME_DISTRICT",
+  "RANDOM",
+  "MANUAL",
+] as const;
+export type AllocationRule = (typeof ALLOCATION_RULES)[number];
