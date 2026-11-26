@@ -424,7 +424,7 @@ Tick each one here when it is done (`[x]`, date, one line). Do not start a task 
   *Done when:* unit tests pass; extra and extend write audit entries with ids only; a counsellor calling `/shifts/*` gets 403.
 - [x] **A.3 Duty switch follows the shift** (needs AL-D7, AL-D10). 2026-11-26: done in code and unit tests (server refuses `OFF_SHIFT`, switch shows the shift and extend, supervisors get the switch, rule AL-D21: only people with a schedule are checked); not yet checked in the app (a test pattern affects only the person it is given to). Server refuses `OFF_SHIFT`; switch shows current/next shift; Extend in wind-down.
   *Done when:* outside a shift the switch is disabled and `PATCH /me/duty` returns 409; inside it switches on; extend works once in the last 30 minutes.
-- [ ] **A.4 Rota editor and coverage strip** (needs A.2). `/rota`, nav entry, `rota-editor.tsx`, `coverage-strip.tsx`.
+- [ ] **A.4 Rota editor and coverage strip** (needs A.2). 2026-11-27: built and unit-tested; `/rota` answers 403 to a counsellor in the browser. **Open:** the supervisor check at 1280 px and 375 px and `npm run e2e -- accessibility`, waiting for a working supervisor login (the `.seed-output` logins are from the old seed). `/rota`, nav entry, `rota-editor.tsx`, `coverage-strip.tsx`.
   *Done when:* checked in the browser at 1280 px and 375 px; gaps show red with a written label; `npm run e2e -- accessibility` passes.
 - [ ] **A.5 The choice (pure).** `core/allocation/choose.ts` + `tests/unit/allocation-choose.test.ts`.
   *Done when:* a test for every filter, every tie-breaker (each one deciding alone), the language fallback, "nobody eligible" with each reason, the random fallback with a fixed `random`, wind-down, night-shift windows; full coverage of the file.

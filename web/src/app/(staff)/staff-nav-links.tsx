@@ -3,12 +3,13 @@
 /** Sidebar links with icons; marks the current page (aria-current) so staff always know where they are. */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, ClipboardCheck, FileSearch, Headset, Inbox, LayoutGrid, Map, Settings, Shield, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarClock, ClipboardCheck, FileSearch, Headset, Inbox, LayoutGrid, Map, Settings, Shield, type LucideIcon } from "lucide-react";
 
 const ICON: Record<string, LucideIcon> = {
   "/operator": Headset,
   "/counsellor": Inbox,
   "/approvals": ClipboardCheck,
+  "/rota": CalendarClock,
   "/district": Map,
   "/police": Shield,
   "/welfare": LayoutGrid,
