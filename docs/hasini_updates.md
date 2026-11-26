@@ -155,3 +155,10 @@ Entry format:
 - **Files:** `web/src/core/pipeline/score.ts` (+2 lines)
 - **Anushka should know:** this is the only pipeline change. Typecheck, lint and all 788 unit tests pass. Not yet checked in the running app (waiting on whether my `.env.local` points to the shared database).
 - **Next:** check H.2 in the app; then H.3.
+
+## 2026-11-26 · H.2 · In-app check found D9; only real support counts as "Support arranged"
+- **Did:** restarted dev server (it was running old code on 20 Nov, which is why the first check failed). Critical check passed: a new synthetic case (NHAA-2026-MH-026732) moved NEW → Support arranged by itself when emergency support was auto-triggered; `statusChangedAt` set; audit `case.stage.auto` NEW → ACTION_TAKEN, trigger SCORING, no case text. Then found that a calm Low case (NHAA-2026-MH-160510) also jumped to Support arranged, because the Low-band rule auto-triggers INFORMATION. Changed the rule (option A): support a person approved (any type) or auto-triggered emergency support counts; the automatic information does not. 6 tests replace the old one (the test changed on purpose; none removed to get a green run). 793 unit tests pass.
+- **Decided:** going ahead with D9 option A before Anushka's answer (Hasini's call); recorded in §9 as waiting for confirmation. The tracking page still lists "Information has been shared with you" (`status.ts` untouched).
+- **Files:** `web/src/core/cases/sync-status.ts`, `web/tests/unit/sync-status.test.ts`, `docs/hasini_portals.md` (§9, D9)
+- **Anushka should know:** please confirm D9 (A, B or C). Test case NHAA-2026-MH-160510 stays at Support arranged (stages never move back); it is synthetic.
+- **Next:** finish the H.2 check in the app (Low stays Registered; counsellor open, approve, follow-up; live queue), then push.

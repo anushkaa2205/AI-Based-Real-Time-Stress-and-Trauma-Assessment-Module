@@ -12,13 +12,27 @@ import type { AuditEntryInput } from "@/core/audit/chain";
 import { autoStatus } from "@/core/cases/lifecycle";
 import { queueChannelsFor, type OutboundEvent } from "@/lib/realtime/channels";
 import { Case, FollowUp, Recommendation, type ActorType, type CaseDoc } from "@/models";
-import type { CaseStatus } from "@/models/enums";
+import { RECOMMENDATION_STATUSES, SUPPORT_TYPES, type CaseStatus } from "@/models/enums";
 
 /** The real staff actions that can move a case (plan §3.2). */
 export type StageTrigger = "CASE_OPENED" | "ALERT_ACKNOWLEDGED" | "CALL_TAKEN" | "SUPPORT_DECIDED" | "FOLLOW_UP_SCHEDULED" | "SCORING";
 
-/** Recommendation statuses that count as "support arranged" (the same two the tracking page shows). */
-export const SUPPORT_ARRANGED_STATUSES = ["APPROVED", "AUTO_TRIGGERED"] as const;
+const APPROVED = RECOMMENDATION_STATUSES[1];
+const AUTO_TRIGGERED = RECOMMENDATION_STATUSES[3];
+const EMERGENCY_SUPPORT = SUPPORT_TYPES[5];
+
+/**
+ * What moves a case to "Support arranged" (D9, option A): support a person approved (any type), or
+ * emergency support the rules auto-trigger for a Critical case. The automatic Low-band information is
+ * not "support arranged": it would move almost every case before staff see it. (The tracking page
+ * still lists that information; this only decides the stage.)
+ */
+export function countsAsSupportArranged(r: { type: string; status: string }): boolean {
+  return r.status === APPROVED || (r.status === AUTO_TRIGGERED && r.type === EMERGENCY_SUPPORT);
+}
+
+/** The same rule as a database filter (kept next to `countsAsSupportArranged`; tests check they agree). */
+export const SUPPORT_ARRANGED_FILTER = { $or: [{ status: APPROVED }, { status: AUTO_TRIGGERED, type: EMERGENCY_SUPPORT }] };
 
 export interface StageActor {
   type: ActorType;
@@ -51,7 +65,7 @@ export function stageAuditEntry(caseId: string, plan: StagePlan, trigger: StageT
 
 /** Reads the two facts from the database (one after the other: a transaction session runs one operation at a time). */
 async function readFacts(caseId: Types.ObjectId, session: ClientSession | null): Promise<{ supportArranged: boolean; followUpScheduled: boolean }> {
-  const support = await Recommendation.exists({ caseId, status: { $in: SUPPORT_ARRANGED_STATUSES } }).session(session);
+  const support = await Recommendation.exists({ caseId, ...SUPPORT_ARRANGED_FILTER }).session(session);
   const followUp = await FollowUp.exists({ caseId, status: "SCHEDULED" }).session(session);
   return { supportArranged: !!support, followUpScheduled: !!followUp };
 }

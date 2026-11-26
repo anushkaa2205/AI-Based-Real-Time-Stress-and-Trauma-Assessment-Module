@@ -1,7 +1,7 @@
 /** Automatic case stages after staff actions (task H.2, FR-CASE-05; docs/hasini_portals.md §3.2). */
 import { describe, expect, it } from "vitest";
-import { SUPPORT_ARRANGED_STATUSES, planStage, stageAuditEntry, type StageTrigger } from "@/core/cases/sync-status";
-import { RECOMMENDATION_STATUSES } from "@/models/enums";
+import { SUPPORT_ARRANGED_FILTER, countsAsSupportArranged, planStage, stageAuditEntry, type StageTrigger } from "@/core/cases/sync-status";
+import { RECOMMENDATION_STATUSES, SUPPORT_TYPES } from "@/models/enums";
 
 const at = (over: Partial<Parameters<typeof planStage>[0]> = {}) =>
   planStage({ current: "NEW", seenByStaff: false, supportArranged: false, followUpScheduled: false, ...over });
@@ -36,10 +36,27 @@ describe("planStage: the events in §3.2", () => {
   });
 });
 
-describe("support arranged", () => {
-  it("counts only approved and auto-triggered support (the same two the tracking page shows)", () => {
-    expect([...SUPPORT_ARRANGED_STATUSES].sort()).toEqual(["APPROVED", "AUTO_TRIGGERED"]);
-    for (const s of SUPPORT_ARRANGED_STATUSES) expect(RECOMMENDATION_STATUSES).toContain(s);
+describe("support arranged (D9, option A)", () => {
+  it("support a person approved counts, whatever its type", () => {
+    for (const type of SUPPORT_TYPES) expect(countsAsSupportArranged({ type, status: "APPROVED" })).toBe(true);
+  });
+  it("auto-triggered emergency support counts (Critical)", () => {
+    expect(countsAsSupportArranged({ type: "EMERGENCY_SUPPORT", status: "AUTO_TRIGGERED" })).toBe(true);
+  });
+  it("the automatic Low-band information does not count", () => {
+    expect(countsAsSupportArranged({ type: "INFORMATION", status: "AUTO_TRIGGERED" })).toBe(false);
+  });
+  it("proposed, rejected and superseded support never counts", () => {
+    for (const type of SUPPORT_TYPES)
+      for (const status of ["PROPOSED", "REJECTED", "SUPERSEDED"]) expect(countsAsSupportArranged({ type, status })).toBe(false);
+  });
+  it("the database filter says the same as the rule, for every type and status", () => {
+    const matches = (r: { type: string; status: string }) =>
+      SUPPORT_ARRANGED_FILTER.$or.some((c) => Object.entries(c).every(([k, v]) => r[k as "type" | "status"] === v));
+    for (const type of SUPPORT_TYPES) for (const status of RECOMMENDATION_STATUSES) expect(matches({ type, status })).toBe(countsAsSupportArranged({ type, status }));
+  });
+  it("uses the real names from the enum lists", () => {
+    expect(SUPPORT_ARRANGED_FILTER).toEqual({ $or: [{ status: "APPROVED" }, { status: "AUTO_TRIGGERED", type: "EMERGENCY_SUPPORT" }] });
   });
 });
 
