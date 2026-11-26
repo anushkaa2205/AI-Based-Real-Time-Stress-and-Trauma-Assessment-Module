@@ -179,3 +179,10 @@ Entry format:
 - **Files:** `docs/hasini_allocation.md` (new), `docs/hasini_updates.md`
 - **Anushka should know:** 14 doubts in §9 of the plan (AL-D1 to AL-D14), including permission changes in `rbac.ts` (new `shift.manage`, `shift.self`, `case.assign`; today any counsellor can reassign any case through `PATCH /cases/{id}`), new collections and fields, a new real-time event, and the seed (more demo staff; a shifts-only seed that never changes passwords).
 - **Next:** your answers to §9; then A.1 (shift times, pure) once Hasini says go.
+
+## 2026-11-26 · A.0 · Going ahead with the suggested answers
+- **Did:** recorded all 14 allocation doubts (AL-D1 to AL-D14) in §11 of `hasini_allocation.md` with the suggested answers; ticked A.0.
+- **Decided:** Hasini's call: build with the suggested answers now; Anushka confirms or changes them in review.
+- **Files:** `docs/hasini_allocation.md`, `docs/hasini_updates.md`
+- **Anushka should know:** please fill in your answer column in §11; anything you change, I will adjust.
+- **Next:** A.1 shift times.

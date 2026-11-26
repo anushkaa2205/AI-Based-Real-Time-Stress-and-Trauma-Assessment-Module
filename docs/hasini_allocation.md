@@ -356,7 +356,7 @@ Indexes `{counsellorId: 1, at: -1}` (today's count, last assignment), `{caseId: 
 
 Tick each one here when it is done (`[x]`, date, one line). Do not start a task that depends on an open doubt.
 
-- [ ] **A.0 Doubts.** Send section 9 to Anushka; record answers in section 11 and in `hasini_updates.md`.
+- [x] **A.0 Doubts.** 2026-11-26: Hasini went ahead with every suggested answer (section 11); Anushka to confirm. Send section 9 to Anushka; record answers in section 11 and in `hasini_updates.md`.
   *Done when:* every doubt that a task below depends on has an answer.
 - [ ] **A.1 Shift times (pure).** `core/shifts/times.ts` + `tests/unit/shift-times.test.ts`.
   *Done when:* tests pass with full coverage: each shift's window, night shift crossing midnight (Mon 22:00 → Tue 06:30, and a query at Tue 03:00 finds Monday's night shift), overlaps merged, leave, change, swap, extra shift, extension (only in the last 30 min, once), wind-down, `nextShiftStart` across a week end, India date at 23:59 and 00:01.
@@ -383,9 +383,24 @@ Tick each one here when it is done (`[x]`, date, one line). Do not start a task 
 
 ## 11. Doubts log (Hasini fills this in)
 
-| # | Date | Question | Anushka's answer | Date answered |
-|---|---|---|---|---|
-| | | | | |
+On 26 Nov 2026 Hasini decided to go ahead with every suggested answer in section 9, until Anushka confirms or changes them. Each row below records that; Anushka's own answer goes in the last two columns.
+
+| # | Date | Question | Answer used | Anushka's answer | Date answered |
+|---|---|---|---|---|---|
+| AL-D1 | 2026-11-26 | Permissions | (a) `shift.manage` (supervisor), `shift.self` (counsellor, operator, supervisor); (b) assignment only through `POST /cases/{id}/assign`, action `case.assign`, supervisor only; (c) on-duty counsellors still open any case | | |
+| AL-D2 | 2026-11-26 | Not-opened limits | Critical 120 s, High 600 s, Moderate 1 800 s, Low and unscored 3 600 s | | |
+| AL-D3 | 2026-11-26 | Shared model, contract and doc files | Yes, docs in the same commit | | |
+| AL-D4 | 2026-11-26 | Where the limits live | `scoring_configs.allocationPolicy` | | |
+| AL-D5 | 2026-11-26 | `openCaseCount` | Left unused | | |
+| AL-D6 | 2026-11-26 | Continuity across dockets | No; same docket only | | |
+| AL-D7 | 2026-11-26 | New staff with no rota | Cannot go on duty until given a pattern | | |
+| AL-D8 | 2026-11-26 | Work in hand at shift end | Operator: active claimed call; counsellor: assigned case opened in the last 15 min with an active interaction; hard stop end + 2 h | | |
+| AL-D9 | 2026-11-26 | Telling supervisors | New event `allocation.unassigned` on the supervisors' channel | | |
+| AL-D10 | 2026-11-26 | Duty switch for supervisors | Yes | | |
+| AL-D11 | 2026-11-26 | Open stages | NEW, UNDER_REVIEW, ACTION_TAKEN | | |
+| AL-D12 | 2026-11-26 | Seed | More demo staff in `seed.ts`; `seed:shifts` never changes passwords; Hasini never runs `seed` on the shared database | | |
+| AL-D13 | 2026-11-26 | Manual assignment | Beats the limits; not undone by the not-opened job | | |
+| AL-D14 | 2026-11-26 | `cases.language` | Copied from the interaction, updated by later interactions on the same docket | | |
 
 ---
 
