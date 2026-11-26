@@ -4,6 +4,7 @@
  */
 import { CasePatchRequest } from "@/contracts/staff";
 import { record } from "@/core/audit/record";
+import { checkCasePatch } from "@/core/cases/assignment";
 import { caseDetail } from "@/core/cases/detail";
 import { loadCaseResource } from "@/core/cases/resource";
 import { syncCaseStatus } from "@/core/cases/sync-status";
@@ -30,6 +31,9 @@ export const GET = route({ auth: "staff", action: "case.read" }, async ({ user, 
 });
 
 export const PATCH = route({ auth: "staff", action: "case.review", body: CasePatchRequest }, async ({ user, params, body, authorize }) => {
+  // A.U (URGENT, AL-D0): only a supervisor assigns. Checked first, before anything is read or saved.
+  const allowed = checkCasePatch(user.role, body);
+  if (!allowed.ok) throw new ApiError(allowed.code, allowed.detail);
   const loaded = await loadCaseResource(String(params.id));
   authorize("case.review", loaded.resource);
   authorize("case.read", loaded.resource);

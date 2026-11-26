@@ -193,3 +193,10 @@ Entry format:
 - **Files:** `docs/hasini_allocation.md`, `docs/hasini_updates.md`
 - **Anushka should know:** please look at AL-D0 first; it is a privacy gap on `master` today. A.1 (pure shift-time helpers, 29 tests, 100% coverage) is written but not committed yet, waiting for Hasini.
 - **Next:** stop; Hasini decides whether to start with A.U.
+
+## 2026-11-26 · A.U (URGENT) · Only a supervisor can assign a case
+- **Did:** closed the self-assignment identity gap (AL-D0). New pure guard `checkCasePatch(role, body)` in `core/cases/assignment.ts`, called first in `PATCH /cases/{id}`, before anything is read or saved: a non-supervisor sending `assignedCounsellorId` (anyone, themselves, or `null`) gets 403 `FORBIDDEN`, and the whole request is refused, not quietly trimmed. Stage-only requests are unchanged. 11 unit tests: counsellor cannot assign someone else, themselves, or unassign; a mixed stage+assign request is refused; counsellor can still change the stage; supervisor can assign, reassign, unassign; no other role can assign; after a blocked self-assignment `identity.read` is still denied (assigned-to-other and unassigned cases); identity opens only after a supervisor assigns. Checked that no screen or e2e test sends `assignedCounsellorId`. Typecheck, lint and 833 unit tests pass.
+- **Decided:** no change to `rbac.ts` in this task (the permission table changes come with A.6b); the guard is a separate small file so A.U can be reviewed and merged on its own.
+- **Files:** `web/src/core/cases/assignment.ts` (new), `web/src/app/api/v1/staff/cases/[id]/route.ts`, `web/tests/unit/case-assignment.test.ts` (new), `docs/hasini_allocation.md` (A.U ticked)
+- **Anushka should know:** this is a privacy fix for what is on `master` today; it can be merged on its own. The route test is at the guard level (unit tests have no database); not yet checked against the running app.
+- **Next:** commit A.1 (shift times, already written and checked) if Hasini agrees, then A.2.

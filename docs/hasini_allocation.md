@@ -415,7 +415,7 @@ Tick each one here when it is done (`[x]`, date, one line). Do not start a task 
 
 - [x] **A.0 Doubts.** 2026-11-26: Hasini went ahead with every suggested answer (section 11); Anushka to confirm. Send section 9 to Anushka; record answers in section 11 and in `hasini_updates.md`.
   *Done when:* every doubt that a task below depends on has an answer.
-- [ ] **A.U URGENT: close the self-assignment identity gap** (needs AL-D0). `PATCH /cases/{id}`: a non-supervisor sending `assignedCounsellorId` gets 403 `FORBIDDEN`; counsellors can still change the stage. One route and its tests; nothing else.
+- [x] **A.U URGENT: close the self-assignment identity gap** (needs AL-D0). 2026-11-26: done (`core/cases/assignment.ts`, guard first in `PATCH /cases/{id}`, 11 tests). `PATCH /cases/{id}`: a non-supervisor sending `assignedCounsellorId` gets 403 `FORBIDDEN`; counsellors can still change the stage. One route and its tests; nothing else.
   *Done when:* tests pass: a counsellor's PATCH with `assignedCounsellorId` (someone else, or themselves) → 403 and nothing saved; a counsellor's PATCH with only `status` on their own case → 200; a supervisor's PATCH with `assignedCounsellorId` → 200; after the blocked self-assignment, `identity.read` for that counsellor is still denied. Can be pushed and merged on its own.
 - [ ] **A.1 Shift times (pure).** `core/shifts/times.ts` + `tests/unit/shift-times.test.ts`.
   *Done when:* tests pass with full coverage: each shift's window, night shift crossing midnight (Mon 22:00 → Tue 06:30, and a query at Tue 03:00 finds Monday's night shift), overlaps merged, leave, change, swap, extra shift, extension (only in the last 30 min, once), wind-down, `nextShiftStart` across a week end, India date at 23:59 and 00:01.
