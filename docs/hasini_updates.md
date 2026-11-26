@@ -162,3 +162,13 @@ Entry format:
 - **Files:** `web/src/core/cases/sync-status.ts`, `web/tests/unit/sync-status.test.ts`, `docs/hasini_portals.md` (§9, D9)
 - **Anushka should know:** please confirm D9 (A, B or C). Test case NHAA-2026-MH-160510 stays at Support arranged (stages never move back); it is synthetic.
 - **Next:** finish the H.2 check in the app (Low stays Registered; counsellor open, approve, follow-up; live queue), then push.
+
+## 2026-11-26 · H.2 · Checked in the app: done
+- **Did:** the plan's "done when" for H.2, on new synthetic cases (rules-only mode, analysis service off), as counsellor, with the case queue open in a second tab watched for changes without reloading:
+  - Low case with automatic information (NHAA-2026-MH-101235): **stays Registered** (D9 fix).
+  - Critical case (NHAA-2026-MH-433054): emergency support auto-triggered → **Support arranged** on its own (trigger SCORING).
+  - Case NHAA-2026-MH-041704 (police intervention proposed): opened by the counsellor → **Being reviewed**; police intervention approved (referral "Protection visit or patrolling near the complainant" sent to the police liaison) → **Support arranged**; follow-up scheduled for 29 Nov → **Follow-up planned**. The queue tab changed New → Under review → Action taken → Follow-up by itself, same page load. Tracking status shows FOLLOW_UP_SCHEDULED with support INFORMATION and POLICE_INTERVENTION; `statusChangedAt` set; audit has three `case.stage.auto` entries (CASE_OPENED, SUPPORT_DECIDED, FOLLOW_UP_SCHEDULED), stage names only.
+- **Decided:** H.2 is done, pending your confirmation of D9.
+- **Files:** `docs/hasini_updates.md`
+- **Anushka should know:** test cases created today (all synthetic, marked as portal cases): NHAA-2026-MH-026732, -160510, -101235, -433054, -743577, -198948, -405841, -041704 (with one police referral and one follow-up). The first check on 20 Nov failed only because the dev server was running old server code; restarting it fixed that.
+- **Next:** push H.2; then H.3 on a fresh branch from `master` once you have merged H.2.
