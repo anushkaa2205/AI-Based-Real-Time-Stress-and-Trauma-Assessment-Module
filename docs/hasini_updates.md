@@ -271,3 +271,10 @@ Entry format:
 - **Files:** `web/src/core/allocation/timeouts.ts` (new), `web/tests/unit/allocation-timeouts.test.ts` (new), `web/src/core/allocation/service.ts`, `web/src/models/enums.ts`, `web/src/core/jobs/runDue.ts`, `web/src/app/api/v1/staff/cases/[id]/route.ts`, `web/src/app/api/v1/staff/me/duty/route.ts`, `docs/hasini_allocation.md`
 - **Anushka should know:** after merging, the sweep runs on any server with this code and starts assigning the shared database's backlog of unassigned open cases to on-duty counsellors (5 each at most). You may want to close or clean up old demo cases first. Servers on older code ignore the two new job types.
 - **Next:** check A.7 in the app (with OK), then A.8 (supervisor "Assign to" and the decided-by line).
+
+## 2026-11-27 · A.7 · Checked against the database
+- **Did:** with Hasini's OK, ran the A.7 code (fresh, from a script; the running dev server started before A.7) against the shared database: the sweep assigned 3 of the most urgent waiting cases to the only on-duty counsellor (trigger SWEEP), filling them to the limit of 5, scheduled the next sweep and an open check for each (2 minutes, Critical); the open check on one of them left it with the holder (no other counsellor eligible); releasing the counsellor's unopened cases "as if going off duty" (without switching them off) sent all 5 back to the pool (5 `case.unassign` audit entries by SYSTEM, ids and reason only; 5 history rows ended OFF_DUTY). The shared database is back where it was (the counsellor holds nothing); only history and audit rows remain. The end-of-shift switch-off was not run (it would need a schedule on the shared demo account); it is covered by unit tests.
+- **Decided:** nothing new.
+- **Files:** `docs/hasini_updates.md`
+- **Anushka should know:** a `shift.sweep` job is now queued in the shared database; only servers running A.7 code pick it up (yours on older code ignore it). Once a dev server runs A.7 code, it sweeps every minute and assigns waiting cases to on-duty counsellors (5 each at most); switching the demo counsellor off duty stops that.
+- **Next:** A.8 (supervisor "Assign to" and the decided-by line).
