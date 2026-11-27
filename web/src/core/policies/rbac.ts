@@ -21,6 +21,7 @@ export const ACTIONS = [
   "followup.manage",
   "shift.self", // own shift, extend (task A.2, AL-D1)
   "shift.manage", // rota, leave, extra shifts, coverage (task A.2, AL-D1)
+  "case.assign", // assign, reassign or unassign a case (task A.8, AL-D1(b))
   "analytics.read",
   "identity.read", // GET /cases/{id}/identity (PII)
   "scoringConfig.read",
@@ -154,6 +155,7 @@ const MATRIX: Record<Action, Partial<Record<Role, Rule>>> = {
   // Staff shifts (task A.2, AL-D1): the roles that work shifts see their own; the supervisor keeps the rota.
   "shift.self": { OPERATOR: full, NHAA_SUPERVISOR: full, COUNSELLOR: full },
   "shift.manage": { NHAA_SUPERVISOR: full },
+  "case.assign": { NHAA_SUPERVISOR: full }, // A.8: only a supervisor assigns (AL-D0, AL-D1)
   "analytics.read": {
     NHAA_SUPERVISOR: full,
     DISTRICT_OFFICER: (u, r) => yes(inDistrict(u, r)),

@@ -4,6 +4,7 @@
  */
 import { CasePatchRequest } from "@/contracts/staff";
 import { record } from "@/core/audit/record";
+import { manualAssign } from "@/core/allocation/service";
 import { checkCasePatch } from "@/core/cases/assignment";
 import { caseDetail } from "@/core/cases/detail";
 import { loadCaseResource } from "@/core/cases/resource";
@@ -13,7 +14,7 @@ import { ApiError } from "@/lib/problem";
 import { queueChannelsFor } from "@/lib/realtime/channels";
 import { publish } from "@/lib/realtime/publish";
 import { route } from "@/lib/route";
-import { Case, FollowUp, User } from "@/models";
+import { Case, FollowUp } from "@/models";
 
 export const GET = route({ auth: "staff", action: "case.read" }, async ({ user, params, authorize }) => {
   const loaded = await loadCaseResource(String(params.id));
@@ -47,19 +48,16 @@ export const PATCH = route({ auth: "staff", action: "case.review", body: CasePat
     const hasFollowUp = await FollowUp.exists({ caseId: c._id, status: "SCHEDULED" });
     if (!hasFollowUp && (body.reason ?? "").length < 5) throw new ApiError("FOLLOW_UP_REQUIRED", "Schedule a follow-up or give a reason for closing");
   }
-  if (body.assignedCounsellorId) {
-    const target = await User.findById(body.assignedCounsellorId).select("role isActive").lean();
-    if (!target || !target.isActive || target.role !== "COUNSELLOR") throw new ApiError("VALIDATION_FAILED", "Assign to an active counsellor");
-  }
   const before = { status: c.status, assigned: c.assignedCounsellorId ? String(c.assignedCounsellorId) : null };
   if (body.status) {
     if (body.status !== c.status) c.statusChangedAt = new Date(); // D3: the person's "last updated" moves
     c.status = body.status;
     if (body.status === "CLOSED") c.closedAt = new Date();
   }
-  if (body.assignedCounsellorId !== undefined) c.assignedCounsellorId = (body.assignedCounsellorId ?? undefined) as never;
   c.waitingSince = new Date(); // a responder acted
   await c.save();
+  // A.8: a supervisor's assignment goes through the same service as POST /assign (history, audit, events).
+  if (body.assignedCounsellorId !== undefined) await manualAssign(String(c._id), body.assignedCounsellorId ?? null, user.id);
   await record({
     actorType: "USER",
     actorId: user.id,

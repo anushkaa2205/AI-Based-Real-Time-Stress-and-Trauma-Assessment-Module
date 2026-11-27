@@ -73,3 +73,23 @@ export const ShiftStaffItem = z.object({
   hasPattern: z.boolean(),
 });
 export type ShiftStaffItem = z.infer<typeof ShiftStaffItem>;
+
+// ---- Task A.8: assignment (hasini_allocation.md §3.5, §5.2) ----
+
+/** POST /cases/{id}/assign: a supervisor assigns (an id) or unassigns (null). */
+export const AssignRequest = z.object({ counsellorId: ObjectIdStr.nullable() });
+
+/** GET /cases/{id}/assignment: who holds the case and why; the options only for a supervisor. */
+export const AssignmentViewDto = z.object({
+  assignedTo: z.object({ id: z.string(), name: z.string() }).nullable(),
+  rule: z.string().nullable(),
+  tiedBefore: z.number().nullable(),
+  languageMatch: z.enum(["EXACT", "FALLBACK"]).nullable(),
+  manual: z.boolean(),
+  byName: z.string().nullable(),
+  at: z.string().nullable(),
+  waitingReason: z.string().nullable(),
+  canAssign: z.boolean(),
+  options: z.array(z.object({ id: z.string(), name: z.string(), isOnDuty: z.boolean(), languages: z.array(z.string()), openCases: z.number() })),
+});
+export type AssignmentViewDto = z.infer<typeof AssignmentViewDto>;

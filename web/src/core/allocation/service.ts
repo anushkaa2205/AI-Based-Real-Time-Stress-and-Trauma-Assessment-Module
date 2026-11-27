@@ -13,7 +13,9 @@
  */
 import { randomInt } from "node:crypto";
 import mongoose, { Types, type ClientSession } from "mongoose";
+import type { AssignmentViewDto } from "@/contracts/shifts";
 import { record } from "@/core/audit/record";
+import { ApiError } from "@/lib/problem";
 import { QUEUE_SORT } from "@/core/cases/queue";
 import { caseEventData } from "@/core/pipeline/score";
 import { rotaFor } from "@/core/shifts/service";
@@ -391,4 +393,69 @@ export async function shiftSweep(now = new Date()): Promise<{ done: true }> {
   await allocateWaiting("SWEEP", now, 20);
   await Job.create({ type: "shift.sweep", payload: {}, runAt: new Date(now.getTime() + SWEEP_EVERY_MS) });
   return { done: true };
+}
+
+// ---- Task A.8: the supervisor's manual assignment -----------------------------------------------
+
+/**
+ * A supervisor assigns, reassigns or (counsellorId null) unassigns a case (section 3.5). A manual choice always
+ * wins: no open-case limit, no wind-down check, and the not-opened job does not undo it (AL-D13). Audited with
+ * the supervisor as the actor. Never changes the stage.
+ */
+export async function manualAssign(caseId: string, counsellorId: string | null, supervisorId: string, now = new Date()): Promise<void> {
+  const c = await Case.findById(caseId).select("status assignedCounsellorId").lean();
+  if (!c) throw new ApiError("NOT_FOUND");
+  if (c.status === "CLOSED") throw new ApiError("INVALID_TRANSITION", "A closed case cannot be assigned");
+  const holder = c.assignedCounsellorId ? String(c.assignedCounsellorId) : null;
+  if (counsellorId === null) {
+    if (holder) await unassignToPool(caseId, holder, "MANUAL", now, supervisorId);
+    return;
+  }
+  if (holder === counsellorId) return;
+  const target = await User.findOne({ _id: counsellorId, role: "COUNSELLOR", isActive: true }).select("_id").lean();
+  if (!target) throw new ApiError("VALIDATION_FAILED", "Assign to an active counsellor");
+  const result = await commitAssignment(runMongoTx, {
+    caseId,
+    counsellorId,
+    expectedHolder: holder,
+    endReason: "MANUAL",
+    maxOpenCases: Number.POSITIVE_INFINITY,
+    fields: { at: now, rule: "MANUAL", tiedBefore: 1, languageMatch: null, trigger: "MANUAL", manual: true },
+    byUserId: supervisorId,
+  });
+  if (result !== "ASSIGNED") throw new ApiError("INVALID_TRANSITION", "The assignment changed meanwhile; please try again");
+  await publishCase(caseId, holder);
+}
+
+/** What the case page shows about the assignment (section 6.5); the counsellor options only for a supervisor. */
+export async function assignmentView(caseId: string, canAssign: boolean): Promise<AssignmentViewDto> {
+  const c = await Case.findById(caseId).select("assignedCounsellorId assignment").lean();
+  if (!c) throw new ApiError("NOT_FOUND");
+  const latest = await CaseAssignment.findOne({ caseId, endedAt: null }).sort({ at: -1 }).select("byUserId").lean();
+  const ids = [c.assignedCounsellorId, latest?.byUserId].filter(Boolean).map(String);
+  const names = new Map((await User.find({ _id: { $in: ids } }).select("name").lean()).map((u) => [String(u._id), u.name]));
+  const holder = c.assignedCounsellorId ? String(c.assignedCounsellorId) : null;
+  const a = c.assignment;
+  let options: AssignmentViewDto["options"] = [];
+  if (canAssign) {
+    const counsellors = await User.find({ role: "COUNSELLOR", isActive: true }).select("name isOnDuty languages").sort({ isOnDuty: -1, name: 1 }).lean();
+    const open = await Case.aggregate<{ _id: Types.ObjectId; n: number }>([
+      { $match: { assignedCounsellorId: { $in: counsellors.map((x) => x._id) }, status: { $in: OPEN_CASE_STATUSES } } },
+      { $group: { _id: "$assignedCounsellorId", n: { $sum: 1 } } },
+    ]);
+    const openBy = new Map(open.map((o) => [String(o._id), o.n]));
+    options = counsellors.map((x) => ({ id: String(x._id), name: x.name, isOnDuty: x.isOnDuty === true, languages: x.languages ?? [], openCases: openBy.get(String(x._id)) ?? 0 }));
+  }
+  return {
+    assignedTo: holder ? { id: holder, name: names.get(holder) ?? "" } : null,
+    rule: holder ? (a?.rule ?? null) : null,
+    tiedBefore: holder ? (a?.tiedBefore ?? null) : null,
+    languageMatch: holder ? ((a?.languageMatch as "EXACT" | "FALLBACK" | undefined) ?? null) : null,
+    manual: holder ? a?.manual === true : false,
+    byName: holder && latest?.byUserId ? (names.get(String(latest.byUserId)) ?? null) : null,
+    at: holder && a?.at ? new Date(a.at).toISOString() : null,
+    waitingReason: holder ? null : (a?.waitingReason ?? null),
+    canAssign,
+    options,
+  };
 }

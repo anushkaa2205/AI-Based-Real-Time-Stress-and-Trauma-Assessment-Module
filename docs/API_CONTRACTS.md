@@ -235,6 +235,15 @@ Changes to the §4 matrix, COUNSELLOR column: these rows change from "full" to "
 
 Real-time, changes to §7: a new personal channel `private-user-{userId}` that only that user may subscribe to. Counsellors no longer subscribe to the queue channels. `case.updated` and `followup.due` also go to the assigned counsellor's channel (and, on reassignment, to the previous holder's). `alert.created` goes to `private-supervisors`, the assignee's channel and the call holder's channel (no longer `private-oncall`); `alert.acknowledged` goes to `private-supervisors` and the assignee. Escalation (`alert.escalated`) is unchanged.
 
+### 5.1c Assignment (task A.8, FR-CASE-02; `hasini_allocation.md` §3.5)
+
+| Method | Path | Permission | Body → Response |
+|---|---|---|---|
+| `GET` | `/cases/{id}/assignment` | `case.read` on the case | → `200 { assignedTo: {id, name} \| null, rule, tiedBefore, languageMatch, manual, byName, at, waitingReason, canAssign, options: [{ id, name, isOnDuty, languages, openCases }] }` (`options` filled only for a supervisor) |
+| `POST` | `/cases/{id}/assign` | `case.assign` (NHAA_SUPERVISOR only; new, add to the §4 matrix) | `{ counsellorId: ObjectId \| null }` → `200` (as above). A manual assignment ignores the open-case limit and is not undone by the not-opened check; `null` returns the case to the pool. Closed case → `409 INVALID_TRANSITION`; not an active counsellor → `422 VALIDATION_FAILED`. Audited `case.assign` (actor: the supervisor, rule MANUAL) or `case.unassign` |
+
+`PATCH /cases/{id}` with `assignedCounsellorId` from a supervisor goes through the same service (history, audit, events); from anyone else it is `403` (task A.U).
+
 ### 5.2 Case queue and detail
 #### `GET /cases`
 Query: `status` (multi), `band` (multi), `districtId`, `assignedTo=me|unassigned|<id>`, `channel`, `language`, `from`, `to`, `docket` (docket number or its start, case-insensitive), `limit`, `cursor`.

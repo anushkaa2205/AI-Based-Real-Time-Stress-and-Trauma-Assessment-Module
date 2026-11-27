@@ -31,6 +31,7 @@ const MATRIX: Record<Action, string> = {
   "followup.manage": "- F C C - - - - - -",
   "shift.self": "F F F - - - - - - -",
   "shift.manage": "- F - - - - - - - -",
+  "case.assign": "- F - - - - - - - -",
   "analytics.read": "- F - C - - C F - -",
   "identity.read": "- F C - - - - - - -",
   "scoringConfig.read": "- - - - - - - - F F",

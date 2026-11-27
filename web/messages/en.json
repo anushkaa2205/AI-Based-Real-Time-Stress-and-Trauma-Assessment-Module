@@ -405,6 +405,43 @@
       "extendedBy": "+{minutes} min",
       "failed": "That did not work. Please try again."
     },
+    "assign": {
+      "rules": {
+        "ONLY_ELIGIBLE": "Assigned automatically: the only counsellor available",
+        "CONTINUITY": "Assigned automatically: handled this case before",
+        "EXACT_LANGUAGE": "Assigned automatically: speaks the person's language",
+        "FEWEST_OPEN": "Assigned automatically: fewest open cases (of {n})",
+        "FEWEST_HEAVY": "Assigned automatically: fewest High or Critical cases (of {n})",
+        "FEWEST_TODAY": "Assigned automatically: fewest cases today (of {n})",
+        "LONGEST_IDLE": "Assigned automatically: longest since their last case (of {n})",
+        "MOST_SHIFT_LEFT": "Assigned automatically: most time left on shift (of {n})",
+        "SAME_DISTRICT": "Assigned automatically: same district (of {n})",
+        "RANDOM": "Assigned automatically: picked at random among {n}"
+      },
+      "byManual": "Assigned by {name}",
+      "fallback": "language fallback: Hindi or English",
+      "unassignedPool": "Waiting in the pool for a counsellor",
+      "waiting": "Waiting in the pool: {reason}",
+      "reasons": {
+        "NO_ONE_ON_DUTY": "no counsellor is on duty",
+        "ALL_WINDING_DOWN": "every counsellor is at the end of their shift",
+        "ALL_AT_LIMIT": "every counsellor has the most open cases allowed",
+        "NO_LANGUAGE_MATCH": "nobody on duty speaks the language",
+        "OFF_DUTY": "the counsellor went off duty",
+        "NOT_OPENED": "not opened in time",
+        "MANUAL": "unassigned by a supervisor"
+      },
+      "assignTo": "Assign to",
+      "choose": "Choose a counsellor",
+      "onDuty": "On duty",
+      "offDuty": "Off duty",
+      "option": "{name} · {open} open · {languages}",
+      "assign": "Assign",
+      "unassign": "Unassign",
+      "assigned": "Assigned to {name}.",
+      "backInPool": "Back in the pool for automatic assignment.",
+      "failed": "That did not work. Please try again."
+    },
     "bands": {
       "CRITICAL": "Critical",
       "HIGH": "High",
