@@ -118,3 +118,11 @@ export const ALLOCATION_RULES = [
   "MANUAL",
 ] as const;
 export type AllocationRule = (typeof ALLOCATION_RULES)[number];
+/** Why an assignment was made (hasini_allocation.md §3.2). */
+export const ASSIGNMENT_TRIGGERS = ["NEW_CASE", "RETURNING", "ON_DUTY", "NOT_OPENED", "OFF_DUTY", "SWEEP", "MANUAL"] as const;
+export type AssignmentTrigger = (typeof ASSIGNMENT_TRIGGERS)[number];
+/** Why an assignment ended. */
+export const ASSIGNMENT_END_REASONS = ["NOT_OPENED", "OFF_DUTY", "MANUAL", "CLOSED"] as const;
+export type AssignmentEndReason = (typeof ASSIGNMENT_END_REASONS)[number];
+/** Stages that count towards a counsellor's open-case limit (AL-D11). */
+export const OPEN_CASE_STATUSES: readonly CaseStatus[] = ["NEW", "UNDER_REVIEW", "ACTION_TAKEN"];

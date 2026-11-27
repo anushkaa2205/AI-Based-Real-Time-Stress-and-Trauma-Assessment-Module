@@ -6,6 +6,7 @@
  */
 import { randomInt } from "node:crypto";
 import { toVictimLang, type ConsentRequest, type VictimLang } from "@/contracts/interaction";
+import { afterInteractionStart } from "@/core/allocation/service";
 import { record } from "@/core/audit/record";
 import { formatDocket } from "@/core/cases/docket";
 import { NOTICE_VERSION, currentConsent, resolveMode } from "@/core/consent/mode";
@@ -91,6 +92,9 @@ export async function startInteraction(input: {
     };
     await publish(queueChannelsFor(caseDoc.districtId ? String(caseDoc.districtId) : null).map((channel) => ({ channel, event: "case.created" as const, data })));
   }
+  // Task A.6 (FR-CASE-02): record the person's language on the case and give it to an on-duty counsellor.
+  // Never throws; if nobody is eligible the case waits in the pool.
+  await afterInteractionStart(String(caseDoc._id), input.language, isNewCase);
   return { interactionId: String(interaction._id), docketNumber: caseDoc.docketNumber };
 }
 

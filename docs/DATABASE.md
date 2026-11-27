@@ -109,6 +109,8 @@ Legend: **🔒** = encrypted field, **TTL** = auto-deleted by MongoDB, **U** = u
 | `status` | enum | NEW → UNDER_REVIEW → ACTION_TAKEN → FOLLOW_UP_SCHEDULED → CLOSED (FR-CASE-05) |
 | `statusChangedAt` | Date | When `status` last changed, by hand or automatically (doubt D3, task H.2). The tracking page's "last updated" uses it, so it moves only when something the person can see changes. Unset until the first change. |
 | `assignedCounsellorId` | ObjectId → users | FR-CASE-02 |
+| `language` | string | The person's chosen language, copied from the interaction and updated by later interactions on the same docket (task A.6, AL-D14). Used for allocation |
+| `assignment` | embedded | How the current assignment was made (task A.6): `{at, rule, tiedBefore, languageMatch, trigger, manual, openedAt, waitingReason}`. Assigning never changes `status` |
 | `currentBand`, `bandRank`, `currentSvi` | enum, 0–4, 0–100 | Copied from the latest assessment for the queue |
 | `latestAssessmentId` | ObjectId → assessments | |
 | `overrideLockedBand` | enum | The AI cannot set a band below this (FR-RISK-03) |
@@ -204,6 +206,14 @@ Shifts are India time (UTC+05:30, no daylight saving): MORNING 06:00–14:30, EV
 | `shift_exceptions` | `userId`, `date` (India date), `kind` (LEAVE \| CHANGE \| EXTRA \| EXTENSION), `shift` (CHANGE: the shift worked instead; EXTENSION: the shift extended; LEAVE: one shift, empty = whole date), `start`, `end` (EXTRA, ≤ 12 h), `minutes` (EXTENSION: 30 or 60), `reason` (≤ 200, staff wording, never case or victim text), `createdById` | `{userId, date}`; **U** `{userId, date, shift}` where `kind = EXTENSION` (once per shift) |
 
 Audit actions (ids, kinds and numbers only): `shift.pattern.set`, `shift.exception`, `shift.extra`, `shift.exception.delete`, `shift.extend`.
+
+### 4.7b Automatic allocation: `case_assignments` (task A.6, FR-CASE-02, `hasini_allocation.md` §3)
+
+| Collection | Key fields | Indexes |
+|---|---|---|
+| `case_assignments` | append-only history: `caseId`, `counsellorId`, `at`, `trigger` (NEW_CASE | RETURNING | ON_DUTY | NOT_OPENED | OFF_DUTY | SWEEP | MANUAL), `rule` (the allocation rule that decided, or MANUAL), `tiedBefore`, `languageMatch` (EXACT | FALLBACK), `byUserId` (supervisor, manual only), `endedAt`, `endReason` | `{counsellorId, at:-1}` (assigned today, last assignment), `{caseId, at:-1}` (continuity) |
+
+Also: `users.allocationSeq` (number) is bumped by every assignment inside the assignment transaction, so two parallel assignments to the same counsellor conflict and one is chosen again; `users.openCaseCount` is unused (open cases are counted by query, AL-D5). Audit action `case.assign` (ids, rule, numbers only).
 
 ### 4.8 `scoring_configs`
 `version` **U**, `dimensionWeights` (Map, sums to 1), `sourceWeights`, `voiceOnlyCap` (0.6), `bandThresholds {moderate, high, critical}`, `safetyOverrides` (REQUIREMENTS Appendix B), `recommendationRules` (Appendix C), `alertPolicy {criticalAckTimeoutSec, escalationChain}`, `isActive` (partial **U**, so only one config can be active), `notes`, `createdById`.

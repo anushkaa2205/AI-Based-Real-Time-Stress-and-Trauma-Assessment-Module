@@ -4,6 +4,7 @@ import { ApiClient } from "./api-client";
 import { Assessment } from "./assessment";
 import { AuditLog } from "./audit-log";
 import { Case } from "./case";
+import { CaseAssignment } from "./case-assignment";
 import { CaseNote } from "./case-note";
 import { DailyStat } from "./daily-stat";
 import { District } from "./district";
@@ -35,6 +36,7 @@ export {
   Assessment,
   AuditLog,
   Case,
+  CaseAssignment,
   CaseNote,
   DailyStat,
   District,
@@ -64,6 +66,7 @@ export const ASSESS_MODELS = [
   ApiClient,
   Subject,
   Case,
+  CaseAssignment,
   Interaction,
   Message,
   VoiceWindow,

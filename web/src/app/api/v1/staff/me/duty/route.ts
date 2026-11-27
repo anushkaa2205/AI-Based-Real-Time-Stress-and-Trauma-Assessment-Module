@@ -4,6 +4,7 @@
  * server, not only in the UI. Switching off is always allowed.
  */
 import { DutyRequest } from "@/contracts/staff";
+import { allocateWaiting } from "@/core/allocation/service";
 import { record } from "@/core/audit/record";
 import { assertMayGoOnDuty } from "@/core/shifts/service";
 import { route } from "@/lib/route";
@@ -20,5 +21,9 @@ export const PATCH = route({ auth: "staff", action: "staff.self", body: DutyRequ
     entityId: user.id,
     metadata: { isOnDuty: body.isOnDuty },
   });
+  // Task A.6: a counsellor coming on duty picks up waiting cases, most urgent first. Never fails the switch.
+  if (body.isOnDuty && user.role === "COUNSELLOR") {
+    await allocateWaiting("ON_DUTY").catch((err: unknown) => console.error("[allocation] on-duty allocation failed:", (err as Error)?.name ?? "unknown"));
+  }
   return { isOnDuty: body.isOnDuty };
 });
