@@ -19,6 +19,7 @@
     "i18n:check": "tsx scripts/check-i18n.ts",
     "stats:rollup": "tsx scripts/rollup.ts",
     "api:client": "tsx scripts/create-api-client.ts",
+    "seed:shifts": "tsx scripts/seed-shifts.ts",
     "api:example": "tsx scripts/api-example.ts",
     "measure:latency": "tsx scripts/measure-latency.ts",
     "eval:outcomes": "tsx scripts/outcomes.ts",

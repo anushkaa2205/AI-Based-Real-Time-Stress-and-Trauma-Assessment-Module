@@ -15,6 +15,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import mongoose, { type Types } from "mongoose";
+import { seedShifts } from "@/core/shifts/seed"; // task A.9
 import { hashPassword } from "@/core/auth/password";
 import { newTotpSecret, roleRequiresTotp, totpUri } from "@/core/auth/totp";
 import { encrypt } from "@/core/privacy/crypto";
@@ -161,6 +162,9 @@ async function main() {
   const home = districts.get("MH-PUN");
   if (!home) throw new Error("home district missing");
   await seedUsers(home);
+  // Task A.9 (AL-D12): extra demo staff and a weekly pattern for everyone in the demo rota (24-hour cover).
+  const shifts = await seedShifts({ demoStaff: true, outDir: OUT_DIR });
+  console.log(`shifts: ${shifts.patternsAdded} weekly patterns, ${shifts.accountsCreated} extra demo accounts`);
   await seedScoringConfig();
   await seedApiClient();
   await mongoose.disconnect();
