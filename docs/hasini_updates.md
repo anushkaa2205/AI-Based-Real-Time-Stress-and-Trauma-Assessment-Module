@@ -292,3 +292,11 @@ Entry format:
 - **Files:** `web/src/core/shifts/demo-rota.ts` (new), `web/src/core/shifts/seed.ts` (new), `web/scripts/seed-shifts.ts` (new), `web/tests/unit/demo-rota.test.ts` (new), `web/scripts/seed.ts` (one import, one call), `web/package.json` (one line), `docs/hasini_allocation.md`
 - **Anushka should know:** running `npm run seed` after this merge also creates 10 extra demo staff accounts and weekly patterns for all 12, so those accounts can go on duty only during their shift (others are unaffected, AL-D21). `npm run seed:shifts` is the gentle option for a shared database.
 - **Next:** A.10 (text review: all new strings are already in five languages as drafts) and A.11 (e2e and finish).
+
+## 2026-11-27 · A.10, A.11 · Words in five languages; allocation end-to-end test
+- **Did:** A.10: every new staff string (`staff.shift`, `staff.rota`, `staff.nav.rota`, `staff.assign`) is in en, hi, mr, ta and bn; `npm run i18n:check` passes and no shift, rota or assignment screen has hard-coded text. A.11: `web/tests/e2e/allocation.spec.ts`: makes the demo counsellor the only one on duty (no shift pattern), sends a calm synthetic message through the integration API, and expects the new case in the counsellor's queue without a reload, assigned to that counsellor with rule ONLY_ELIGIBLE and trigger NEW_CASE, stage still NEW, and "Assigned automatically" on the case page; a second test checks a counsellor gets 403 on a case that is not theirs. It restores the duty flags and the counsellor's earlier cases afterwards and closes the case it made. Typecheck, lint and unit tests pass; trial merge: no conflicts.
+- **Decided:** nothing new.
+- **Not run:** `npm run e2e` (the staff logins in my `.seed-output` are out of date, so every staff e2e test fails at sign-in).
+- **Files:** `web/tests/e2e/allocation.spec.ts` (new), `docs/hasini_allocation.md`
+- **Anushka should know:** the hi, mr, ta and bn texts of the four blocks above are drafts and need a native speaker's review. The allocation e2e changes duty flags on the shared database while it runs and puts them back afterwards.
+- **Next:** the allocation plan (A.0–A.11) is done on `hasini/portals-tracking`, waiting for your review and merge. Left: app checks for A.3, A.4, A.6b and A.8 and the e2e run, once I have current staff logins.
