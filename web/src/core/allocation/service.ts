@@ -18,7 +18,7 @@ import { QUEUE_SORT } from "@/core/cases/queue";
 import { caseEventData } from "@/core/pipeline/score";
 import { rotaFor } from "@/core/shifts/service";
 import { indiaDate, indiaMidnight } from "@/core/shifts/times";
-import { queueChannelsFor } from "@/lib/realtime/channels";
+import { queueChannelsFor, userChannel } from "@/lib/realtime/channels";
 import { publish } from "@/lib/realtime/publish";
 import { Case, CaseAssignment, OPEN_CASE_STATUSES, User, type AllocationRule, type AssignmentEndReason, type AssignmentTrigger, type RiskBand } from "@/models";
 import { DEFAULT_ALLOCATION_POLICY, chooseCounsellor, type AllocationPolicy, type Candidate, type CaseFacts, type LanguageMatch, type NoOneReason } from "./choose";
@@ -240,7 +240,7 @@ export async function allocateCase(
       fields: { at: now, rule: decision.decidedBy.rule, tiedBefore: decision.decidedBy.tiedBefore, languageMatch: decision.decidedBy.languageMatch, trigger: opts.trigger, manual: false },
     });
     if (result === "ASSIGNED") {
-      await publishCase(caseId);
+      await publishCase(caseId, expectedHolder);
       return { assigned: true, counsellorId: decision.counsellorId, rule: decision.decidedBy.rule, tiedBefore: decision.decidedBy.tiedBefore };
     }
     if (result === "CASE_TAKEN") return { assigned: false, reason: "CASE_TAKEN" };
@@ -250,11 +250,14 @@ export async function allocateCase(
 }
 
 /** `case.updated` on the queue channels, after commit, so queues update live (API_CONTRACTS §7). */
-async function publishCase(caseId: string): Promise<void> {
+async function publishCase(caseId: string, previousHolder: string | null = null): Promise<void> {
   const c = await Case.findById(caseId);
   if (!c) return;
   const data = caseEventData(c.toObject());
-  await publish(queueChannelsFor(c.districtId ? String(c.districtId) : null).map((channel) => ({ channel, event: "case.updated" as const, data })));
+  const channels = queueChannelsFor(c.districtId ? String(c.districtId) : null, c.assignedCounsellorId ? String(c.assignedCounsellorId) : null);
+  // A.6b: the previous holder's queue drops the case live.
+  if (previousHolder) channels.push(userChannel(previousHolder));
+  await publish(channels.map((channel) => ({ channel, event: "case.updated" as const, data })));
 }
 
 /** Reasons after which no further waiting case can be assigned now either. */

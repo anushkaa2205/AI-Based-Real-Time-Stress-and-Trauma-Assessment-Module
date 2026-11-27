@@ -44,7 +44,8 @@ interface Item {
   openAlert: { id: string; level: string; escalationLevel: number } | null;
 }
 
-export function CaseQueue({ channels, caseHref }: { channels: string[]; caseHref: string | null }) {
+/** `showMine`: the "Only my cases" filter, for supervisors only; a counsellor's queue is already only theirs (A.6b). */
+export function CaseQueue({ channels, caseHref, showMine = true }: { channels: string[]; caseHref: string | null; showMine?: boolean }) {
   const [items, setItems] = useState<Item[] | null>(null);
   const [mine, setMine] = useState(false);
   const [docket, setDocket] = useState("");
@@ -118,18 +119,20 @@ export function CaseQueue({ channels, caseHref }: { channels: string[]; caseHref
               data-testid="queue-search"
             />
           </label>
-          <label className="flex items-center gap-2 text-sm text-ink-2">
-            <input
-              type="checkbox"
-              className="size-4 accent-brand"
-              checked={mine}
-              onChange={(e) => {
-                setMine(e.target.checked);
-                setPages(1);
-              }}
-            />
-            {t("queue.mine")}
-          </label>
+          {showMine && (
+            <label className="flex items-center gap-2 text-sm text-ink-2">
+              <input
+                type="checkbox"
+                className="size-4 accent-brand"
+                checked={mine}
+                onChange={(e) => {
+                  setMine(e.target.checked);
+                  setPages(1);
+                }}
+              />
+              {t("queue.mine")}
+            </label>
+          )}
         </div>
       </PageHeader>
       <div role="group" aria-label={t("queue.band")} className="flex flex-wrap gap-2" data-testid="band-filter">

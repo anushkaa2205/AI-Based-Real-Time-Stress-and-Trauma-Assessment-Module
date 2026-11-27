@@ -22,13 +22,13 @@ const MATRIX: Record<Action, string> = {
   "case.list": "F F F R - - R - - -",
   "case.read": "C F C R - - R - - -",
   "case.transcript.read": "C C C - - - - - - -",
-  "case.assessment.read": "F F F R - - - - - -",
-  "case.review": "- F F - - - - - - -",
-  "recommendation.decide": "- F F C - - - - - -",
-  "referral.list": "- F F C C C C - - -",
+  "case.assessment.read": "F F C R - - - - - -",
+  "case.review": "- F C - - - - - - -",
+  "recommendation.decide": "- F C C - - - - - -",
+  "referral.list": "- F C C C C C - - -",
   "referral.update": "- F - C C C - - - -",
-  "alert.read": "F F F C - - - - - -",
-  "followup.manage": "- F F C - - - - - -",
+  "alert.read": "F F C C - - - - - -",
+  "followup.manage": "- F C C - - - - - -",
   "shift.self": "F F F - - - - - - -",
   "shift.manage": "- F - - - - - - - -",
   "analytics.read": "- F - C - - C F - -",
@@ -109,10 +109,12 @@ describe("authorisation matrix, every cell (task 1.7)", () => {
 });
 
 describe("matrix conditions", () => {
-  it("an on-duty counsellor can open an unassigned case", () => {
+  it("A.6b (AL-D15): being on duty no longer opens a case that is not assigned to the counsellor", () => {
     const res = { ...outOfScope, assignedCounsellorId: "other" };
-    expect(can(userOf("COUNSELLOR", { isOnDuty: true }), "case.read", res)).toBe(true);
+    expect(can(userOf("COUNSELLOR", { isOnDuty: true }), "case.read", res)).toBe(false);
     expect(can(userOf("COUNSELLOR"), "case.read", res)).toBe(false);
+    expect(can(userOf("COUNSELLOR", { isOnDuty: true }), "case.read", { ...res, assignedCounsellorId: null })).toBe(false);
+    expect(can(userOf("COUNSELLOR", { isOnDuty: true }), "case.read", { ...res, assignedCounsellorId: "u1" })).toBe(true);
   });
 
   it("counsellors need shareWithCounsellor consent for transcripts", () => {
@@ -175,7 +177,8 @@ describe("matrix conditions", () => {
 
 describe("listScope", () => {
   it("scopes queries by district, state or nothing", () => {
-    expect(listScope(userOf("COUNSELLOR"), "case.list")).toEqual({ kind: "all" });
+    expect(listScope(userOf("COUNSELLOR"), "case.list")).toEqual({ kind: "own", userId: "u1" }); // A.6b
+    expect(listScope(userOf("NHAA_SUPERVISOR"), "case.list")).toEqual({ kind: "all" });
     expect(listScope(userOf("DISTRICT_OFFICER"), "case.list")).toEqual({ kind: "district", districtId: "d1" });
     expect(listScope(userOf("STATE_ADMIN"), "case.list")).toEqual({ kind: "state", stateId: "s1" });
     expect(listScope(userOf("POLICE_LIAISON"), "referral.list")).toEqual({ kind: "district", districtId: "d1" });

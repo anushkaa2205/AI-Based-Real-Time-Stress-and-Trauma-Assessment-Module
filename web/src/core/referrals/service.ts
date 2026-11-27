@@ -108,6 +108,8 @@ export async function recommendationInbox(
     const caseIds = await Case.find({ districtId }).distinct("_id");
     filter.caseId = { $in: caseIds };
   }
+  // A.6b (AL-D16): a counsellor's inbox lists proposals on their own cases only.
+  if (scope.kind === "own") filter.caseId = { $in: await Case.find({ assignedCounsellorId: scope.userId, ...(districtId ? { districtId } : {}) }).distinct("_id") };
 
   const offset = decodeCursor(q.cursor);
   const rows = await Recommendation.find(filter)
@@ -154,6 +156,9 @@ export async function decideRecommendation(user: PolicyUser & { name: string }, 
     stateId: caseDoc.stateId ? ID(caseDoc.stateId) : null,
     recommendationType: rec.type as SupportType,
   };
+  // A.6b (AL-D16): a counsellor decides only on proposals for cases assigned to them.
+  const holder = await Case.findById(rec.caseId).select("assignedCounsellorId").lean();
+  resource.assignedCounsellorId = holder?.assignedCounsellorId ? ID(holder.assignedCounsellorId) : null;
   if (!access(user, "recommendation.decide", resource)) throw new ForbiddenError();
 
   const check = checkDecision({ status: rec.status as RecommendationStatus, postReviewed: !!rec.postReviewedAt }, body.decision, body.reason);
@@ -258,6 +263,8 @@ export async function listReferrals(
     if (user.role === "POLICE_LIAISON" || user.role === "WELFARE_OFFICER") filter.targetRole = user.role;
   } else if (scope.kind === "state") {
     filter.districtId = { $in: await District.find({ stateId: scope.stateId }).distinct("_id") };
+  } else if (scope.kind === "own") {
+    filter.caseId = { $in: await Case.find({ assignedCounsellorId: scope.userId }).distinct("_id") }; // A.6b
   }
   if (q.status?.length) filter.status = { $in: q.status };
   if (q.type?.length) filter.type = { $in: q.type };

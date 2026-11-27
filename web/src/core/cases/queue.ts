@@ -28,6 +28,8 @@ export async function caseQueue(user: StaffUser, scope: ListScope, q: z.output<t
   if (q.assignedTo === "me") filter.assignedCounsellorId = user.id;
   else if (q.assignedTo === "unassigned") filter.assignedCounsellorId = null;
   else if (q.assignedTo) filter.assignedCounsellorId = q.assignedTo;
+  // A.6b (AL-D15): a counsellor sees only cases assigned to them, whatever filter is sent.
+  if (scope.kind === "own") filter.assignedCounsellorId = scope.userId;
   // Dockets are stored in upper case: upper-casing the search keeps it case-insensitive and lets the
   // anchored prefix use the unique docketNumber index (a case-insensitive regex cannot).
   if (q.docket) filter.docketNumber = { $regex: `^${q.docket.toUpperCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}` };

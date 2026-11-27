@@ -66,6 +66,6 @@ export const PATCH = route({ auth: "staff", action: "case.review", body: CasePat
     entityId: String(c._id),
     metadata: { fromStatus: before.status, toStatus: c.status, assignedChanged: before.assigned !== (c.assignedCounsellorId ? String(c.assignedCounsellorId) : null) },
   });
-  await publish(queueChannelsFor(c.districtId ? String(c.districtId) : null).map((channel) => ({ channel, event: "case.updated" as const, data: caseEventData(c.toObject()) })));
+  await publish(queueChannelsFor(c.districtId ? String(c.districtId) : null, c.assignedCounsellorId ? String(c.assignedCounsellorId) : null).map((channel) => ({ channel, event: "case.updated" as const, data: caseEventData(c.toObject()) })));
   return caseDetail(user, await loadCaseResource(String(c._id)));
 });

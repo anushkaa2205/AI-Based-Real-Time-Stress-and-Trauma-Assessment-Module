@@ -12,7 +12,7 @@ import { AlertBanner } from "@/components/staff/alert-banner";
 import { RealtimeProvider, type RealtimeConfig } from "@/components/realtime/realtime-provider";
 import { access } from "@/core/policies/rbac";
 import { env } from "@/lib/env";
-import { ONCALL, SUPERVISORS, roleChannel } from "@/lib/realtime/channels";
+import { SUPERVISORS, roleChannel, userChannel } from "@/lib/realtime/channels";
 import { canOpen, navFor, pageKeyOf } from "@/lib/staff-nav";
 import { currentStaff } from "@/lib/staff-session";
 import { SHIFT_ROLES } from "@/models/enums";
@@ -31,8 +31,10 @@ export default async function StaffLayout({ children }: { children: React.ReactN
   // Only the public key and cluster go to the browser; the secret never leaves the server.
   const realtime: RealtimeConfig =
     e.REALTIME_DRIVER === "pusher" ? { driver: "pusher", key: e.PUSHER_KEY, cluster: e.PUSHER_CLUSTER } : { driver: "sse" };
+  // A.6b (AL-D17): alerts follow the assignment. Counsellors and operators get theirs on their own channel;
+  // supervisors on the supervisors' channel; district officers once escalated to them.
   const alertChannels = [
-    ...(access(user, "alert.read") === "full" ? [ONCALL] : []),
+    ...(user.role === "COUNSELLOR" || user.role === "OPERATOR" || user.role === "NHAA_SUPERVISOR" ? [userChannel(user.id)] : []),
     ...(user.role === "NHAA_SUPERVISOR" ? [SUPERVISORS] : []),
     ...(user.role === "DISTRICT_OFFICER" && user.districtId ? [roleChannel("DISTRICT_OFFICER", user.districtId)] : []),
   ];

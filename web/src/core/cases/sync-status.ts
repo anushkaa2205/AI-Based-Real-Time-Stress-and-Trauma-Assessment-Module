@@ -116,5 +116,5 @@ export async function syncCaseStatus(caseId: Types.ObjectId | string, opts: Stag
   // Loaded here, not at the top: the pipeline imports this file, so a top-level import would be circular.
   const { caseEventData } = await import("@/core/pipeline/score");
   const data = caseEventData(c.toObject());
-  return { ...plan, events: queueChannelsFor(c.districtId ? String(c.districtId) : null).map((channel) => ({ channel, event: "case.updated" as const, data })) };
+  return { ...plan, events: queueChannelsFor(c.districtId ? String(c.districtId) : null, c.assignedCounsellorId ? String(c.assignedCounsellorId) : null).map((channel) => ({ channel, event: "case.updated" as const, data })) };
 }
