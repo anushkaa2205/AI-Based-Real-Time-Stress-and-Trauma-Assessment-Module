@@ -12,6 +12,7 @@ import { checkAnalysis } from "@/core/analysis-client/guardrails";
 import { record } from "@/core/audit/record";
 import { allowsTextAnalysis } from "@/core/consent/mode";
 import { ensureRollupScheduled, runRollup } from "@/core/analytics/rollup";
+import { checkUnopened, shiftSweep } from "@/core/allocation/service";
 import { runPurge } from "@/core/privacy/retention";
 import { remindFollowUp } from "@/core/followups/service";
 import { scoreInteraction } from "@/core/pipeline/score";
@@ -169,6 +170,8 @@ async function ensureRecurringJobs(now: Date) {
   await Promise.all([
     ensureRollupScheduled(now),
     Job.updateOne({ type: "retention.purge", doneAt: null }, { $setOnInsert: { type: "retention.purge", payload: {}, runAt: now, attempts: 0 } }, { upsert: true }),
+    // A.7: the shift sweep re-schedules itself every minute; this starts it once.
+    Job.updateOne({ type: "shift.sweep", doneAt: null }, { $setOnInsert: { type: "shift.sweep", payload: {}, runAt: now, attempts: 0 } }, { upsert: true }),
   ]);
 }
 
@@ -182,7 +185,7 @@ export async function runDue(limit = 5, now: Date = new Date()): Promise<{ ran: 
   for (let i = 0; i < limit; i++) {
     const job = await Job.findOneAndUpdate(
       {
-        type: { $in: ["alert.escalate", "rescore", "followup.remind", "stats.rollup", "retention.purge"] },
+        type: { $in: ["alert.escalate", "rescore", "followup.remind", "stats.rollup", "retention.purge", "case.openCheck", "shift.sweep"] },
         doneAt: null,
         runAt: { $lte: now },
         $or: [{ lockedUntil: null }, { lockedUntil: { $lt: now } }],
@@ -203,7 +206,11 @@ export async function runDue(limit = 5, now: Date = new Date()): Promise<{ ran: 
               ? await runRollup(now).then(() => ({ done: true as const }))
               : job.type === "retention.purge"
                 ? await runPurge(now).then(() => ({ done: true as const }))
-                : await rescore(ID(job._id), payload as { interactionId?: string; messageId?: string }, job.attempts, now);
+                : job.type === "case.openCheck"
+                  ? await checkUnopened(payload as { caseId?: string; counsellorId?: string }, now) // A.7
+                  : job.type === "shift.sweep"
+                    ? await shiftSweep(now) // A.7
+                    : await rescore(ID(job._id), payload as { interactionId?: string; messageId?: string }, job.attempts, now);
     } catch (err) {
       const name = (err as Error)?.name ?? "Error";
       outcome = job.attempts >= MAX_ATTEMPTS ? { done: true } : { done: false, retryAt: backoff(job.attempts, now.getTime()), error: name };

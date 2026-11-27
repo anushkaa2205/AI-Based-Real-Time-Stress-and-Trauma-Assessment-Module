@@ -77,7 +77,7 @@ export const ALERT_STATUSES = ["OPEN", "ACKNOWLEDGED", "RESOLVED"] as const;
 export const FOLLOW_UP_STATUSES = ["SCHEDULED", "DONE", "MISSED", "CANCELLED"] as const;
 /** VICTIM_SESSION is no longer written (no victim sessions); kept so older hash-chained audit entries stay valid. */
 export const ACTOR_TYPES = ["USER", "VICTIM_SESSION", "API_CLIENT", "SYSTEM"] as const;
-export const JOB_TYPES = ["alert.escalate", "followup.remind", "retention.purge", "rescore", "stats.rollup"] as const;
+export const JOB_TYPES = ["alert.escalate", "followup.remind", "retention.purge", "rescore", "stats.rollup", "case.openCheck", "shift.sweep"] as const; // last two: task A.7
 
 export type Channel = (typeof CHANNELS)[number];
 export type AssessmentMode = (typeof ASSESSMENT_MODES)[number];

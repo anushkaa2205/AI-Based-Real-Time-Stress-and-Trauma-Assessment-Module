@@ -19,6 +19,8 @@ export const GET = route({ auth: "staff", action: "case.read" }, async ({ user, 
   const loaded = await loadCaseResource(String(params.id));
   authorize("case.read", loaded.resource);
   await record({ actorType: "USER", actorId: user.id, action: "case.view", entityType: "case", entityId: String(loaded.caseDoc._id) });
+  // A.7 (§3.3): the first time the ASSIGNED counsellor opens the case counts as "opened in time".
+  await Case.updateOne({ _id: loaded.caseDoc._id, assignedCounsellorId: user.id, "assignment.openedAt": null }, { $set: { "assignment.openedAt": new Date() } });
   // H.2: a counsellor or supervisor opening the case moves it to Being reviewed (plan §3.2).
   if (user.role === "COUNSELLOR" || user.role === "NHAA_SUPERVISOR") {
     const moved = await syncCaseStatus(loaded.caseDoc._id, { trigger: "CASE_OPENED", seenByStaff: true, actor: { type: "USER", id: user.id } });

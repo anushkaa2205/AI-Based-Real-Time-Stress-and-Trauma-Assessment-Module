@@ -20,7 +20,8 @@ import { rotaFor } from "@/core/shifts/service";
 import { indiaDate, indiaMidnight } from "@/core/shifts/times";
 import { queueChannelsFor, userChannel } from "@/lib/realtime/channels";
 import { publish } from "@/lib/realtime/publish";
-import { Case, CaseAssignment, OPEN_CASE_STATUSES, User, type AllocationRule, type AssignmentEndReason, type AssignmentTrigger, type RiskBand } from "@/models";
+import { Case, CaseAssignment, Interaction, Job, OPEN_CASE_STATUSES, SHIFT_ROLES, User, type AllocationRule, type AssignmentEndReason, type AssignmentTrigger, type RiskBand } from "@/models";
+import { openCheckAt, shiftEndDecision, shouldReassignUnopened } from "./timeouts";
 import { DEFAULT_ALLOCATION_POLICY, chooseCounsellor, type AllocationPolicy, type Candidate, type CaseFacts, type LanguageMatch, type NoOneReason } from "./choose";
 
 // ---- The commit step, written against a small interface so it can be tested without a database ----
@@ -240,6 +241,8 @@ export async function allocateCase(
       fields: { at: now, rule: decision.decidedBy.rule, tiedBefore: decision.decidedBy.tiedBefore, languageMatch: decision.decidedBy.languageMatch, trigger: opts.trigger, manual: false },
     });
     if (result === "ASSIGNED") {
+      // A.7 (AL-D2): check later that the new holder opened it in time.
+      await Job.create({ type: "case.openCheck", payload: { caseId, counsellorId: decision.counsellorId }, runAt: openCheckAt((c.currentBand ?? null) as RiskBand | null, now) });
       await publishCase(caseId, expectedHolder);
       return { assigned: true, counsellorId: decision.counsellorId, rule: decision.decidedBy.rule, tiedBefore: decision.decidedBy.tiedBefore };
     }
@@ -288,4 +291,104 @@ export async function afterInteractionStart(caseId: string, language: string, is
     // Codes only: never case or victim text (rule 9).
     console.error("[allocation] could not allocate a new case:", (err as { code?: unknown; name?: string })?.code ?? (err as Error)?.name ?? "unknown");
   }
+}
+
+// ---- Task A.7: not opened in time, going off duty, end of shift ---------------------------------
+
+/** Job `case.openCheck`: the holder has not opened the case in time → give it to the next best counsellor (§3.3). */
+export async function checkUnopened(payload: { caseId?: string; counsellorId?: string }, now = new Date()): Promise<{ done: true }> {
+  if (!payload.caseId || !payload.counsellorId) return { done: true };
+  const c = await Case.findById(payload.caseId).select("status assignedCounsellorId assignment").lean();
+  if (!c) return { done: true };
+  const due = shouldReassignUnopened(
+    { status: c.status, holder: c.assignedCounsellorId ? String(c.assignedCounsellorId) : null, openedAt: c.assignment?.openedAt, manual: c.assignment?.manual },
+    payload.counsellorId,
+  );
+  // Nobody else eligible: it stays with the holder (better than nobody); the supervisor sees it in the pool view.
+  if (due) await allocateCase(payload.caseId, { trigger: "NOT_OPENED", expectedHolder: payload.counsellorId, endReason: "NOT_OPENED", now });
+  return { done: true };
+}
+
+/** Takes a case back from its holder into the shared pool (only if they still hold it). Audited. */
+export async function unassignToPool(caseId: string, holder: string, reason: "OFF_DUTY" | "NOT_OPENED" | "MANUAL", now = new Date(), byUserId: string | null = null): Promise<boolean> {
+  const session = await mongoose.startSession();
+  let done = false;
+  try {
+    await session.withTransaction(async () => {
+      const res = await Case.updateOne(
+        { _id: caseId, assignedCounsellorId: new Types.ObjectId(holder) },
+        { $unset: { assignedCounsellorId: "" }, $set: { assignment: { waitingReason: reason } } },
+        { session },
+      );
+      done = res.modifiedCount === 1;
+      if (!done) return;
+      await CaseAssignment.updateMany({ caseId, endedAt: null }, { $set: { endedAt: now, endReason: reason } }, { session });
+      await record(
+        { actorType: byUserId ? "USER" : "SYSTEM", actorId: byUserId ?? "allocation", action: "case.unassign", entityType: "case", entityId: caseId, metadata: { counsellorId: holder, reason } },
+        session,
+      );
+    });
+  } finally {
+    await session.endSession();
+  }
+  if (done) await publishCase(caseId, holder);
+  return done;
+}
+
+/**
+ * A counsellor going off duty (by hand or at the end of their shift): cases assigned to them that they have
+ * not opened go to someone else, or back to the pool. Cases they opened stay with them (§2.3).
+ */
+export async function releaseUnopened(counsellorId: string, now = new Date()): Promise<number> {
+  const rows = await Case.find({
+    assignedCounsellorId: counsellorId,
+    status: { $in: OPEN_CASE_STATUSES },
+    "assignment.openedAt": null,
+    "assignment.manual": { $ne: true },
+  })
+    .select("_id")
+    .lean();
+  for (const r of rows) {
+    const id = String(r._id);
+    const moved = await allocateCase(id, { trigger: "OFF_DUTY", expectedHolder: counsellorId, endReason: "OFF_DUTY", now });
+    if (!moved.assigned && moved.reason !== "CASE_TAKEN") await unassignToPool(id, counsellorId, "OFF_DUTY", now);
+  }
+  return rows.length;
+}
+
+/** Work in hand (AL-D8): an operator on a live call; a counsellor with a case they opened recently that is still live. */
+async function hasWorkInHand(user: { _id: Types.ObjectId; role: string }, now: Date): Promise<boolean> {
+  if (user.role === "OPERATOR") return (await Interaction.exists({ operatorId: user._id, status: "ACTIVE" })) !== null;
+  if (user.role !== "COUNSELLOR") return false;
+  const since = new Date(now.getTime() - 15 * 60_000);
+  const recent = await Case.find({ assignedCounsellorId: user._id, "assignment.openedAt": { $gte: since } }).distinct("_id");
+  return recent.length > 0 && (await Interaction.exists({ caseId: { $in: recent }, status: "ACTIVE" })) !== null;
+}
+
+/** How often the shift sweep runs. */
+export const SWEEP_EVERY_MS = 60_000;
+
+/**
+ * Job `shift.sweep` (every minute): switches people off duty when their shift has ended (unless they have work
+ * in hand, up to the hard stop), releases their unopened cases, and retries waiting unassigned cases (§3.2).
+ */
+export async function shiftSweep(now = new Date()): Promise<{ done: true }> {
+  const onDuty = await User.find({ role: { $in: SHIFT_ROLES }, isActive: true, isOnDuty: true }).select("role").lean();
+  if (onDuty.length) {
+    const rota = await rotaFor(onDuty.map((u) => u._id), now);
+    for (const u of onDuty) {
+      const id = String(u._id);
+      const r = rota.get(id)!;
+      if (!r.hasPattern) continue;
+      const decision = shiftEndDecision({ role: u.role, isOnDuty: true, hasPattern: true, windows: r.windows, busy: await hasWorkInHand(u, now) }, now);
+      if (decision !== "OFF") continue;
+      const res = await User.updateOne({ _id: u._id, isOnDuty: true }, { $set: { isOnDuty: false } });
+      if (res.modifiedCount !== 1) continue;
+      await record({ actorType: "SYSTEM", actorId: "shifts", action: "staff.duty", entityType: "user", entityId: id, metadata: { isOnDuty: false, reason: "SHIFT_END" } });
+      if (u.role === "COUNSELLOR") await releaseUnopened(id, now);
+    }
+  }
+  await allocateWaiting("SWEEP", now, 20);
+  await Job.create({ type: "shift.sweep", payload: {}, runAt: new Date(now.getTime() + SWEEP_EVERY_MS) });
+  return { done: true };
 }
