@@ -250,3 +250,10 @@ Entry format:
 - **Files:** `web/src/core/allocation/service.ts` (new), `web/src/models/case-assignment.ts` (new), `web/src/models/{case,user,enums,index}.ts`, `web/src/core/interactions/service.ts` (one import, one call at the end), `web/src/app/api/v1/staff/me/duty/route.ts`, `web/tests/unit/allocation-race.test.ts` (new), `docs/DATABASE.md`, `docs/models.ts`, `docs/hasini_allocation.md`
 - **Anushka should know:** once merged, every new case is assigned automatically to an on-duty counsellor; with no schedules anywhere, counsellors are limited only by being on duty and the 5-open-case limit. Counsellors still see every case until A.6b (visibility) lands.
 - **Next:** A.6b (counsellors see only their own cases; alerts follow the assignment).
+
+## 2026-11-27 · A.6 · Full request path checked after a dev-server restart
+- **Did:** after restarting the dev server, a new synthetic case (NHAA-2026-MH-897027) sent through the integration API was assigned automatically on arrival (rule ONLY_ELIGIBLE, trigger NEW_CASE), stage still NEW, language set, one history row, audit by SYSTEM; no allocation errors in the server log. Confirms the earlier "error code 2" was the old models held in memory by the running server.
+- **Decided:** after model changes, restart the dev server before checking in the app (worth remembering for A.6b and A.7).
+- **Files:** `docs/hasini_updates.md`
+- **Anushka should know:** after you merge model changes, restart any running dev server.
+- **Next:** A.6b.
