@@ -136,3 +136,33 @@ export async function withDb<T>(fn: (db: mongoose.mongo.Db) => Promise<T>): Prom
     await conn.close();
   }
 }
+
+/**
+ * Counsellors see only the cases assigned to them (A.6b, AL-D15), so a test that signs in as the demo counsellor
+ * first gives its new case to them, the way a supervisor would (rule MANUAL, so the "not opened in time" check
+ * leaves it alone). `releaseDemoAssignments()` in `afterAll` sends those cases back to the pool, so the demo
+ * counsellor does not pile up open cases across runs. Accepts a docket number or a case id.
+ */
+const assignedByTests: mongoose.Types.ObjectId[] = [];
+
+export async function assignToDemoCounsellor(docketOrCaseId: string): Promise<string> {
+  return withDb(async (db) => {
+    const me = await db.collection("users").findOne({ email: demoUser("COUNSELLOR").email }, { projection: { _id: 1 } });
+    if (!me) throw new Error("demo counsellor missing: run npm run seed");
+    const filter = mongoose.isValidObjectId(docketOrCaseId) && !docketOrCaseId.startsWith("NHAA-") ? { _id: new mongoose.Types.ObjectId(docketOrCaseId) } : { docketNumber: docketOrCaseId };
+    const c = await db.collection("cases").findOneAndUpdate(
+      filter,
+      { $set: { assignedCounsellorId: me._id, assignment: { at: new Date(), rule: "MANUAL", trigger: "MANUAL", manual: true } } },
+      { projection: { _id: 1 } },
+    );
+    if (!c) throw new Error(`case ${docketOrCaseId} not found`);
+    assignedByTests.push(c._id as mongoose.Types.ObjectId);
+    return String(c._id);
+  });
+}
+
+export async function releaseDemoAssignments(): Promise<void> {
+  if (!assignedByTests.length) return;
+  const ids = assignedByTests.splice(0);
+  await withDb((db) => db.collection("cases").updateMany({ _id: { $in: ids } }, { $unset: { assignedCounsellorId: "", assignment: "" } }));
+}

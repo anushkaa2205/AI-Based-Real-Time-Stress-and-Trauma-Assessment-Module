@@ -300,3 +300,11 @@ Entry format:
 - **Files:** `web/tests/e2e/allocation.spec.ts` (new), `docs/hasini_allocation.md`
 - **Anushka should know:** the hi, mr, ta and bn texts of the four blocks above are drafts and need a native speaker's review. The allocation e2e changes duty flags on the shared database while it runs and puts them back afterwards.
 - **Next:** the allocation plan (A.0–A.11) is done on `hasini/portals-tracking`, waiting for your review and merge. Left: app checks for A.3, A.4, A.6b and A.8 and the e2e run, once I have current staff logins.
+
+## 2026-12-01 · A.6b follow-up · Older end-to-end tests: counsellors see only their own cases
+- **Did:** since A.6b a counsellor gets 403 on a case that is not theirs and only sees alerts for their own cases, so the older e2e tests that sign in as the demo counsellor and open a new case would fail. New helpers in `tests/e2e/helpers.ts`: `assignToDemoCounsellor(docket or case id)` gives the case to the demo counsellor the way a supervisor would (rule MANUAL, so the "not opened in time" check leaves it alone), and `releaseDemoAssignments()` (in `afterAll`) sends those cases back to the pool so the demo counsellor does not pile up open cases. Used in `staff.spec.ts` (`makeCritical` assigns before the first message, so the Critical alert still reaches the counsellor live within 5 s), `stakeholders.spec.ts` (`policeCase`) and `demo.spec.ts` (the queue search and the Pune approval). `accessibility.spec.ts` only loads the dashboard and needed nothing. No assertion was changed or removed. Typecheck, lint and 981 unit tests pass.
+- **Decided:** the tests assign by a direct database write rather than through the supervisor endpoint, because a supervisor login is not needed just to set up a counsellor test.
+- **Not run:** `npm run e2e` (staff logins in my `.seed-output` are out of date).
+- **Files:** `web/tests/e2e/helpers.ts`, `web/tests/e2e/staff.spec.ts`, `web/tests/e2e/stakeholders.spec.ts`, `web/tests/e2e/demo.spec.ts`
+- **Anushka should know:** on master `demo.spec.ts` is now `portal.spec.ts`; my two small changes there sit next to the counsellor sign-ins (see the trial-merge note in the commit). Any new e2e test that signs in as a counsellor and opens a case should call `assignToDemoCounsellor` first.
+- **Next:** task 2 (allocation settings in the database), waiting for Hasini's yes.

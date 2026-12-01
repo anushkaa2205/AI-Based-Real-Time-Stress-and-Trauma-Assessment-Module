@@ -8,10 +8,11 @@ import { expect, test } from "@playwright/test";
 import mongoose from "mongoose";
 import en from "../../messages/en.json";
 import hi from "../../messages/hi.json";
-import { dropIntegrationKeys, freshIp, integrationSession, staffLogin, withDb } from "./helpers";
+import { assignToDemoCounsellor, dropIntegrationKeys, freshIp, integrationSession, releaseDemoAssignments, staffLogin, withDb } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 test.afterAll(dropIntegrationKeys);
+test.afterAll(releaseDemoAssignments);
 
 const CONSENT = { noticeVersion: "2026-11-v1", language: "en", textAnalysis: true, voiceAnalysis: true, shareWithCounsellor: true, followUpContact: false, audioRetention: false };
 const START = { mode: "LIVE_TEXT", language: "en", consent: CONSENT, districtCode: "MH-PUN" };
@@ -73,6 +74,7 @@ test("signed out, a person writes a case: scripted questions, skip, review with 
   await expect(result).toHaveAttribute("data-status", "NEW");
   await expect(result).not.toContainText(/SVI|band|critical/i);
 
+  await assignToDemoCounsellor(docket); // counsellors see only their own cases (A.6b)
   await staffLogin(page, "COUNSELLOR");
   await page.goto("/counsellor");
   // The queue is risk-sorted and shows 100 cases at a time; a new low-risk case can sit below them,
@@ -215,8 +217,8 @@ test("a demo case in Pune reaches the district, police and welfare portals after
   await page.goto("/district");
   await expect(page.getByText(docketNumber).first()).toBeVisible({ timeout: 60_000 });
 
+  const caseId = await assignToDemoCounsellor(docketNumber); // counsellors see only their own cases (A.6b)
   await staffLogin(page, "COUNSELLOR");
-  const caseId = await withDb(async (db) => String((await db.collection("cases").findOne({ docketNumber }))?._id));
   const recs = (await (await page.request.get(`/api/v1/staff/recommendations?status=PROPOSED&limit=100`)).json()) as { items: { id: string; type: string; docketNumber: string }[] };
   const police = recs.items.find((r) => r.docketNumber === docketNumber && r.type === "POLICE_INTERVENTION");
   expect(police, "a police proposal for the case").toBeTruthy();
