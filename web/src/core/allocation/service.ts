@@ -20,7 +20,7 @@ import { QUEUE_SORT } from "@/core/cases/queue";
 import { caseEventData } from "@/core/pipeline/score";
 import { rotaFor } from "@/core/shifts/service";
 import { indiaDate, indiaMidnight } from "@/core/shifts/times";
-import { queueChannelsFor, userChannel } from "@/lib/realtime/channels";
+import { SUPERVISORS, queueChannelsFor, userChannel } from "@/lib/realtime/channels";
 import { publish } from "@/lib/realtime/publish";
 import { Case, CaseAssignment, Interaction, Job, OPEN_CASE_STATUSES, SHIFT_ROLES, User, type AllocationRule, type AssignmentEndReason, type AssignmentTrigger, type RiskBand } from "@/models";
 import { openCheckAt, shiftEndDecision, shouldReassignUnopened } from "./timeouts";
@@ -246,7 +246,11 @@ export async function allocateCase(
     const exclude = [...(opts.exclude ?? []), ...(expectedHolder ? [expectedHolder] : [])];
     const decision = chooseCounsellor(await caseFacts(c, exclude), await loadCandidates(now), now, random, policy);
     if (decision.counsellorId === null) {
-      if (!expectedHolder) await Case.updateOne({ _id: c._id, assignedCounsellorId: null }, { $set: { "assignment.waitingReason": decision.reason } });
+      if (!expectedHolder) {
+        // Only when the reason changes, so the every-minute sweep does not repeat it (AL-D9).
+        const res = await Case.updateOne({ _id: c._id, assignedCounsellorId: null, "assignment.waitingReason": { $ne: decision.reason } }, { $set: { "assignment.waitingReason": decision.reason } });
+        if (res.modifiedCount === 1) await tellSupervisorsWaiting(caseId, decision.reason, now);
+      }
       return { assigned: false, reason: decision.reason };
     }
     const result = await commitAssignment(runMongoTx, {
@@ -270,6 +274,27 @@ export async function allocateCase(
 }
 
 /** `case.updated` on the queue channels, after commit, so queues update live (API_CONTRACTS §7). */
+/**
+ * AL-D9: whether supervisors are told that a case is waiting. Yes for a staffing gap (nobody on duty, all at the
+ * end of their shift or at the limit, nobody speaks the language, the holder went off duty or did not open it).
+ * No when it is deliberate: a supervisor unassigned it (MANUAL) or it is held for a supervisor (HELD).
+ */
+export function shouldTellSupervisors(reason: string): boolean {
+  return reason !== "MANUAL" && reason !== "HELD";
+}
+
+/** Publishes `allocation.unassigned` to the supervisors (after any commit). Never throws. */
+async function tellSupervisorsWaiting(caseId: string, reason: string, now: Date): Promise<void> {
+  if (!shouldTellSupervisors(reason)) return;
+  try {
+    const c = await Case.findById(caseId).select("docketNumber currentBand").lean();
+    if (!c) return;
+    await publish([{ channel: SUPERVISORS, event: "allocation.unassigned", data: { caseId, docketNumber: c.docketNumber, band: (c.currentBand ?? null) as RiskBand | null, reason, at: now.toISOString() } }]);
+  } catch (err) {
+    console.error("[allocation] could not tell supervisors:", (err as Error)?.name ?? "unknown");
+  }
+}
+
 async function publishCase(caseId: string, previousHolder: string | null = null): Promise<void> {
   const c = await Case.findById(caseId);
   if (!c) return;
@@ -348,7 +373,10 @@ export async function unassignToPool(caseId: string, holder: string, reason: "OF
   } finally {
     await session.endSession();
   }
-  if (done) await publishCase(caseId, holder);
+  if (done) {
+    await publishCase(caseId, holder);
+    await tellSupervisorsWaiting(caseId, reason, now);
+  }
   return done;
 }
 

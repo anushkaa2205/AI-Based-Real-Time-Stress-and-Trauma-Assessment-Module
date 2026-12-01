@@ -71,6 +71,11 @@ export interface EventMap {
   /** ReferralDto, already minimal (§7); goes to role-{ROLE}-{district} only. */
   "referral.created": ReferralDto;
   "referral.updated": ReferralDto;
+  /**
+   * AL-D9 (hasini_allocation.md §3.6): a case is waiting with no counsellor (a staffing gap). Supervisors' channel
+   * only; sent when the waiting reason changes, not on every sweep. Docket, band and reason code only.
+   */
+  "allocation.unassigned": { caseId: string; docketNumber: string; band: RiskBand | null; reason: string; at: string };
   /** Follow-up reminder (FR-REC-09); ids and time only. */
   "followup.due": { followUpId: string; caseId: string; docketNumber: string; dueAt: string };
   /** Staff-only (interaction channel): one voice window's features for the operator console (task 7.5). */

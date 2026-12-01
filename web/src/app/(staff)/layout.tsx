@@ -19,6 +19,7 @@ import { SHIFT_ROLES } from "@/models/enums";
 import { DutyToggle } from "./duty-toggle";
 import { SignOutButton } from "./sign-out-button";
 import { StaffNavLinks } from "./staff-nav-links";
+import { WaitingNotice } from "@/components/staff/waiting-notice"; // AL-D9
 
 export default async function StaffLayout({ children }: { children: React.ReactNode }) {
   const user = await currentStaff();
@@ -82,6 +83,8 @@ export default async function StaffLayout({ children }: { children: React.ReactN
             <LanguageSwitcher />
           </div>
           {showAlerts && <AlertBanner channels={alertChannels} caseHref={canOpen(user.role, "counsellor") ? "/counsellor/case" : null} />}
+          {/* AL-D9: supervisors are told at once when a case is left waiting with no counsellor. */}
+          {user.role === "NHAA_SUPERVISOR" && <WaitingNotice caseHref={canOpen(user.role, "counsellor") ? "/counsellor/case" : null} />}
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 md:px-8 md:py-7">{children}</main>
         </div>
       </div>
