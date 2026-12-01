@@ -440,6 +440,7 @@ Tick each one here when it is done (`[x]`, date, one line). Do not start a task 
   *Done when:* on an empty database, `npm run seed` gives 24-hour cover with ≥ 2 counsellor languages per shift; `seed:shifts` on an existing database adds patterns and changes no password. **Not run on the shared database by Hasini.**
 - [x] **A.10 Words in five languages.** All new strings in one block per screen (`staff.shift.*`, `staff.rota.*`, `staff.assign.*`), English plus draft hi, mr, ta, bn; `npm run i18n:check` passes; drafts noted for native review. *Done 27 Nov: `i18n:check` passes, no hard-coded staff text; the hi, mr, ta, bn text in `staff.shift`, `staff.rota`, `staff.nav.rota` and `staff.assign` are drafts awaiting a native speaker's review.*
 - [x] **A.11 Finish.** `tests/e2e/allocation.spec.ts`: a case arrives and is assigned to the right on-duty counsellor, and that counsellor's queue updates live. `npm run typecheck && npm run lint && npm test && npm run e2e`; push to `hasini/portals-tracking` after the trial merge; list anything noticed and not fixed. *Done 27 Nov: test written (plus a counsellor-gets-403 check); typecheck, lint and unit tests pass; `npm run e2e` not run, the staff logins in `.seed-output` are out of date.*
+  *Checked in the app 2026-12-01 as the demo counsellor: A.6b (own cases only, own alerts only, 403 on others) and A.3 for someone with no schedule (duty switch off and on, live queue). See hasini_updates.md.*
 
 ---
 

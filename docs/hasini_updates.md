@@ -322,3 +322,14 @@ Entry format:
 - **Files:** `web/src/models/case.ts`, `web/src/core/interactions/service.ts`, `web/src/core/allocation/service.ts`, `web/src/components/staff/assignment-panel.tsx`, `web/messages/{en,hi,mr,ta,bn}.json`, `web/tests/unit/allocation-hold.test.ts` (new), `docs/DATABASE.md` §4.1, `docs/models.ts`, `docs/hasini_allocation.md`
 - **Anushka should know:** one new optional case field, `autoAssign`, stored only as `false`; nothing in the integration API sets it. `startInteraction` has one more optional input next to `isDemo`.
 - **Next:** task 4 (supervisor event when a case is left waiting, AL-D9) or 5 (app checks as counsellor), waiting for Hasini's choice.
+
+## 2026-12-01 · A.3, A.6b · Checked in the app as the counsellor
+- **Did:** with Hasini signed in as the demo counsellor (dev server on localhost, shared database), checked:
+  - **A.6b:** the queue showed exactly the 5 open cases held by this counsellor (all 5 given by the sweep), matching the database; no "Only my cases" filter; of the 284 open alerts in the database only the 3 for their own cases showed (on the page and from `/alerts`); opening someone else's case through the API gave 403 `FORBIDDEN` with nothing about the case in the reply.
+  - **A.3:** this counsellor has no weekly pattern, so `/me/shift` says `hasPattern: false, enforced: false` and the duty switch shows no shift line (AL-D21). "Go off duty" worked: the 5 unopened cases went back to the pool (5 `case.unassign`), and the queue and the alerts emptied live without a reload. "Go on duty" picked up the 5 most urgent waiting cases again (trigger ON_DUTY, 5 `case.assign`), and they and their 3 alerts appeared live.
+  - The counsellor is back as found: on duty, 5 open cases, 607 unassigned open cases in the database. No case was opened.
+- **Decided:** nothing new.
+- **Noticed:** going off duty took about 10 s with 5 cases (each is a reassignment try and then a release, one transaction at a time); the button stays greyed until it finishes. Fine for now; could be batched later. The dev server was not restarted after today's model changes; neither check uses the new fields.
+- **Not checked:** the shift line and the off-shift refusal for someone who has a schedule (it would mean giving the shared demo counsellor a pattern); still covered by unit tests.
+- **Files:** `docs/hasini_updates.md`, `docs/hasini_allocation.md`
+- **Next:** task 4 (supervisor event when a case is left waiting, AL-D9), waiting for Hasini's yes.
