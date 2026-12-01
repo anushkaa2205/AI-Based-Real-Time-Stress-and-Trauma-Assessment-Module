@@ -30,8 +30,7 @@ const ig = "/api/v1/integration/interactions";
 export const OPERATIONS: Op[] = [
 
   // §5 staff
-  { method: "post", path: `${st}/auth/login`, tag: "Staff", summary: "Sign in (step 1)", auth: "none", body: S.LoginRequest, response: S.LoginResponse },
-  { method: "post", path: `${st}/auth/totp`, tag: "Staff", summary: "Authenticator code (step 2)", auth: "none", body: S.TotpRequest },
+  { method: "post", path: `${st}/auth/login`, tag: "Staff", summary: "Sign in (e-mail + password)", auth: "none", body: S.LoginRequest, response: S.LoginResponse },
   { method: "get", path: `${st}/me`, tag: "Staff", summary: "Current user", auth: "staff", response: S.Me },
   { method: "patch", path: `${st}/me/duty`, tag: "Staff", summary: "Go on or off duty", auth: "staff", body: S.DutyRequest },
   { method: "get", path: `${st}/cases`, tag: "Cases", summary: "Risk-sorted queue", auth: "staff", query: S.CaseQueueQuery },
@@ -142,7 +141,7 @@ export function openApiDocument(serverUrl = "/") {
       schemas: { Problem: PROBLEM },
       securitySchemes: {
         apiKey: { type: "apiKey", in: "header", name: "Authorization", description: "ApiKey <prefix>.<secret>" },
-        staffSession: { type: "apiKey", in: "cookie", name: "authjs.session-token", description: "Staff sign-in with TOTP" },
+        staffSession: { type: "apiKey", in: "cookie", name: "authjs.session-token", description: "Staff sign-in (e-mail + password)" },
       },
     },
   };

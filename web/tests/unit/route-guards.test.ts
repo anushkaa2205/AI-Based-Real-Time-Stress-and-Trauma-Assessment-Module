@@ -23,7 +23,6 @@ const handlers = (src: string) =>
 /** Routes that are deliberately public, and why. */
 const PUBLIC = new Set([
   "v1/staff/auth/login/route.ts", // sign-in (rate limited)
-  "v1/staff/auth/totp/route.ts", // second step of sign-in
   "v1/staff/auth/logout/route.ts",
   "v1/staff/health/route.ts", // no data
 ]);

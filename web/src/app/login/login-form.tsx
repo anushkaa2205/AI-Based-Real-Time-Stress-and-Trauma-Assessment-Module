@@ -1,18 +1,16 @@
 "use client";
 
 /**
- * Staff sign-in form (task 1.6, restyled in N.9): e-mail + password, then a 6-digit authenticator
- * code for TOTP roles. Split layout: a dark panel with the wordmark, the form on the right.
+ * Staff sign-in form (task 1.6, restyled in N.9): e-mail + password, then straight to the portal (the
+ * authenticator step was removed on 1 Dec 2026). Split layout: a dark panel with the wordmark, the form on the right.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, KeyRound } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { Wordmark } from "@/components/public/wordmark";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
-
-type Step = "password" | "totp";
 
 async function post(path: string, body: unknown): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
   const res = await fetch(path, {
@@ -26,7 +24,6 @@ async function post(path: string, body: unknown): Promise<{ ok: boolean; status:
 
 export function LoginForm() {
   const router = useRouter();
-  const [step, setStep] = useState<Step>("password");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const t = useTranslations("login");
@@ -36,29 +33,10 @@ export function LoginForm() {
     const form = new FormData(e.currentTarget);
     setBusy(true);
     setError(null);
-    const { ok, status, data } = await post("/api/v1/staff/auth/login", { email: form.get("email"), password: form.get("password") });
+    const { ok, status } = await post("/api/v1/staff/auth/login", { email: form.get("email"), password: form.get("password") });
     setBusy(false);
     // A server fault (usually the database being unreachable) is not a wrong password: say so.
     if (!ok) return setError(status >= 500 ? t("unavailable") : t("failed"));
-    if (data.requiresTotp) return setStep("totp");
-    router.replace("/staff");
-  }
-
-  async function onTotp(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    setBusy(true);
-    setError(null);
-    const { ok, status, data } = await post("/api/v1/staff/auth/totp", { code: String(form.get("code") ?? "").trim() });
-    setBusy(false);
-    if (!ok) {
-      if (status >= 500) return setError(t("unavailable"));
-      if (data.code === "SESSION_EXPIRED") {
-        setStep("password");
-        return setError(t("expired"));
-      }
-      return setError(t("failed"));
-    }
     router.replace("/staff");
   }
 
@@ -86,40 +64,22 @@ export function LoginForm() {
           </div>
           <div>
             <h1 className="page-title">{t("title")}</h1>
-            <p className="page-lead">{step === "password" ? t("leadPassword") : t("leadTotp")}</p>
+            <p className="page-lead">{t("leadPassword")}</p>
           </div>
 
-          {step === "password" ? (
-            <form onSubmit={onPassword} className="flex flex-col gap-4">
-              <label className="flex flex-col">
-                <span className="label">{t("email")}</span>
-                <input name="email" type="email" autoComplete="username" required autoFocus className="field min-h-11" />
-              </label>
-              <label className="flex flex-col">
-                <span className="label">{t("password")}</span>
-                <input name="password" type="password" autoComplete="current-password" required className="field min-h-11" />
-              </label>
-              <button type="submit" disabled={busy} className="btn btn-primary min-h-11 w-full">
-                {busy ? t("checking") : t("continue")}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={onTotp} className="flex flex-col gap-4">
-              <label className="flex flex-col">
-                <span className="label">{t("code")}</span>
-                <div className="relative">
-                  <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
-                  <input name="code" inputMode="numeric" pattern="\d{6}" maxLength={6} autoComplete="one-time-code" required autoFocus className="field num min-h-11 pl-9 text-lg tracking-[0.3em]" />
-                </div>
-              </label>
-              <button type="submit" disabled={busy} className="btn btn-primary min-h-11 w-full">
-                {busy ? t("checking") : t("signIn")}
-              </button>
-              <button type="button" onClick={() => setStep("password")} className="btn btn-quiet btn-sm self-start">
-                {t("another")}
-              </button>
-            </form>
-          )}
+          <form onSubmit={onPassword} className="flex flex-col gap-4">
+            <label className="flex flex-col">
+              <span className="label">{t("email")}</span>
+              <input name="email" type="email" autoComplete="username" required autoFocus className="field min-h-11" />
+            </label>
+            <label className="flex flex-col">
+              <span className="label">{t("password")}</span>
+              <input name="password" type="password" autoComplete="current-password" required className="field min-h-11" />
+            </label>
+            <button type="submit" disabled={busy} className="btn btn-primary min-h-11 w-full">
+              {busy ? t("checking") : t("continue")}
+            </button>
+          </form>
 
           {error && (
             <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">

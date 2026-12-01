@@ -90,8 +90,6 @@ export type ActorType = (typeof ACTOR_TYPES)[number];
 export type JobType = (typeof JOB_TYPES)[number];
 export type IndicatorStatus = (typeof INDICATOR_STATUSES)[number];
 
-/** Roles that must pass a TOTP step at login (NFR-SEC-02, API_CONTRACTS §1). */
-export const TOTP_ROLES: readonly Role[] = ["NHAA_SUPERVISOR", "STATE_ADMIN", "MINISTRY_ADMIN", "SYS_ADMIN", "AUDITOR"];
 
 // Staff shifts (hasini_allocation.md §2, task A.1, FR-CASE-02). India time; the night shift belongs to the date it starts.
 export const SHIFTS = ["MORNING", "EVENING", "NIGHT"] as const;

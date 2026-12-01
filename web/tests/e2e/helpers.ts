@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
 import mongoose from "mongoose";
-import { generate } from "otplib";
 
 process.loadEnvFile(resolve(__dirname, "../../.env.local"));
 
@@ -11,7 +10,6 @@ export interface DemoUser {
   role: string;
   email: string;
   password: string;
-  totpSecret: string | null;
 }
 
 export function demoUser(role: string): DemoUser {
@@ -20,10 +18,9 @@ export function demoUser(role: string): DemoUser {
     if (!new RegExp(`^${role}\\s*$`, "m").test(block)) continue;
     const email = block.match(/email:\s+(\S+)/)?.[1];
     const password = block.match(/password:\s+(\S+)/)?.[1];
-    const totp = block.match(/totp:\s+(otpauth:\S+)/)?.[1];
-    if (email && password) return { role, email, password, totpSecret: totp ? new URL(totp).searchParams.get("secret") : null };
+    if (email && password) return { role, email, password };
   }
-  throw new Error(`No demo credentials for ${role}. Run: npm run seed -- --reset-totp`);
+  throw new Error(`No demo credentials for ${role}. Run: npm run seed`);
 }
 
 let ip = Math.floor(Math.random() * 200);
@@ -49,10 +46,6 @@ async function signIn(page: Page, role: string): Promise<void> {
   await page.setExtraHTTPHeaders({ "x-forwarded-for": freshIp() });
   const r = await page.request.post("/api/v1/staff/auth/login", { data: { email: u.email, password: u.password } });
   if (r.status() !== 200) throw new Error(`login failed for ${role}: ${r.status()}`);
-  if ((await r.json()).requiresTotp) {
-    const t = await page.request.post("/api/v1/staff/auth/totp", { data: { code: await generate({ secret: u.totpSecret! }) } });
-    if (t.status() !== 200) throw new Error(`TOTP failed for ${role}: ${t.status()}`);
-  }
 }
 
 export type Lang = "en" | "hi" | "mr" | "ta" | "bn";

@@ -18,7 +18,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   providers: [
     Credentials({
-      credentials: { email: {}, password: {}, pendingToken: {}, code: {} },
+      credentials: { email: {}, password: {} },
       authorize: (creds) => authorizeStaff(creds),
     }),
   ],

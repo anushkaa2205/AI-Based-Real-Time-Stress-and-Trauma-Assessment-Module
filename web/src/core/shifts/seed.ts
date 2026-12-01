@@ -3,8 +3,8 @@
  *
  * - `demoStaff: true` (called by `npm run seed`, for an empty or demo-only database): makes sure the extra demo
  *   accounts of the demo rota exist (counsellors 2–6, operators 2–3, supervisors 2–3), sets the rota languages, and
- *   gives everyone in the rota their weekly pattern. New accounts get a password (and an authenticator secret for
- *   roles that need one), written only to the git-ignored seed output. Existing accounts keep their password.
+ *   gives everyone in the rota their weekly pattern. New accounts get a password, written only to the git-ignored
+ *   seed output. Existing accounts keep their password.
  * - `demoStaff: false` (`npm run seed:shifts`, safe for a shared database): creates no account and changes no
  *   password; it only gives a weekly pattern to active counsellors, operators and supervisors who have none.
  *
@@ -16,8 +16,6 @@ import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Types } from "mongoose";
 import { hashPassword } from "@/core/auth/password";
-import { newTotpSecret, roleRequiresTotp, totpUri } from "@/core/auth/totp";
-import { encrypt } from "@/core/privacy/crypto";
 import { SHIFT_ROLES, ShiftPattern, User, type Role, type Shift } from "@/models";
 import { ALL_WEEK, DEMO_ROTA, demoEmail, rotaForExisting } from "./demo-rota";
 import { indiaDate } from "./times";
@@ -58,16 +56,10 @@ export async function seedShifts(opts: { demoStaff: boolean; outDir?: string; no
     if (!existing) {
       const password = randomBytes(12).toString("base64url");
       const doc: Record<string, unknown> = { email, name: `${base.name} ${slot.n}`, role: slot.role, passwordHash: await hashPassword(password), isActive: true, languages: slot.languages };
-      let totp = "";
-      if (roleRequiresTotp(slot.role)) {
-        const secret = newTotpSecret();
-        doc.totpSecretEnc = encrypt(secret);
-        totp = totpUri(secret, email);
-      }
       const created = await User.create(doc);
       userId = created._id;
       accountsCreated++;
-      credentials.push(`${slot.role}`, `  email:    ${email}`, `  password: ${password}`, ...(totp ? [`  totp:     ${totp}`] : []), "");
+      credentials.push(`${slot.role}`, `  email:    ${email}`, `  password: ${password}`, "");
     } else {
       userId = existing._id;
       await User.updateOne({ _id: userId }, { $set: { languages: slot.languages } });

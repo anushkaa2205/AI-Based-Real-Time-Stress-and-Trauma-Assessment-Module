@@ -2,11 +2,10 @@
  * `npm run seed` (task 1.10, DATABASE.md §10.4). Safe to run again.
  *  - a few states and districts
  *  - one demo user per role (fresh random password every run)
- *  - TOTP secrets for supervisor/admin roles (kept between runs; --reset-totp makes new ones)
  *  - scoring config v1 from core/scoring/defaultConfig.ts (Appendices A–C), active
  *  - one API client for the integration demo (key shown once, when created)
  *
- * Passwords, TOTP URIs and the API key go to web/.seed-output/ (git-ignored),
+ * Passwords and the API key go to web/.seed-output/ (git-ignored),
  * never to the console. All data is synthetic (CLAUDE.md rule 11).
  * Synthetic cases arrive with the evaluation scenarios (Phase E).
  */
@@ -17,14 +16,11 @@ import { resolve } from "node:path";
 import mongoose, { type Types } from "mongoose";
 import { seedShifts } from "@/core/shifts/seed"; // task A.9
 import { hashPassword } from "@/core/auth/password";
-import { newTotpSecret, roleRequiresTotp, totpUri } from "@/core/auth/totp";
-import { encrypt } from "@/core/privacy/crypto";
 import { db } from "@/lib/db";
 import { ApiClient, District, ROLES, ScoringConfig, State, User, type Role } from "@/models";
 import { validateConfig } from "@/core/scoring/config";
 import { DEFAULT_CONFIG } from "@/core/scoring/defaultConfig";
 
-const RESET_TOTP = process.argv.includes("--reset-totp");
 const OUT_DIR = resolve(process.cwd(), ".seed-output");
 const EMAIL_DOMAIN = "demo.nhaa.test";
 
@@ -72,7 +68,6 @@ async function seedUsers(home: { id: Types.ObjectId; stateId: Types.ObjectId }) 
   for (const role of ROLES) {
     const email = `${role.toLowerCase().replace(/_/g, "-")}@${EMAIL_DOMAIN}`;
     const password = randomBytes(12).toString("base64url");
-    const existing = await User.findOne({ email }).select("+totpSecretEnc").lean();
 
     const set: Record<string, unknown> = {
       name: DEMO_NAMES[role],
@@ -84,20 +79,8 @@ async function seedUsers(home: { id: Types.ObjectId; stateId: Types.ObjectId }) 
       stateId: DISTRICT_ROLES.includes(role) || role === "STATE_ADMIN" ? home.stateId : null,
     };
 
-    let totp = "";
-    if (roleRequiresTotp(role)) {
-      if (!existing?.totpSecretEnc || RESET_TOTP) {
-        const secret = newTotpSecret();
-        set.totpSecretEnc = encrypt(secret);
-        totp = totpUri(secret, email);
-      } else {
-        totp = "(unchanged; run `npm run seed -- --reset-totp` for a new one)";
-      }
-    }
-
     await User.updateOne({ email }, { $set: set }, { upsert: true });
     lines.push(`${role}`, `  email:    ${email}`, `  password: ${password}`);
-    if (totp) lines.push(`  totp:     ${totp}`);
     lines.push("");
   }
   writeFileSync(resolve(OUT_DIR, "demo-credentials.txt"), lines.join("\n"), { mode: 0o600 });

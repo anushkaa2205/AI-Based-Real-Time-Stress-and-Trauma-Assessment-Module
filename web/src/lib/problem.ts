@@ -9,7 +9,6 @@ export const ERROR_CODES = {
   UNAUTHENTICATED: { status: 401, title: "Sign-in required" },
   SESSION_EXPIRED: { status: 401, title: "Session expired" },
   INVALID_API_KEY: { status: 401, title: "Invalid API key" },
-  TOTP_REQUIRED: { status: 401, title: "Authenticator code required" },
   FORBIDDEN: { status: 403, title: "Forbidden" },
   SCOPE_MISSING: { status: 403, title: "Scope missing" },
   CONSENT_NOT_GIVEN_FOR_SHARING: { status: 403, title: "Consent not given for sharing" },
