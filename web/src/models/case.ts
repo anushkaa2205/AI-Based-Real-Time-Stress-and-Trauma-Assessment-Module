@@ -26,6 +26,9 @@ const CaseSchema = new Schema(
     // Task A.6 (FR-CASE-02, hasini_allocation.md §4.4): the person's chosen language (AL-D14), and how the
     // current assignment was made. Assigning never changes `status` (H.2).
     language: { type: String },
+    // Task A.6 follow-up (hasini_allocation.md §8, H.5): false = never assigned automatically (new case, returning,
+    // on duty, sweep); only a supervisor assigns it. Stored only when false; missing means automatic.
+    autoAssign: { type: Boolean },
     assignment: {
       at: Date,
       rule: { type: String, enum: ALLOCATION_RULES },

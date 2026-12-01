@@ -429,7 +429,8 @@
         "NO_LANGUAGE_MATCH": "nobody on duty speaks the language",
         "OFF_DUTY": "the counsellor went off duty",
         "NOT_OPENED": "not opened in time",
-        "MANUAL": "unassigned by a supervisor"
+        "MANUAL": "unassigned by a supervisor",
+        "HELD": "kept for a supervisor to assign"
       },
       "assignTo": "Assign to",
       "choose": "Choose a counsellor",

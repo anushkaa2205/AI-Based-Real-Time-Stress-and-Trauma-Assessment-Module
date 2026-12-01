@@ -110,6 +110,7 @@ Legend: **🔒** = encrypted field, **TTL** = auto-deleted by MongoDB, **U** = u
 | `statusChangedAt` | Date | When `status` last changed, by hand or automatically (doubt D3, task H.2). The tracking page's "last updated" uses it, so it moves only when something the person can see changes. Unset until the first change. |
 | `assignedCounsellorId` | ObjectId → users | FR-CASE-02 |
 | `language` | string | The person's chosen language, copied from the interaction and updated by later interactions on the same docket (task A.6, AL-D14). Used for allocation |
+| `autoAssign` | boolean | Stored only as `false`: the case is never assigned automatically (new case, returning, on duty, sweep) and waits with reason `HELD` until a supervisor assigns it. Set by the server when the case is created (`startInteraction({ autoAssign: false })`, for the sample cases), never from a request. Missing means automatic (hasini_allocation.md §8) |
 | `assignment` | embedded | How the current assignment was made (task A.6): `{at, rule, tiedBefore, languageMatch, trigger, manual, openedAt, waitingReason}`. Assigning never changes `status` |
 | `currentBand`, `bandRank`, `currentSvi` | enum, 0–4, 0–100 | Copied from the latest assessment for the queue |
 | `latestAssessmentId` | ObjectId → assessments | |

@@ -207,6 +207,8 @@ const CaseSchema = new Schema(
     assignedCounsellorId: { type: ObjectId, ref: "User" },
     // Task A.6 (FR-CASE-02): the person's chosen language (AL-D14) and how the current assignment was made.
     language: { type: String },
+    // false = never assigned automatically; only a supervisor assigns it. Stored only when false (hasini_allocation.md §8).
+    autoAssign: { type: Boolean },
     assignment: { at: Date, rule: String /* ALLOCATION_RULES */, tiedBefore: Number, languageMatch: String /* EXACT | FALLBACK */, trigger: String /* ASSIGNMENT_TRIGGERS */, manual: Boolean, openedAt: Date, waitingReason: String },
 
     // Denormalised from the latest assessment, for queue sorting (FR-CASE-01)

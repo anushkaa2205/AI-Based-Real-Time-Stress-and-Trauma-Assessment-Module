@@ -17,7 +17,7 @@ export function decidedByLine(v: AssignmentViewDto): { key: string; values: Reco
   return { key: `rules.${v.rule}`, values: { n: v.tiedBefore ?? 1 } };
 }
 
-const KNOWN_WAITING = ["NO_ONE_ON_DUTY", "ALL_WINDING_DOWN", "ALL_AT_LIMIT", "NO_LANGUAGE_MATCH", "OFF_DUTY", "NOT_OPENED", "MANUAL"];
+const KNOWN_WAITING = ["NO_ONE_ON_DUTY", "ALL_WINDING_DOWN", "ALL_AT_LIMIT", "NO_LANGUAGE_MATCH", "OFF_DUTY", "NOT_OPENED", "MANUAL", "HELD"];
 
 export function AssignmentPanel({ caseId, onChanged }: { caseId: string; onChanged: () => void }) {
   const t = useTranslations("staff.assign");

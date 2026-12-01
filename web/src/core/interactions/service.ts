@@ -25,6 +25,12 @@ export type ServiceActor = { type: "API_CLIENT"; id: string };
 // --- start ----------------------------------------------------------------------------
 
 export async function startInteraction(input: {
+  /**
+   * Server-side only, never from a request body (hasini_allocation.md §8): false keeps a new case out of automatic
+   * allocation for good, so it waits for a supervisor (the sample cases' seed sets their own starting assignment).
+   * Default: assigned automatically.
+   */
+  autoAssign?: boolean;
   channel: Channel;
   language: VictimLang;
   docketNumber?: string | null;
@@ -46,6 +52,7 @@ export async function startInteraction(input: {
     for (let attempt = 0; attempt < 5 && !caseDoc; attempt++) {
       try {
         caseDoc = await Case.create({
+          ...(input.autoAssign === false ? { autoAssign: false } : {}), // §8: held for a supervisor
           docketNumber: input.docketNumber ?? formatDocket(year, state?.code ?? "XX", randomInt(0, 1_000_000)),
           subjectId: subject._id,
           stateId: state?._id,

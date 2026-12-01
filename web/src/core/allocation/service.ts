@@ -199,7 +199,15 @@ async function caseFacts(c: { _id: Types.ObjectId; language?: string | null; cur
 
 export type AllocateResult =
   | { assigned: true; counsellorId: string; rule: AllocationRule; tiedBefore: number }
-  | { assigned: false; reason: NoOneReason | "CLOSED" | "ALREADY_ASSIGNED" | "CASE_TAKEN" | "NOT_FOUND" | "RETRIES_EXHAUSTED" };
+  | { assigned: false; reason: NoOneReason | "HELD" | "CLOSED" | "ALREADY_ASSIGNED" | "CASE_TAKEN" | "NOT_FOUND" | "RETRIES_EXHAUSTED" };
+
+/** A case created with `autoAssign: false` is never assigned automatically; only a supervisor assigns it (§8). */
+export function autoAssignAllowed(c: { autoAssign?: boolean | null }): boolean {
+  return c.autoAssign !== false;
+}
+
+/** Open, unassigned and not held for a supervisor: what automatic allocation may pick up (§3.2). */
+export const WAITING_FILTER = { assignedCounsellorId: null, status: { $ne: "CLOSED" }, autoAssign: { $ne: false } } as const;
 
 const MAX_TRIES = 5;
 
@@ -225,9 +233,13 @@ export async function allocateCase(
   const expectedHolder = opts.expectedHolder ?? null;
   for (let attempt = 0; attempt < MAX_TRIES; attempt++) {
     const now = opts.now ?? new Date();
-    const c = await Case.findById(caseId).select("status assignedCounsellorId language currentBand districtId").lean();
+    const c = await Case.findById(caseId).select("status assignedCounsellorId language currentBand districtId autoAssign").lean();
     if (!c) return { assigned: false, reason: "NOT_FOUND" };
     if (c.status === "CLOSED") return { assigned: false, reason: "CLOSED" };
+    if (!autoAssignAllowed(c)) {
+      if (!expectedHolder) await Case.updateOne({ _id: c._id, assignedCounsellorId: null }, { $set: { "assignment.waitingReason": "HELD" } });
+      return { assigned: false, reason: "HELD" };
+    }
     const holder = c.assignedCounsellorId ? String(c.assignedCounsellorId) : null;
     if (holder !== expectedHolder) return { assigned: false, reason: expectedHolder ? "CASE_TAKEN" : "ALREADY_ASSIGNED" };
 
@@ -273,7 +285,7 @@ const STOP_REASONS: readonly string[] = ["NO_ONE_ON_DUTY", "ALL_WINDING_DOWN", "
 
 /** Assigns waiting unassigned cases, most urgent first (queue order), until nobody eligible is left (§3.2). */
 export async function allocateWaiting(trigger: AssignmentTrigger, now = new Date(), limit = 50): Promise<number> {
-  const waiting = await Case.find({ assignedCounsellorId: null, status: { $ne: "CLOSED" } }).sort(QUEUE_SORT).limit(limit).select("_id").lean();
+  const waiting = await Case.find(WAITING_FILTER).sort(QUEUE_SORT).limit(limit).select("_id").lean();
   let assigned = 0;
   for (const w of waiting) {
     const r = await allocateCase(String(w._id), { trigger, now });
