@@ -93,3 +93,31 @@ export const AssignmentViewDto = z.object({
   options: z.array(z.object({ id: z.string(), name: z.string(), isOnDuty: z.boolean(), languages: z.array(z.string()), openCases: z.number() })),
 });
 export type AssignmentViewDto = z.infer<typeof AssignmentViewDto>;
+
+/** GET /cases/unassigned (supervisors only, FR-CASE-02): the safety-net list of open cases with no counsellor. */
+export const UnassignedQuery = z.object({
+  limit: z.coerce.number().int().min(0).max(100).default(100),
+});
+
+export const UnassignedListDto = z.object({
+  /** Every open case with no counsellor */
+  total: z.number(),
+  /** How many of them have waited longer than `alertMin` */
+  overdue: z.number(),
+  alertMin: z.number(),
+  items: z.array(
+    z.object({
+      id: z.string(),
+      docketNumber: z.string(),
+      band: z.string().nullable(),
+      createdAt: z.string(),
+      waitingSince: z.string(),
+      waitingMin: z.number(),
+      overdue: z.boolean(),
+      reason: z.string().nullable(),
+      held: z.boolean(),
+    }),
+  ),
+  counsellors: z.array(z.object({ id: z.string(), name: z.string(), isOnDuty: z.boolean(), languages: z.array(z.string()), openCases: z.number() })),
+});
+export type UnassignedListDto = z.infer<typeof UnassignedListDto>;

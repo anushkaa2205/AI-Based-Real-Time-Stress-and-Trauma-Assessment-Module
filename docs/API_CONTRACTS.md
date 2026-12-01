@@ -235,6 +235,8 @@ Changes to the §4 matrix, COUNSELLOR column: these rows change from "full" to "
 
 Real-time, changes to §7: a new personal channel `private-user-{userId}` that only that user may subscribe to. Counsellors no longer subscribe to the queue channels. `case.updated` and `followup.due` also go to the assigned counsellor's channel (and, on reassignment, to the previous holder's). `alert.created` goes to `private-supervisors`, the assignee's channel and the call holder's channel (no longer `private-oncall`); `alert.acknowledged` goes to `private-supervisors` and the assignee. Escalation (`alert.escalated`) is unchanged. New event `allocation.unassigned` `{caseId, docketNumber, band, reason, at}` on `private-supervisors` only (AL-D9): a case is waiting with no counsellor because of a staffing gap (`NO_ONE_ON_DUTY`, `ALL_WINDING_DOWN`, `ALL_AT_LIMIT`, `NO_LANGUAGE_MATCH`, `OFF_DUTY`, `NOT_OPENED`); sent when the waiting reason changes, never for `MANUAL` or `HELD`.
 
+`GET /cases/unassigned` (supervisors only, action `case.assign`; a counsellor gets `403`): the "Unassigned cases" safety net. Every open case with no counsellor (including held ones), highest band first, then the longest waiting since it entered the pool. Reply `{total, overdue, alertMin, items: [{id, docketNumber, band, createdAt, waitingSince, waitingMin, overdue, reason, held}], counsellors: [{id, name, isOnDuty, languages, openCases}]}`; at most 100 items; `?limit=0` returns the counts only (the menu badge). `overdue`: waiting longer than `alertMin` (15 minutes, `UNASSIGNED_ALERT_MIN`). Assigning from the list uses `POST /cases/{id}/assign`.
+
 ### 5.1c Assignment (task A.8, FR-CASE-02; `hasini_allocation.md` §3.5)
 
 | Method | Path | Permission | Body → Response |

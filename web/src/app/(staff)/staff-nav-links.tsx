@@ -3,6 +3,7 @@
 /** Sidebar links with icons; marks the current page (aria-current) so staff always know where they are. */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { UnassignedBadge } from "@/components/staff/unassigned-badge";
 import { BarChart3, CalendarClock, ClipboardCheck, FileSearch, Headset, Inbox, LayoutGrid, Map, Settings, Shield, type LucideIcon } from "lucide-react";
 
 const ICON: Record<string, LucideIcon> = {
@@ -18,7 +19,8 @@ const ICON: Record<string, LucideIcon> = {
   "/admin/audit": FileSearch,
 };
 
-export function StaffNavLinks({ items }: { items: readonly { href: string; label: string }[] }) {
+/** `unassignedBadgeOn`: the menu item that shows the unassigned-case count (supervisors only, FR-CASE-02). */
+export function StaffNavLinks({ items, unassignedBadgeOn }: { items: readonly { href: string; label: string }[]; unassignedBadgeOn?: string }) {
   const path = usePathname();
   return (
     <ul className="flex flex-row flex-wrap gap-1 md:flex-col">
@@ -36,6 +38,7 @@ export function StaffNavLinks({ items }: { items: readonly { href: string; label
             >
               <Icon className={`size-4 shrink-0 ${active ? "text-white" : ""}`} aria-hidden />
               {p.label}
+              {unassignedBadgeOn === p.href && <UnassignedBadge />}
             </Link>
           </li>
         );

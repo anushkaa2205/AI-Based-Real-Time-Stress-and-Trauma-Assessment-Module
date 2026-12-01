@@ -61,7 +61,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
             <span className="tag border-white/15 bg-white/10 text-white/80 md:hidden">{roleLabel}</span>
           </div>
           <nav aria-label={t("shell.staffNav")} className="md:flex-1">
-            <StaffNavLinks items={nav} />
+            <StaffNavLinks items={nav} unassignedBadgeOn={access(user, "case.assign") ? "/counsellor" : undefined} />
           </nav>
           <div className="flex flex-col gap-3 border-t border-white/10 pt-4">
             {/* Task A.3, AL-D10: every shift role (counsellor, operator, supervisor) has the switch. */}

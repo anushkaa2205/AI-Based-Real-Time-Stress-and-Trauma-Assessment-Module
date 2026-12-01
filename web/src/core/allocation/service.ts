@@ -24,6 +24,7 @@ import { SUPERVISORS, queueChannelsFor, userChannel } from "@/lib/realtime/chann
 import { publish } from "@/lib/realtime/publish";
 import { Case, CaseAssignment, Interaction, Job, OPEN_CASE_STATUSES, SHIFT_ROLES, User, type AllocationRule, type AssignmentEndReason, type AssignmentTrigger, type RiskBand } from "@/models";
 import { openCheckAt, shiftEndDecision, shouldReassignUnopened } from "./timeouts";
+import { counsellorOptions } from "./unassigned";
 import { activeConfig } from "@/core/scoring/activeConfig";
 import type { AllocationPolicyConfig } from "@/core/scoring/types";
 import { chooseCounsellor, type Candidate, type CaseFacts, type LanguageMatch, type NoOneReason } from "./choose";
@@ -479,16 +480,7 @@ export async function assignmentView(caseId: string, canAssign: boolean): Promis
   const names = new Map((await User.find({ _id: { $in: ids } }).select("name").lean()).map((u) => [String(u._id), u.name]));
   const holder = c.assignedCounsellorId ? String(c.assignedCounsellorId) : null;
   const a = c.assignment;
-  let options: AssignmentViewDto["options"] = [];
-  if (canAssign) {
-    const counsellors = await User.find({ role: "COUNSELLOR", isActive: true }).select("name isOnDuty languages").sort({ isOnDuty: -1, name: 1 }).lean();
-    const open = await Case.aggregate<{ _id: Types.ObjectId; n: number }>([
-      { $match: { assignedCounsellorId: { $in: counsellors.map((x) => x._id) }, status: { $in: OPEN_CASE_STATUSES } } },
-      { $group: { _id: "$assignedCounsellorId", n: { $sum: 1 } } },
-    ]);
-    const openBy = new Map(open.map((o) => [String(o._id), o.n]));
-    options = counsellors.map((x) => ({ id: String(x._id), name: x.name, isOnDuty: x.isOnDuty === true, languages: x.languages ?? [], openCases: openBy.get(String(x._id)) ?? 0 }));
-  }
+  const options: AssignmentViewDto["options"] = canAssign ? await counsellorOptions() : [];
   return {
     assignedTo: holder ? { id: holder, name: names.get(holder) ?? "" } : null,
     rule: holder ? (a?.rule ?? null) : null,
