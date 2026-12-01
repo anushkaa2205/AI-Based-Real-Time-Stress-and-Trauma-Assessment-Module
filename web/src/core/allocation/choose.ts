@@ -14,15 +14,14 @@
  */
 import { coverageEnd, inWindDown, isWithinShift, type ShiftWindow } from "@/core/shifts/times";
 import type { AllocationRule, RiskBand, Role } from "@/models/enums";
+import { DEFAULT_ALLOCATION_POLICY_CONFIG } from "@/core/scoring/allocationDefaults";
+import type { AllocationPolicyConfig } from "@/core/scoring/types";
 
-export interface AllocationPolicy {
-  maxOpenCases: number;
-  windDownMin: number;
-  fallbackLanguages: readonly string[];
-}
+/** The parts of `scoring_configs.allocationPolicy` (AL-D4) that choosing a counsellor uses. */
+export type AllocationPolicy = Pick<AllocationPolicyConfig, "maxOpenCases" | "windDownMin" | "fallbackLanguages">;
 
-/** Defaults until `scoring_configs.allocationPolicy` exists (AL-D4). */
-export const DEFAULT_ALLOCATION_POLICY: AllocationPolicy = { maxOpenCases: 5, windDownMin: 30, fallbackLanguages: ["hi", "en"] };
+/** The built-in limits; the running system reads the active scoring config's `allocationPolicy`. */
+export const DEFAULT_ALLOCATION_POLICY: AllocationPolicy = DEFAULT_ALLOCATION_POLICY_CONFIG;
 
 export interface CaseFacts {
   caseId: string;

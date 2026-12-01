@@ -8,17 +8,18 @@
  */
 import type { RiskBand, Role } from "@/models/enums";
 import { isWithinShift, type ShiftWindow } from "@/core/shifts/times";
+import { DEFAULT_ALLOCATION_POLICY_CONFIG } from "@/core/scoring/allocationDefaults";
 
-/** Seconds to open a newly assigned case, by band (AL-D2). Critical matches the alert escalation time. */
-export const OPEN_WITHIN_SEC: Record<RiskBand | "NONE", number> = { CRITICAL: 120, HIGH: 600, MODERATE: 1800, LOW: 3600, NONE: 3600 };
+/** Built-in seconds to open a newly assigned case, by band (AL-D2); the running system uses `allocationPolicy.openWithinSec`. */
+export const OPEN_WITHIN_SEC: Readonly<Record<RiskBand | "NONE", number>> = DEFAULT_ALLOCATION_POLICY_CONFIG.openWithinSec;
 /** A counsellor's case opened this recently, with the conversation still live, counts as work in hand (AL-D8). */
 export const IN_HAND_WINDOW_MIN = 15;
 /** After the end of their shift, nobody stays on duty longer than this, work in hand or not (AL-D8). */
 export const HARD_STOP_MIN = 120;
 
 /** When to check that the assignee opened the case. */
-export function openCheckAt(band: RiskBand | null | undefined, assignedAt: Date): Date {
-  return new Date(assignedAt.getTime() + OPEN_WITHIN_SEC[band ?? "NONE"] * 1000);
+export function openCheckAt(band: RiskBand | null | undefined, assignedAt: Date, openWithinSec: Readonly<Record<RiskBand | "NONE", number>> = OPEN_WITHIN_SEC): Date {
+  return new Date(assignedAt.getTime() + openWithinSec[band ?? "NONE"] * 1000);
 }
 
 /** Whether a case assigned to `counsellorId` should now be given to someone else because it was not opened. */

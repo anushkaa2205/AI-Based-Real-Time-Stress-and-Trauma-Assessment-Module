@@ -513,6 +513,20 @@ const ScoringConfigSchema = new Schema(
       criticalAckTimeoutSec: { type: Number, default: 120 },
       escalationChain: { type: [String], default: ["COUNSELLOR", "NHAA_SUPERVISOR", "DISTRICT_OFFICER"] },
     },
+    // Automatic allocation limits (AL-D4, FR-CASE-02). Configs saved before it get these defaults on validation.
+    allocationPolicy: {
+      maxOpenCases: { type: Number, default: 5 },
+      windDownMin: { type: Number, default: 30 },
+      minCounsellorsPerHour: { type: Number, default: 2 },
+      fallbackLanguages: { type: [String], default: ["hi", "en"] },
+      openWithinSec: {
+        CRITICAL: { type: Number, default: 120 },
+        HIGH: { type: Number, default: 600 },
+        MODERATE: { type: Number, default: 1800 },
+        LOW: { type: Number, default: 3600 },
+        NONE: { type: Number, default: 3600 },
+      },
+    },
     isActive: { type: Boolean, default: false },
     notes: String,
     createdById: { type: ObjectId, ref: "User", required: true },

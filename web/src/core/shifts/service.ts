@@ -7,6 +7,7 @@ import { Types } from "mongoose";
 import type { MyShiftDto, ShiftStaffItem, ShiftWindowDto, ExceptionCreate } from "@/contracts/shifts";
 import { VICTIM_LANGS } from "@/contracts/interaction";
 import { record } from "@/core/audit/record";
+import { activeConfig } from "@/core/scoring/activeConfig";
 import { ApiError } from "@/lib/problem";
 import { SHIFT_ROLES, ShiftException, ShiftPattern, User, type Role, type Shift, type ShiftExceptionKind } from "@/models";
 import {
@@ -26,7 +27,7 @@ import {
   type ShiftWindow,
 } from "./times";
 
-/** Minimum counsellors per hour on the coverage strip, until `allocationPolicy` exists (A.6, AL-D4). */
+/** Built-in value; the rota uses the active scoring config's `allocationPolicy.minCounsellorsPerHour` (AL-D4). */
 export const DEFAULT_MIN_COUNSELLORS = 2;
 /** How many days ahead the windows are worked out (covers "next shift" after a week end). */
 const LOOKAHEAD_DAYS = 7;
@@ -280,7 +281,7 @@ export async function coverage(date: string) {
   const hours = coverageFor(
     people.map((p) => ({ role: p.role as Role, languages: p.languages ?? [], windows: rota.get(String(p._id))!.windows })),
     date,
-    { minCounsellors: DEFAULT_MIN_COUNSELLORS, languages: VICTIM_LANGS },
+    { minCounsellors: (await activeConfig()).allocationPolicy.minCounsellorsPerHour, languages: VICTIM_LANGS },
   );
   return { date, hours };
 }

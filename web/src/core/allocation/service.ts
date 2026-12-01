@@ -24,7 +24,9 @@ import { queueChannelsFor, userChannel } from "@/lib/realtime/channels";
 import { publish } from "@/lib/realtime/publish";
 import { Case, CaseAssignment, Interaction, Job, OPEN_CASE_STATUSES, SHIFT_ROLES, User, type AllocationRule, type AssignmentEndReason, type AssignmentTrigger, type RiskBand } from "@/models";
 import { openCheckAt, shiftEndDecision, shouldReassignUnopened } from "./timeouts";
-import { DEFAULT_ALLOCATION_POLICY, chooseCounsellor, type AllocationPolicy, type Candidate, type CaseFacts, type LanguageMatch, type NoOneReason } from "./choose";
+import { activeConfig } from "@/core/scoring/activeConfig";
+import type { AllocationPolicyConfig } from "@/core/scoring/types";
+import { chooseCounsellor, type Candidate, type CaseFacts, type LanguageMatch, type NoOneReason } from "./choose";
 
 // ---- The commit step, written against a small interface so it can be tested without a database ----
 
@@ -214,10 +216,11 @@ export async function allocateCase(
     exclude?: readonly string[];
     now?: Date;
     random?: (n: number) => number;
-    policy?: AllocationPolicy;
+    policy?: AllocationPolicyConfig;
   },
 ): Promise<AllocateResult> {
-  const policy = opts.policy ?? DEFAULT_ALLOCATION_POLICY;
+  // AL-D4: the active scoring config's limits (cached 60 s; built-in defaults if none is active).
+  const policy = opts.policy ?? (await activeConfig()).allocationPolicy;
   const random = opts.random ?? ((n: number) => randomInt(n));
   const expectedHolder = opts.expectedHolder ?? null;
   for (let attempt = 0; attempt < MAX_TRIES; attempt++) {
@@ -244,7 +247,7 @@ export async function allocateCase(
     });
     if (result === "ASSIGNED") {
       // A.7 (AL-D2): check later that the new holder opened it in time.
-      await Job.create({ type: "case.openCheck", payload: { caseId, counsellorId: decision.counsellorId }, runAt: openCheckAt((c.currentBand ?? null) as RiskBand | null, now) });
+      await Job.create({ type: "case.openCheck", payload: { caseId, counsellorId: decision.counsellorId }, runAt: openCheckAt((c.currentBand ?? null) as RiskBand | null, now, policy.openWithinSec) });
       await publishCase(caseId, expectedHolder);
       return { assigned: true, counsellorId: decision.counsellorId, rule: decision.decidedBy.rule, tiedBefore: decision.decidedBy.tiedBefore };
     }
