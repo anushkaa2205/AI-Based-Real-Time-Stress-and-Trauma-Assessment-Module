@@ -7,6 +7,7 @@
  */
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useRealtime, type Envelope } from "@/components/realtime/realtime-provider";
 import type { AssignmentViewDto } from "@/contracts/shifts";
 
 /** Pure: the text key and values for the "decided by" line. */
@@ -17,9 +18,16 @@ export function decidedByLine(v: AssignmentViewDto): { key: string; values: Reco
   return { key: `rules.${v.rule}`, values: { n: v.tiedBefore ?? 1 } };
 }
 
+/** Pure: whether a live event is about this case's assignment (so the panel reloads). */
+export function concernsAssignment(env: Pick<Envelope, "event" | "data">, caseId: string): boolean {
+  if (env.event !== "case.updated" && env.event !== "allocation.unassigned") return false;
+  return (env.data as { caseId?: string } | null)?.caseId === caseId;
+}
+
 const KNOWN_WAITING = ["NO_ONE_ON_DUTY", "ALL_WINDING_DOWN", "ALL_AT_LIMIT", "NO_LANGUAGE_MATCH", "OFF_DUTY", "NOT_OPENED", "MANUAL", "HELD"];
 
-export function AssignmentPanel({ caseId, onChanged }: { caseId: string; onChanged: () => void }) {
+/** `liveChannels`: where this person gets this case's updates (their own channel, or the supervisors' and queue channels). */
+export function AssignmentPanel({ caseId, onChanged, liveChannels = [] }: { caseId: string; onChanged: () => void; liveChannels?: string[] }) {
   const t = useTranslations("staff.assign");
   const [view, setView] = useState<AssignmentViewDto | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -34,6 +42,11 @@ export function AssignmentPanel({ caseId, onChanged }: { caseId: string; onChang
     const first = setTimeout(load, 0);
     return () => clearTimeout(first);
   }, [load]);
+
+  // The line changes without a reload when the case is assigned, released or left waiting for another reason.
+  useRealtime(liveChannels, (env) => {
+    if (concernsAssignment(env, caseId)) void load();
+  });
 
   async function assign(counsellorId: string | null) {
     setBusy(true);

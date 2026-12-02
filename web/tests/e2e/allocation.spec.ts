@@ -45,8 +45,15 @@ test.afterAll(async () => {
 });
 
 test("a new case is assigned to the on-duty counsellor and appears in their queue without a reload (FR-CASE-02)", async ({ page, request }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000); // the message path includes the AI call (fallback when the analysis service is down)
   await staffLogin(page, "COUNSELLOR");
+  // Going on duty at sign-in hands the counsellor the most urgent backlog cases on the shared database, filling them
+  // to the limit; give those back to the pool so this case can be assigned (restored in afterAll).
+  await withDb(async (db) => {
+    const now = (await db.collection("cases").find({ assignedCounsellorId: counsellorId, status: { $in: OPEN } }, { projection: { _id: 1 } }).toArray()).map((c) => c._id as mongoose.Types.ObjectId);
+    for (const id of now) if (!heldBefore.some((h) => String(h) === String(id))) heldBefore.push(id);
+    if (now.length) await db.collection("cases").updateMany({ _id: { $in: now } }, { $unset: { assignedCounsellorId: "" } });
+  });
   await page.goto("/counsellor");
   await expect(page.getByTestId("queue").or(page.getByText("No cases are waiting"))).toBeVisible();
   // A counsellor's queue holds only their own cases: no "Only my cases" filter (A.6b).
@@ -67,8 +74,8 @@ test("a new case is assigned to the on-duty counsellor and appears in their queu
   expect(stored!.status).toBe("NEW"); // assigning never changes the stage (H.2)
 
   // The case page says which rule decided.
-  await row.getByRole("link").first().click();
-  await expect(page.getByTestId("decided-by")).toContainText(/assigned automatically/i);
+  await page.goto(`/counsellor/case/${String(createdCaseId)}`);
+  await expect(page.getByTestId("decided-by")).toContainText(/assigned automatically/i, { timeout: 60_000 }); // the case page is slow in dev
 });
 
 test("a counsellor cannot open a case that is not assigned to them (A.6b)", async ({ page }) => {

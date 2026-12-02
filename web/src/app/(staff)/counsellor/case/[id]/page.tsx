@@ -2,10 +2,14 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { CaseDetailView } from "@/components/staff/case-detail";
+import { access } from "@/core/policies/rbac";
+import { QUEUE_NATIONAL, SUPERVISORS, userChannel } from "@/lib/realtime/channels";
 import { requirePage } from "@/lib/staff-session";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  await requirePage("counsellor");
+  const user = await requirePage("counsellor");
+  // Live updates for the "decided by" line: supervisors on their channels, everyone else on their own (A.6b).
+  const assignmentChannels = access(user, "case.assign") ? [SUPERVISORS, QUEUE_NATIONAL] : [userChannel(user.id)];
   const t = await getTranslations("staff.pages");
   const { id } = await params;
   return (
@@ -13,7 +17,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <Link href="/counsellor" className="link text-sm">
         {t("backToQueue")}
       </Link>
-      <CaseDetailView caseId={id} />
+      <CaseDetailView caseId={id} assignmentChannels={assignmentChannels} />
     </div>
   );
 }

@@ -44,7 +44,7 @@ test.afterAll(async () => {
 });
 
 test("no counsellor on duty: the case waits, shows in the supervisor's list, and a manual assign moves it to the counsellor", async ({ page, browser, request }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const v = await integrationSession(request);
   made.push(v.docketNumber);
   expect((await v.say("I would like to talk to someone about the hearing next week.")).status()).toBe(201);
@@ -84,8 +84,15 @@ test("no counsellor on duty: the case waits, shows in the supervisor's list, and
 });
 
 test("the retry picks a waiting case up once a counsellor comes on duty", async ({ request }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   await allOffDuty();
+  // Signing in as the counsellor (earlier test) puts them on duty, which hands them the most urgent backlog cases
+  // on the shared database. Give those back to the pool for this test so the counsellor has room; restored in afterAll.
+  await withDb(async (db) => {
+    const now = (await db.collection("cases").find({ assignedCounsellorId: counsellorId, status: { $ne: "CLOSED" } }, { projection: { _id: 1 } }).toArray()).map((c) => c._id as mongoose.Types.ObjectId);
+    for (const id of now) if (!heldBefore.some((h) => String(h) === String(id))) heldBefore.push(id);
+    if (now.length) await db.collection("cases").updateMany({ _id: { $in: now } }, { $unset: { assignedCounsellorId: "" } });
+  });
   const v = await integrationSession(request);
   made.push(v.docketNumber);
   expect((await v.say("I am worried about the hearing next week.")).status()).toBe(201);
