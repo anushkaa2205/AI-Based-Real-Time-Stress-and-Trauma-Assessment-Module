@@ -1,15 +1,17 @@
 /**
  * Home page (reworked 2 Dec 2026; was Phase P task P.6, NIVARA_FLOW_AND_UI_PLAN.md §6.2). The landing
  * page of the Nivara portal, written only for the person who wants to register or follow a complaint.
- * Hero with Register a complaint and a docket card (track field and the statuses a complaint moves
- * through), how it works, privacy and safety, questions, and an urgent-help band.
+ * A light hero after Anushka's reference design (big Nivara title, headline, Register a complaint and
+ * How it works, arched artwork, four plain facts), then track a complaint (docket field and the statuses
+ * a complaint moves through), how it works, privacy and safety, questions, and an urgent-help band.
  * Never a score, band, indicator or staff screenshot (rule 1), and no invented numbers, testimonials
  * or logos. With the portal off, Register and the track card are hidden and the module is unaffected
  * (FR-API-05). All text comes from messages/*.json in the site language (P-D7).
  */
 import Link from "next/link";
-import { ArrowRight, Check, ChevronDown, LogOut, Phone, ShieldCheck, Siren, SlidersHorizontal, UserRoundCheck } from "lucide-react";
+import { ArrowRight, ChevronDown, CirclePlay, FilePenLine, HeartHandshake, Languages, LogOut, MessagesSquare, Phone, SearchCheck, ShieldCheck, Siren, SlidersHorizontal, UserRoundCheck } from "lucide-react";
 import { getTranslations } from "next-intl/server";
+import { HeroArt } from "@/components/public/hero-art";
 import { TrackForm } from "@/components/public/track-form";
 import { portalEnabled } from "@/core/portal/client";
 import { CASE_STATUSES } from "@/models/enums";
@@ -24,7 +26,13 @@ export default async function HomePage() {
   const portalOn = portalEnabled();
   const t = await getTranslations("public.home");
   const status = await getTranslations("track.status");
-  const facts = [t("factFree"), t("factLanguages"), t("factWays"), t("factSkip")];
+  const nav = await getTranslations("public.nav");
+  const facts = [
+    { icon: HeartHandshake, title: t("factFree"), body: t("featFreeBody") },
+    { icon: Languages, title: t("factLanguages"), body: t("featLanguagesBody") },
+    { icon: MessagesSquare, title: t("factWays"), body: t("featWaysBody") },
+    { icon: SearchCheck, title: t("featTrackTitle"), body: t("featTrackBody") },
+  ];
   const steps = [1, 2, 3].map((n) => ({ n, title: t(`step${n}Title`), body: t(`step${n}Body`) }));
   const privacy = [
     { icon: UserRoundCheck, title: t("priv1Title"), body: t("priv1Body") },
@@ -36,66 +44,94 @@ export default async function HomePage() {
 
   return (
     <>
-      {/* Hero */}
-      <section className="panel-night relative overflow-hidden">
+      {/* Hero: light, after the reference design, in the Nivara palette */}
+      <section className="relative overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute inset-0">
-          <div className="absolute -right-48 -top-56 size-[40rem] rounded-full bg-brand/45 blur-3xl" />
-          <div className="absolute -bottom-56 left-[-10rem] size-[30rem] rounded-full bg-marigold/12 blur-3xl" />
+          <div className="absolute -right-32 top-10 size-[36rem] rounded-full bg-brand-soft/70 blur-3xl" />
+          <div className="absolute -left-40 bottom-0 size-[24rem] rounded-full bg-marigold/10 blur-3xl" />
         </div>
-        <div className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-5 pb-20 pt-14 md:px-8 md:pb-24 md:pt-20 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16">
-          <div className="flex flex-col gap-6">
-            <h1 className="display rise max-w-2xl text-[2.5rem] leading-[1.08] text-white md:text-[3.5rem]">{t("headline")}</h1>
-            <p className="rise rise-2 max-w-xl text-lg leading-relaxed text-white/75">{t("lead")}</p>
+        <div className="relative mx-auto grid w-full max-w-7xl items-center gap-8 px-5 pb-6 pt-6 md:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-10 lg:pt-[clamp(1rem,3vh,2.5rem)]">
+          <div className="flex flex-col gap-4 md:pl-6 lg:gap-[clamp(0.75rem,2vh,1.25rem)] lg:pl-10 xl:pl-14">
+            <div className="rise">
+              <p className="display text-[3rem] font-semibold leading-none text-ink lg:text-[clamp(3rem,8vh,4.5rem)]" aria-hidden>
+                Nivara
+              </p>
+              <span aria-hidden className="mt-3 flex items-center gap-1.5">
+                <span className="h-1 w-16 rounded-full bg-brand" />
+                <span className="size-1.5 rounded-full bg-brand" />
+              </span>
+            </div>
+            <h1 className="rise rise-2 max-w-xl text-[1.625rem] font-semibold leading-tight text-ink lg:text-[clamp(1.75rem,4.4vh,2.25rem)] lg:leading-[1.15]">{t("headline")}</h1>
+            <p className="rise rise-2 max-w-xl text-[0.9375rem] leading-relaxed text-ink-2">{t("lead")}</p>
             {portalOn ? (
-              <div className="rise rise-3 flex flex-col gap-5" data-testid="hero-actions">
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                  <Link href="/start" className="btn btn-accent btn-lg" data-testid="start">
-                    {t("register")} <ArrowRight className="size-5" aria-hidden />
+              <div className="rise rise-3 flex flex-col gap-3" data-testid="hero-actions">
+                <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                  <Link href="/start" className="btn btn-primary btn-lg rounded-xl px-5 text-[0.9375rem] font-medium" data-testid="start">
+                    <FilePenLine className="size-[1.125rem]" aria-hidden /> {t("register")} <ArrowRight className="size-[1.125rem]" aria-hidden />
                   </Link>
-                  <a href="tel:14566" className="text-sm font-medium text-white/80 underline underline-offset-4 decoration-white/30 hover:text-white">
-                    {t("preferTalk")}
-                  </a>
+                  <Link href="/#how-it-works" className="btn btn-secondary btn-lg rounded-xl border-brand px-5 text-[0.9375rem] font-medium text-brand hover:bg-brand-soft">
+                    <CirclePlay className="size-[1.125rem]" aria-hidden /> {nav("howItWorks")}
+                  </Link>
                 </div>
-                <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/70" data-testid="hero-facts">
-                  {facts.map((f) => (
-                    <li key={f} className="inline-flex items-center gap-1.5">
-                      <Check className="size-4 text-marigold" aria-hidden /> {f}
-                    </li>
-                  ))}
-                </ul>
+                <a href="tel:14566" className="w-fit text-sm font-medium text-ink-2 underline decoration-line underline-offset-4 hover:text-brand">
+                  {t("preferTalk")}
+                </a>
               </div>
             ) : (
-              <p className="rise rise-3 max-w-xl rounded-xl border border-white/15 px-4 py-3 text-white/80" data-testid="portal-off">
+              <p className="rise rise-3 max-w-xl rounded-xl border border-line bg-surface px-4 py-3 text-ink-2" data-testid="portal-off">
                 {t("portalOff")}
               </p>
             )}
           </div>
+          <div className="rise rise-3 mx-auto flex w-full max-w-sm justify-center lg:max-w-none lg:justify-end">
+            <HeroArt className="h-auto w-full lg:h-[clamp(17rem,calc(100svh-19rem),31rem)] lg:w-auto" />
+          </div>
+        </div>
 
-          {portalOn && (
-            <div className="rise rise-3 rounded-2xl border-t-4 border-marigold bg-paper p-6 text-ink shadow-raise md:p-7" data-testid="track-card">
-              <h2 className="text-lg font-semibold">{t("trackCardTitle")}</h2>
-              <p className="hint mt-1 mb-4">{t("trackCardLead")}</p>
-              <TrackForm />
-              <div className="mt-6 border-t border-line pt-5">
-                <p className="text-sm font-semibold text-ink-2">{t("journeyTitle")}</p>
-                <ol className="mt-3 flex flex-col" data-testid="status-journey">
-                  {CASE_STATUSES.map((s, i) => (
-                    <li key={s} className="relative flex items-center gap-3 py-1.5 text-[0.9375rem] text-ink">
-                      {i < CASE_STATUSES.length - 1 && <span aria-hidden className="absolute left-[4.5px] top-1/2 h-full w-px bg-brand/30" />}
-                      <span aria-hidden className="relative size-2.5 shrink-0 rounded-full border-2 border-brand bg-paper" />
-                      {status(s)}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </div>
-          )}
+        {/* Four plain facts */}
+        <div className="relative mx-auto w-full max-w-7xl px-5 pb-10 md:px-8">
+          <ul className="grid gap-y-5 rounded-2xl border border-line/70 bg-surface px-5 py-4 shadow-raise sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-line lg:px-2" data-testid="hero-facts">
+            {facts.map((f) => (
+              <li key={f.title} className="flex items-center gap-3.5 lg:px-6">
+                <f.icon className="size-6 shrink-0 text-brand" strokeWidth={1.6} aria-hidden />
+                <div>
+                  <p className="font-semibold text-ink">{f.title}</p>
+                  <p className="text-[0.8125rem] leading-snug text-ink-2">{f.body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
+      {/* Track a complaint */}
+      {portalOn && (
+        <section className="border-t border-line bg-surface" data-testid="track-card">
+          <div className="mx-auto grid w-full max-w-7xl gap-10 px-5 py-16 md:grid-cols-2 md:gap-16 md:px-8 md:py-20">
+            <div>
+              <h2 className="display text-3xl md:text-[2.25rem] md:leading-[1.1]">{t("trackCardTitle")}</h2>
+              <p className="mt-3 mb-6 max-w-md text-[0.9375rem] leading-relaxed text-ink-2">{t("trackCardLead")}</p>
+              <TrackForm />
+            </div>
+            <div className="rounded-2xl bg-paper p-6 md:p-7">
+              <p className="text-sm font-semibold text-ink-2">{t("journeyTitle")}</p>
+              <ol className="mt-3 flex flex-col" data-testid="status-journey">
+                {CASE_STATUSES.map((s, i) => (
+                  <li key={s} className="relative flex items-center gap-3 py-2 text-[0.9375rem] text-ink">
+                    {i < CASE_STATUSES.length - 1 && <span aria-hidden className="absolute left-[4.5px] top-1/2 h-full w-px bg-brand/30" />}
+                    <span aria-hidden className="relative size-2.5 shrink-0 rounded-full border-2 border-brand bg-paper" />
+                    {status(s)}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* How it works */}
-      <section id="how-it-works" className="scroll-mt-14">
-        <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-20 md:grid-cols-[0.8fr_1.2fr] md:gap-16 md:px-8 md:py-24">
+      <section id="how-it-works" className="scroll-mt-24">
+        <div className="mx-auto grid w-full max-w-7xl gap-10 px-5 py-20 md:grid-cols-[0.8fr_1.2fr] md:gap-16 md:px-8 md:py-24">
           <h2 className="display text-3xl md:text-[2.5rem] md:leading-[1.1]">{t("howTitle")}</h2>
           <ol className="flex flex-col">
             {steps.map((s) => (
@@ -114,8 +150,8 @@ export default async function HomePage() {
       </section>
 
       {/* Privacy and safety */}
-      <section id="privacy" className="scroll-mt-14 border-y border-line bg-surface">
-        <div className="mx-auto w-full max-w-6xl px-5 py-20 md:px-8 md:py-24">
+      <section id="privacy" className="scroll-mt-24 border-y border-line bg-surface">
+        <div className="mx-auto w-full max-w-7xl px-5 py-20 md:px-8 md:py-24">
           <h2 className="display max-w-2xl text-3xl md:text-[2.5rem] md:leading-[1.1]">{t("privacyTitle")}</h2>
           <p className="mt-4 max-w-2xl text-[0.9375rem] leading-relaxed text-ink-2">{t("privacyLead")}</p>
           <ul className="mt-12 grid gap-x-12 gap-y-9 sm:grid-cols-2" data-testid="privacy-points">
@@ -135,8 +171,8 @@ export default async function HomePage() {
       </section>
 
       {/* Questions */}
-      <section id="questions" className="scroll-mt-14">
-        <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-20 md:grid-cols-[0.8fr_1.2fr] md:gap-16 md:px-8 md:py-24">
+      <section id="questions" className="scroll-mt-24">
+        <div className="mx-auto grid w-full max-w-7xl gap-10 px-5 py-20 md:grid-cols-[0.8fr_1.2fr] md:gap-16 md:px-8 md:py-24">
           <h2 className="display text-3xl md:text-[2.5rem] md:leading-[1.1]">{t("faqTitle")}</h2>
           <div className="divide-y divide-line border-y border-line" data-testid="faq">
             {faqs.map((f) => (
@@ -153,8 +189,8 @@ export default async function HomePage() {
       </section>
 
       {/* Urgent help */}
-      <section className="bg-marigold text-night" data-testid="urgent-help">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-12 md:flex-row md:items-center md:justify-between md:px-8">
+      <section id="contact" className="scroll-mt-24 bg-marigold text-night" data-testid="urgent-help">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-5 py-12 md:flex-row md:items-center md:justify-between md:px-8">
           <div>
             <h2 className="display text-2xl md:text-3xl">{t("urgentTitle")}</h2>
             <p className="mt-2 text-[0.9375rem] text-night/80">{t("urgentBody")}</p>

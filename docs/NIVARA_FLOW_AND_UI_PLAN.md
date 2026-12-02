@@ -123,29 +123,32 @@ Behind the scenes nothing changes in kind: portal page → `/api/portal/*` → i
 
 ### 6.1 Header (every public page)
 
-*Reworked 2 Dec 2026 (Anushka): the landing page is for complainants only.* Two rows:
+*Reworked 2 Dec 2026 (Anushka), after her reference design; existing Nivara palette, no new colours.* Two rows, both light:
 
-1. **Help strip**, sticky on every public page: **NHAA helpline 14566** (`tel:14566`), **Emergency 112** (`tel:112`), the **language switcher** (§6.7, folds into the menu on phones) and **Quick exit**. Because this strip stays on screen while the page scrolls, Quick exit and 112 are always visible, on phones too.
-2. **Main navbar**: the Nivara wordmark (links to `/`); **How it works** and **Questions** (anchors on the home page); **Track your complaint** (`/track`); **Staff login** on the navbar (or **Open my portal** for a signed-in staff member, linking to `/staff`); and **Register a complaint** (marigold, opens `/start`). On small screens the links, Staff login and the language switcher fold into the menu.
+1. **Top bar**, sticky on every public page: a dashed circle marked "Ministry logo" (a placeholder only, never the State Emblem or a real logo), the problem-statement credit ("Problem statement by" / "Ministry of Social Justice and Empowerment"; no SIH wording), a thin divider, "National Helpline Against Atrocities (NHAA)" / "Complaint registration and tracking", then **NHAA helpline 14566** (`tel:14566`), **Emergency 112** (`tel:112`) and **Quick exit**. Because it stays on screen, Quick exit and 112 are always visible, on phones too.
+2. **Floating rounded navbar** (white, rounded, shadow): **Home**, **About Nivara** (`/#how-it-works`), **AI Assessment** (`/#privacy`), **Support & Resources** (`/#questions`), **For Professionals** (`/login`) and **Contact** (the urgent-help band, `/#contact`), the labels of Anushka's reference header; until the info pages exist they scroll to home-page sections; the current page sits in a soft petrol pill. On the right, the **language switcher** (§6.7) and **Login** (petrol button, staff sign-in; **Open my portal** for a signed-in staff member). Below 1280 px wide the links fold into the menu (with Register a complaint and Staff login); on phones the language switcher does too. The page content is up to 1280 px wide (`max-w-7xl`).
 
 **Quick exit** replaces the page with a neutral public site through `location.replace` (so Back does not return to Nivara) and drops the conversation held in memory. The target is a named constant (`QUICK_EXIT_URL`, default `https://www.google.com`).
 
+Not taken from the reference: the State Emblem and ministry names, the invented "National Human & Trauma Health Assessment Authority" name, an NHAA logo or "government initiative" badge (Nivara keeps its own branding and must not look like an official government site), and "Take assessment" (the person never sees an assessment, rule 1). The "AI Assessment" nav item explains how analysis and consent work; it never shows a score.
+
 ### 6.2 Home page `/`
 
-*Reworked 2 Dec 2026 (Anushka): written only for the person registering or following a complaint.*
+*Reworked 2 Dec 2026 (Anushka): written only for the person registering or following a complaint; layout after her reference design.*
 
-1. **Hero.** The calm headline ("You are not alone. Tell us what happened, in your own words."), one line on registering by writing or speaking and following it with the docket ID, the main button **Register a complaint** (marigold, opens `/start`), "Prefer to talk? Call NHAA helpline 14566", and four plain facts (free, five languages, write or speak, skip any question). Beside it, a **docket card**: "Already registered?", the docket ID field that opens `/track/<docket>`, and the five statuses a complaint moves through, in the same words as the tracking page (`track.status.*`).
-2. **How it works**, in three steps: share in your own words; you get a case number; trained staff arrange support.
-3. **Your privacy and safety**, in plain words (no list of staff roles): trained staff read it; police and welfare officers get only the approved referral, never your words; you choose what is analysed; Quick exit.
-4. **Questions people ask**: six short answers (cost, write or speak, languages, skipping questions, following a complaint, being in danger now).
-5. **Urgent help band**: "In danger right now? Call 112", with buttons for 112 and 14566.
-6. **Footer**: the wordmark and one line; Register a complaint and Track your complaint; How it works, Your privacy and Questions; the helpline and 112; Staff login. No problem-statement credit and no integrators link.
+1. **Hero** (light). A large "Nivara" title with a short petrol rule, the headline ("You are not alone. Tell us what happened, in your own words."), one line on registering by writing or speaking and following it with the docket ID, a filled **Register a complaint** button (opens `/start`) beside an outlined **How it works** button, and "Prefer to talk? Call NHAA helpline 14566". On the right, an arched window onto a sunrise over hills with leaves around it (`components/public/hero-art.tsx`, decorative, palette colours only). Under it, a white strip of four plain facts: free to use, five languages, write or speak, follow every step.
+2. **Track a complaint**: "Already registered?", the docket ID field that opens `/track/<docket>`, and the five statuses a complaint moves through, in the same words as the tracking page (`track.status.*`).
+3. **How it works**, in three steps: share in your own words; you get a case number; trained staff arrange support.
+4. **Your privacy and safety**, in plain words (no list of staff roles): trained staff read it; police and welfare officers get only the approved referral, never your words; you choose what is analysed; Quick exit.
+5. **Questions people ask**: six short answers (cost, write or speak, languages, skipping questions, following a complaint, being in danger now).
+6. **Urgent help band**: "In danger right now? Call 112", with buttons for 112 and 14566.
+7. **Footer**: the wordmark and one line; Register a complaint and Track your complaint; How it works, Your privacy and Questions; the helpline and 112; Staff login. No problem-statement credit and no integrators link.
 
 Removed on 2 Dec 2026: the "Built on Nivara" label, the "who sees what" role list, the engine diagram (dropped entirely), the SIH26093 credit and the footer link to `/api/docs` (the API documentation itself stays).
 
 Rules for this page: no score, band, indicator or sample staff screenshot anywhere on it (rule 1). No invented statistics, testimonials or partner logos.
 
-When `PORTAL_ENABLED` is not `true`, the home page still renders without **Register a complaint** and the docket card. It shows the description, the help strip and Staff login. The module is unaffected (FR-API-05).
+When `PORTAL_ENABLED` is not `true`, the home page still renders without **Register a complaint** and the track section. It shows the description, the top bar and Staff login. The module is unaffected (FR-API-05).
 
 ### 6.3 The portal journey (`/start`, `/start/write`, `/start/speak`)
 

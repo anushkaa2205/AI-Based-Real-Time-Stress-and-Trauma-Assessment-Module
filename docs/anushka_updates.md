@@ -57,3 +57,49 @@ Entry format:
 - **Files:** `web/src/app/(public)/page.tsx`, `web/src/components/public/site-nav.tsx`, `web/src/components/public/mobile-menu.tsx`, `web/src/components/public/site-footer.tsx`, `web/messages/{en,hi,mr,ta,bn}.json`, `docs/NIVARA_FLOW_AND_UI_PLAN.md` (§6.1, §6.2)
 - **Hasini should know:** the public header is now two rows; the help strip is `data-testid="help-strip"`, the navbar's register button `nav-register`. `call-helpline` and `call-emergency` moved into the strip. `public.home.*` keys were replaced (old `label`, `start`, `role*`, `engine*`, `source*`, `track*` keys are gone) and `public.footer.*` now has `tagline`, `colUse`, `colHelp`, `colNow`, `privacy`.
 - **Next:** the info pages (About, How it works, FAQs, Your rights, Privacy, Contact), then point the navbar and footer links at them.
+
+## 2026-12-02 · UI · Landing page restyled after the reference design
+- **Did:** restyled the public header and home page to the layout of my reference design, in the existing Nivara palette (no new colours). Light top bar (wordmark, 14566, 112, Quick exit; sticky), floating rounded navbar (Home, How it works, Questions, Track your complaint, language, Staff login), light hero with a large "Nivara" title, the headline, Register a complaint + How it works buttons, an arched sunrise artwork (`hero-art.tsx`, SVG) and a strip of four facts; the track section now sits below the hero.
+- **Decided:** keep Nivara's own palette and branding; do not copy the reference's government emblem, ministry names, NHAA logo, "government initiative" badge or "AI Assessment" wording. No Register button on the desktop navbar (it is in the hero; phones still get it in the menu).
+- **Files:** `web/src/components/public/site-nav.tsx`, `mobile-menu.tsx`, `hero-art.tsx` (new), `web/src/app/(public)/page.tsx`, `web/messages/{en,hi,mr,ta,bn}.json` (`public.nav.homeLink`, `public.home.feat*`; `factSkip` removed), `docs/NIVARA_FLOW_AND_UI_PLAN.md` (§6.1, §6.2)
+- **Hasini should know:** the header is light on every public page now (no dark variant on `/`). Test IDs are unchanged (`help-strip`, `call-helpline`, `call-emergency`, `quick-exit`, `menu-toggle`, `start`); `nav-register` is gone from the desktop navbar (`nav-register-menu` stays in the menu).
+- **Next:** the info pages, then point the navbar and footer links at them.
+
+## 2026-12-02 · UI · Header after the reference, wider page, lotus mark
+- **Did:** top bar now has the Nivara wordmark with a divider and a two-line description, helpline 14566 and Emergency 112 at a larger size, and Quick exit; the navbar has six items (Home, How it works, Your privacy, Questions, Track your complaint, Contact) with the language switcher and Staff login. Public pages widened from `max-w-6xl` to `max-w-7xl`; hero artwork larger. The wordmark's mark is now a five-petal lotus (also shows on the login page and the staff bar). "Contact" scrolls to the urgent-help band (`id="contact"`).
+- **Decided:** no State Emblem, ministry name or invented authority name in the header (Nivara must not present itself as an official government site); no "AI Assessment" item. The nav links fold into the menu below 1280 px.
+- **Files:** `web/src/components/public/site-nav.tsx`, `mobile-menu.tsx`, `wordmark.tsx`, `site-footer.tsx`, `web/src/app/(public)/page.tsx`, `web/messages/*.json` (`public.nav.contact`, `public.header.tagline1`, `tagline2`), `docs/NIVARA_FLOW_AND_UI_PLAN.md` §6.1
+- **Hasini should know:** the wordmark mark changed in the staff top bar too (same component, no layout change).
+- **Next:** the info pages (About, Support, Contact and the rest), then point the navbar links at them.
+
+## 2026-12-02 · UI · Navbar items as in the reference header
+- **Did:** the navbar now reads Home, About Nivara, AI Assessment, Support & Resources, For Professionals, Contact, with a **Login** button (staff sign-in). For now they scroll to home-page sections: About → `#how-it-works`, AI Assessment → `#privacy`, Support & Resources → `#questions`, Contact → `#contact`; For Professionals opens `/login`. Track your complaint stays in the hero area, the track section and the footer.
+- **Decided:** no separate info pages yet (Anushka: scroll to home sections for now).
+- **Files:** `web/src/components/public/site-nav.tsx`, `web/messages/*.json` (`public.nav.about`, `ai`, `support`, `professionals`, `login`)
+- **Hasini should know:** nothing changes for staff pages; the `nav-staff-login` test ID stays on the Login button.
+- **Next:** info pages for these five items, then point the links at them.
+
+## 2026-12-02 · UI · Home hero fits the first screen
+- **Did:** the hero (title, headline, buttons, artwork) and the four-fact strip now fit in the first screen on laptop sizes. Top bar and navbar 64 px each; on wide screens the "Nivara" title, headline and hero artwork scale with the window height (`clamp` with `vh`/`svh`). Checked at 1280×620, 1280×650, 1366×657, 1440×760, 1536×730, 1920×960 and 1024×700: the strip is fully visible in each and nothing overflows sideways.
+- **Files:** `web/src/app/(public)/page.tsx`, `web/src/components/public/site-nav.tsx`, `web/src/components/public/hero-art.tsx`
+- **Hasini should know:** nothing for her files.
+- **Next:** info pages for the navbar items.
+
+## 2026-12-02 · UI · Top bar: ministry credit and logo placeholder
+- **Did:** removed the Nivara wordmark from the top bar (it stays as the hero title and in the phone navbar). The top bar now shows a dashed circle marked "Ministry logo", the credit "Smart India Hackathon 2026 · SIH26093" / "Ministry of Social Justice and Empowerment", a divider, and "National Helpline Against Atrocities (NHAA)" / "Complaint registration and tracking" (the NHAA block shows from 1280 px wide), then 14566, 112 and Quick exit.
+- **Decided:** a labelled placeholder instead of the State Emblem. The site is public (master is deployed), so it must never pass as an official government website.
+- **Files:** `web/src/components/public/site-nav.tsx`, `web/messages/*.json` (`public.header.credit1`, `credit2`, `nhaa1`, `nhaa2`, `logoSlot`; `tagline1`/`tagline2` removed), `docs/NIVARA_FLOW_AND_UI_PLAN.md` §6.1
+- **Hasini should know:** new test ID `logo-slot` in the top bar.
+- **Next:** info pages for the navbar items.
+
+## 2026-12-02 · UI · Top bar credit without SIH
+- **Did:** the top-bar credit now reads "Problem statement by" / "Ministry of Social Justice and Empowerment" (no "Smart India Hackathon 2026 · SIH26093"), next to the dashed "Ministry logo" placeholder.
+- **Decided:** keep "Problem statement by", so the ministry name reads as a credit and not as the site's owner.
+- **Files:** `web/messages/*.json` (`public.header.credit1`), `docs/NIVARA_FLOW_AND_UI_PLAN.md` §6.1
+- **Hasini should know:** nothing for her files.
+
+
+## 2026-12-02 · UI · Lotus favicon
+- **Did:** the site icon is now the Nivara lotus (marigold on night): `web/src/app/icon.svg` (new), `web/src/app/apple-icon.png` (new, 180 px) and a regenerated `web/src/app/favicon.ico` (16–64 px). Next.js picks these up from `app/` automatically. Hero lead text is 15 px and the hero buttons 15 px medium.
+- **Files:** `web/src/app/icon.svg`, `apple-icon.png`, `favicon.ico`, `web/src/app/(public)/page.tsx`
+- **Hasini should know:** the staff portals get the same tab icon.

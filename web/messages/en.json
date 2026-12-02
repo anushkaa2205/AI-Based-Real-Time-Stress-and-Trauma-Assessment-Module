@@ -73,7 +73,14 @@
       "menuClose": "Close menu",
       "language": "Language",
       "questions": "Questions",
-      "register": "Register a complaint"
+      "register": "Register a complaint",
+      "homeLink": "Home",
+      "contact": "Contact",
+      "about": "About Nivara",
+      "ai": "AI Assessment",
+      "support": "Support & Resources",
+      "professionals": "For Professionals",
+      "login": "Login"
     },
     "footer": {
       "tagline": "Register a complaint and follow it, in your own words and your own language.",
@@ -100,7 +107,12 @@
       "emergency": "Emergency 112",
       "emergencyCall": "Call emergency services, 112",
       "quickExit": "Quick exit",
-      "quickExitHint": "Leaves this site at once and opens a neutral page. The Back button will not return here."
+      "quickExitHint": "Leaves this site at once and opens a neutral page. The Back button will not return here.",
+      "credit1": "Problem statement by",
+      "credit2": "Ministry of Social Justice and Empowerment",
+      "nhaa1": "National Helpline Against Atrocities (NHAA)",
+      "logoSlot": "Ministry logo",
+      "nhaa2": "Complaint registration and tracking"
     },
     "home": {
       "metaTitle": "Nivara · Share what happened, in your own words",
@@ -111,7 +123,11 @@
       "factFree": "Free to use",
       "factLanguages": "Five languages",
       "factWays": "Write or speak",
-      "factSkip": "Skip any question",
+      "featFreeBody": "Registering and tracking cost nothing.",
+      "featLanguagesBody": "English, Hindi, Marathi, Tamil and Bengali.",
+      "featWaysBody": "Whichever is easier for you.",
+      "featTrackTitle": "Follow every step",
+      "featTrackBody": "Your docket ID shows where it stands.",
       "portalOff": "This portal is resting right now. If you need help, call the NHAA helpline 14566, or 112 in an emergency.",
       "trackCardTitle": "Already registered?",
       "trackCardLead": "Enter your docket ID to see where your complaint stands.",
