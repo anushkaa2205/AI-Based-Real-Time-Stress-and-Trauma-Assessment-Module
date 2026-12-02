@@ -22,6 +22,7 @@ export const ACTIONS = [
   "shift.self", // own shift, extend (task A.2, AL-D1)
   "shift.manage", // rota, leave, extra shifts, coverage (task A.2, AL-D1)
   "case.assign", // assign, reassign or unassign a case (task A.8, AL-D1(b))
+  "staff.manage", // add, deactivate and reset counsellor and operator accounts (staff accounts, 2 Dec 2026)
   "analytics.read",
   "identity.read", // GET /cases/{id}/identity (PII)
   "scoringConfig.read",
@@ -169,6 +170,8 @@ const MATRIX: Record<Action, Partial<Record<Role, Rule>>> = {
   "scoringConfig.read": { SYS_ADMIN: full, AUDITOR: full },
   "scoringConfig.write": { SYS_ADMIN: full },
   "admin.users": { SYS_ADMIN: full },
+  // Supervisors manage counsellor and operator accounts only (the roles are checked again in core/staff/manage.ts).
+  "staff.manage": { NHAA_SUPERVISOR: full, SYS_ADMIN: full },
   "audit.read": { AUDITOR: full },
   // Presenters sign in as a supervisor: the results view reads case data through the staff API.
   "portal.takeover": { NHAA_SUPERVISOR: full },

@@ -401,3 +401,41 @@ export const AuditQuery = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(100),
   cursor: z.string().max(40).optional(),
 });
+
+// ---- Staff accounts (Hasini, 2 Dec 2026): supervisor-managed accounts, first sign-in, forgot password ----
+
+/** POST /supervisor/users: a counsellor or operator account with a first password the supervisor gives them. */
+export const StaffCreateRequest = z.object({
+  name: z.string().trim().min(1).max(120),
+  email: z.email().max(200),
+  role: z.enum(["COUNSELLOR", "OPERATOR"]),
+  languages: z.array(z.enum(["en", "hi", "mr", "ta", "bn"])).max(5).optional(),
+  password: z.string().min(1).max(200),
+});
+
+/** PATCH /supervisor/users/{id}: deactivate / reactivate, or set a new temporary password. */
+export const StaffPatchRequest = z
+  .object({ isActive: z.boolean().optional(), newPassword: z.string().min(1).max(200).optional() })
+  .refine((p) => p.isActive !== undefined || p.newPassword !== undefined, { message: "nothing to change" });
+
+export const ManagedStaffDto = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  role: z.enum(["COUNSELLOR", "OPERATOR"]),
+  languages: z.array(z.string()),
+  isActive: z.boolean(),
+  isOnDuty: z.boolean(),
+  mustChangePassword: z.boolean(),
+  lastLoginAt: z.string().nullable(),
+  createdAt: z.string().nullable(),
+  /** A seeded @staff.nivara.test backup login: listed, but cannot be changed from the portal */
+  backup: z.boolean(),
+});
+
+/** POST /auth/change-password (signed in) */
+export const ChangePasswordRequest = z.object({ currentPassword: z.string().min(1).max(200), newPassword: z.string().min(1).max(200) });
+/** POST /auth/forgot (public): always the same reply */
+export const ForgotPasswordRequest = z.object({ email: z.email().max(200) });
+/** POST /auth/reset (public) */
+export const ResetPasswordRequest = z.object({ token: z.string().min(20).max(200), newPassword: z.string().min(1).max(200) });
