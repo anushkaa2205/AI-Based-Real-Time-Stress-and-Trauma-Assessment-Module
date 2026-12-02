@@ -4,13 +4,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UnassignedBadge } from "@/components/staff/unassigned-badge";
-import { BarChart3, CalendarClock, ClipboardCheck, FileSearch, Headset, Inbox, LayoutGrid, Map, Settings, Shield, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarClock, ClipboardCheck, FileSearch, Headset, Inbox, LayoutGrid, Map, Settings, Shield, UserCog, type LucideIcon } from "lucide-react";
 
 const ICON: Record<string, LucideIcon> = {
   "/operator": Headset,
   "/counsellor": Inbox,
   "/approvals": ClipboardCheck,
   "/rota": CalendarClock,
+  "/staff-accounts": UserCog,
   "/district": Map,
   "/police": Shield,
   "/welfare": LayoutGrid,

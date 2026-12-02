@@ -17,6 +17,7 @@ export const STAFF_PAGES = {
   counsellor: { href: "/counsellor", label: "Case queue", roles: ["COUNSELLOR", "NHAA_SUPERVISOR"] },
   approvals: { href: "/approvals", label: "Approvals", roles: ["COUNSELLOR", "NHAA_SUPERVISOR"] },
   rota: { href: "/rota", label: "Rota", roles: rolesFor("shift.manage") }, // task A.4: the supervisor keeps the rota
+  staffAccounts: { href: "/staff-accounts", label: "Staff accounts", roles: rolesFor("staff.manage") }, // staff accounts (2 Dec 2026)
   district: { href: "/district", label: "District dashboard", roles: ["DISTRICT_OFFICER"] },
   police: { href: "/police", label: "Action requests", roles: ["POLICE_LIAISON"] },
   welfare: { href: "/welfare", label: "Referrals", roles: ["WELFARE_OFFICER"] },

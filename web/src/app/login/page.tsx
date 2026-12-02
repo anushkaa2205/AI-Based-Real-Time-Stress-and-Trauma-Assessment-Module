@@ -9,7 +9,9 @@ export async function generateMetadata() {
 }
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
   if (await currentStaff()) redirect("/staff");
-  return <LoginForm />;
+  // Staff accounts: after changing or resetting a password, say so above the form.
+  const { notice } = await searchParams;
+  return <LoginForm notice={notice === "changed" || notice === "reset" ? notice : null} />;
 }

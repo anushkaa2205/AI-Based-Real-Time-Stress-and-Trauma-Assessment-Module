@@ -22,7 +22,7 @@ async function post(path: string, body: unknown): Promise<{ ok: boolean; status:
   return { ok: res.ok, status: res.status, data };
 }
 
-export function LoginForm() {
+export function LoginForm({ notice = null }: { notice?: "changed" | "reset" | null }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -66,6 +66,11 @@ export function LoginForm() {
             <h1 className="page-title">{t("title")}</h1>
             <p className="page-lead">{t("leadPassword")}</p>
           </div>
+          {notice && (
+            <p role="status" className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink-2" data-testid="login-notice">
+              {t(notice === "changed" ? "noticeChanged" : "noticeReset")}
+            </p>
+          )}
 
           <form onSubmit={onPassword} className="flex flex-col gap-4">
             <label className="flex flex-col">
@@ -80,6 +85,9 @@ export function LoginForm() {
               {busy ? t("checking") : t("continue")}
             </button>
           </form>
+          <Link href="/forgot-password" className="self-start text-sm" data-testid="forgot-link">
+            {t("forgot")}
+          </Link>
 
           {error && (
             <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">

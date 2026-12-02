@@ -10,7 +10,7 @@ import { LIMITS } from "@/lib/ratelimit";
 import { route } from "@/lib/route";
 
 export const POST = route(
-  { auth: "staff", allowPasswordChangePending: true, body: ChangePasswordRequest, rateLimit: { limit: LIMITS.login, key: (_req, user) => `pwchange:${user?.id}` } },
+  { auth: "staff", action: "staff.self", allowPasswordChangePending: true, body: ChangePasswordRequest, rateLimit: { limit: LIMITS.login, key: (_req, user) => `pwchange:${user?.id}` } },
   async ({ user, body }) => {
     await changeOwnPassword(user.id, body.currentPassword, body.newPassword);
     await signOut({ redirect: false });
