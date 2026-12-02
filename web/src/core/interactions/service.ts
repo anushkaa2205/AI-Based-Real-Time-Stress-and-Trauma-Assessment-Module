@@ -6,6 +6,7 @@
  */
 import { randomInt } from "node:crypto";
 import { toVictimLang, type ConsentRequest, type VictimLang } from "@/contracts/interaction";
+import { afterInteractionStart } from "@/core/allocation/service";
 import { record } from "@/core/audit/record";
 import { formatDocket } from "@/core/cases/docket";
 import { NOTICE_VERSION, currentConsent, resolveMode } from "@/core/consent/mode";
@@ -24,6 +25,12 @@ export type ServiceActor = { type: "API_CLIENT"; id: string };
 // --- start ----------------------------------------------------------------------------
 
 export async function startInteraction(input: {
+  /**
+   * Server-side only, never from a request body (hasini_allocation.md §8): false keeps a new case out of automatic
+   * allocation for good, so it waits for a supervisor (the sample cases' seed sets their own starting assignment).
+   * Default: assigned automatically.
+   */
+  autoAssign?: boolean;
   channel: Channel;
   language: VictimLang;
   docketNumber?: string | null;
@@ -45,6 +52,7 @@ export async function startInteraction(input: {
     for (let attempt = 0; attempt < 5 && !caseDoc; attempt++) {
       try {
         caseDoc = await Case.create({
+          ...(input.autoAssign === false ? { autoAssign: false } : {}), // §8: held for a supervisor
           docketNumber: input.docketNumber ?? formatDocket(year, state?.code ?? "XX", randomInt(0, 1_000_000)),
           subjectId: subject._id,
           stateId: state?._id,
@@ -91,6 +99,9 @@ export async function startInteraction(input: {
     };
     await publish(queueChannelsFor(caseDoc.districtId ? String(caseDoc.districtId) : null).map((channel) => ({ channel, event: "case.created" as const, data })));
   }
+  // Task A.6 (FR-CASE-02): record the person's language on the case and give it to an on-duty counsellor.
+  // Never throws; if nobody is eligible the case waits in the pool.
+  await afterInteractionStart(String(caseDoc._id), input.language, isNewCase);
   return { interactionId: String(interaction._id), docketNumber: caseDoc.docketNumber };
 }
 

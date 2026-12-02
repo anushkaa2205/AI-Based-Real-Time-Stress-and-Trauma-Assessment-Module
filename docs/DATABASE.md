@@ -70,7 +70,7 @@ erDiagram
 | Group | Collections |
 |---|---|
 | Reference data | `states`, `districts` |
-| People and access | `users`, `api_clients`, `subjects`, `subject_identities` (PII DB) |
+| People and access | `users`, `api_clients`, `subjects`, `subject_identities` (PII DB), `shift_patterns`, `shift_exceptions` (§4.7a) |
 | Case core | `cases`, `interactions` (embeds context, consents, latest-assessment head) |
 | Raw signals | `messages`, `voice_windows`, `stored_audio` |
 | Derived signals | `indicators`, `assessments`, `scoring_configs` |
@@ -107,7 +107,11 @@ Legend: **🔒** = encrypted field, **TTL** = auto-deleted by MongoDB, **U** = u
 | `subjectId` | ObjectId → subjects | Pseudonymous victim |
 | `stateId`, `districtId` | ObjectId | Scoping for district/state roles |
 | `status` | enum | NEW → UNDER_REVIEW → ACTION_TAKEN → FOLLOW_UP_SCHEDULED → CLOSED (FR-CASE-05) |
+| `statusChangedAt` | Date | When `status` last changed, by hand or automatically (doubt D3, task H.2). The tracking page's "last updated" uses it, so it moves only when something the person can see changes. Unset until the first change. |
 | `assignedCounsellorId` | ObjectId → users | FR-CASE-02 |
+| `language` | string | The person's chosen language, copied from the interaction and updated by later interactions on the same docket (task A.6, AL-D14). Used for allocation |
+| `autoAssign` | boolean | Stored only as `false`: the case is never assigned automatically (new case, returning, on duty, sweep) and waits with reason `HELD` until a supervisor assigns it. Set by the server when the case is created (`startInteraction({ autoAssign: false })`, for the sample cases), never from a request. Missing means automatic (hasini_allocation.md §8) |
+| `assignment` | embedded | How the current assignment was made (task A.6): `{at, rule, tiedBefore, languageMatch, trigger, manual, openedAt, waitingReason}`. Assigning never changes `status` |
 | `currentBand`, `bandRank`, `currentSvi` | enum, 0–4, 0–100 | Copied from the latest assessment for the queue |
 | `latestAssessmentId` | ObjectId → assessments | |
 | `overrideLockedBand` | enum | The AI cannot set a band below this (FR-RISK-03) |
@@ -193,8 +197,27 @@ Since task M.10: `audioSource` (`CALLER_ONLY` | `MIXED`) and `speakers {separate
 | `explanation` | string | Plain-language reason (FR-RISK-04) |
 | `configVersion`, `modelVersions` | | Reproducibility (FR-SVI-07) |
 
+### 4.7a Staff shifts: `shift_patterns`, `shift_exceptions` (task A.2, FR-CASE-02, `hasini_allocation.md` §2)
+
+Shifts are India time (UTC+05:30, no daylight saving): MORNING 06:00–14:30, EVENING 14:00–22:30, NIGHT 22:00–06:30 next day. A night shift belongs to the India date it **starts**. Only counsellors, operators and supervisors work shifts. The supervisor keeps the rota; staff extend their own shift.
+
+| Collection | Key fields | Indexes |
+|---|---|---|
+| `shift_patterns` | `userId` → users, `shift` (MORNING \| EVENING \| NIGHT), `weekdays[]` (0 = Sunday … 6, of the start date), `validFrom`, `validTo` (India dates `YYYY-MM-DD`), `createdById` | `{userId, validFrom}` |
+| `shift_exceptions` | `userId`, `date` (India date), `kind` (LEAVE \| CHANGE \| EXTRA \| EXTENSION), `shift` (CHANGE: the shift worked instead; EXTENSION: the shift extended; LEAVE: one shift, empty = whole date), `start`, `end` (EXTRA, ≤ 12 h), `minutes` (EXTENSION: 30 or 60), `reason` (≤ 200, staff wording, never case or victim text), `createdById` | `{userId, date}`; **U** `{userId, date, shift}` where `kind = EXTENSION` (once per shift) |
+
+Audit actions (ids, kinds and numbers only): `shift.pattern.set`, `shift.exception`, `shift.extra`, `shift.exception.delete`, `shift.extend`.
+
+### 4.7b Automatic allocation: `case_assignments` (task A.6, FR-CASE-02, `hasini_allocation.md` §3)
+
+| Collection | Key fields | Indexes |
+|---|---|---|
+| `case_assignments` | append-only history: `caseId`, `counsellorId`, `at`, `trigger` (NEW_CASE | RETURNING | ON_DUTY | NOT_OPENED | OFF_DUTY | SWEEP | MANUAL), `rule` (the allocation rule that decided, or MANUAL), `tiedBefore`, `languageMatch` (EXACT | FALLBACK), `byUserId` (supervisor, manual only), `endedAt`, `endReason` | `{counsellorId, at:-1}` (assigned today, last assignment), `{caseId, at:-1}` (continuity) |
+
+Also: `users.allocationSeq` (number) is bumped by every assignment inside the assignment transaction, so two parallel assignments to the same counsellor conflict and one is chosen again; `users.openCaseCount` is unused (open cases are counted by query, AL-D5). Audit action `case.assign` (ids, rule, numbers only).
+
 ### 4.8 `scoring_configs`
-`version` **U**, `dimensionWeights` (Map, sums to 1), `sourceWeights`, `voiceOnlyCap` (0.6), `bandThresholds {moderate, high, critical}`, `safetyOverrides` (REQUIREMENTS Appendix B), `recommendationRules` (Appendix C), `alertPolicy {criticalAckTimeoutSec, escalationChain}`, `isActive` (partial **U**, so only one config can be active), `notes`, `createdById`.
+`version` **U**, `dimensionWeights` (Map, sums to 1), `sourceWeights`, `voiceOnlyCap` (0.6), `bandThresholds {moderate, high, critical}`, `safetyOverrides` (REQUIREMENTS Appendix B), `recommendationRules` (Appendix C), `alertPolicy {criticalAckTimeoutSec, escalationChain}`, `allocationPolicy {maxOpenCases (5), windDownMin (30), minCounsellorsPerHour (2), fallbackLanguages (["hi","en"]), openWithinSec {CRITICAL 120, HIGH 600, MODERATE 1800, LOW 3600, NONE 3600}}` (automatic allocation limits, AL-D4; a config saved without it gets these defaults when validated), `isActive` (partial **U**, so only one config can be active), `notes`, `createdById`.
 
 ### 4.9 `recommendations`
 `caseId`, `interactionId`, `assessmentId`, `type` (COUNSELLING, LEGAL_AID, MEDICAL_ASSISTANCE, POLICE_INTERVENTION, WITNESS_PROTECTION, EMERGENCY_SUPPORT, REHABILITATION_RELIEF, INFORMATION), `ruleId`, `reason`, `urgency`, `dueAt`, `responsibleRole`, `legalBasis`, `status` (PROPOSED, APPROVED, REJECTED, AUTO_TRIGGERED, SUPERSEDED), `decision {byUserId, at, reason}`, `postReviewedAt`, `referralId`.

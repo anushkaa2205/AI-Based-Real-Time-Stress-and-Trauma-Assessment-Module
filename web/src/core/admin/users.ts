@@ -1,14 +1,12 @@
 /**
  * Staff users and API clients (task 8.6, API_CONTRACTS §5.9, NFR-SEC-02). System admin only.
- * Temporary passwords, TOTP setup links and API keys are returned ONCE in the response and
+ * Temporary passwords and API keys are returned ONCE in the response and
  * never stored in plain text, logged or written to the audit trail.
  */
 import { randomBytes } from "node:crypto";
 import { record } from "@/core/audit/record";
 import { hashPassword } from "@/core/auth/password";
-import { newTotpSecret, roleRequiresTotp, totpUri } from "@/core/auth/totp";
 import { generateKey, type Scope } from "@/core/integration/apikey";
-import { encrypt } from "@/core/privacy/crypto";
 import { ApiError } from "@/lib/problem";
 import { ApiClient, District, User, type Role } from "@/models";
 
@@ -49,7 +47,6 @@ export async function createUser(adminId: string, input: { email: string; name: 
   if (await User.exists({ email: input.email.toLowerCase() })) throw new ApiError("VALIDATION_FAILED", "A user with this e-mail already exists");
   const place = await placeOf(input.role, input.districtId);
   const password = tempPassword();
-  const secret = roleRequiresTotp(input.role) ? newTotpSecret() : null;
   const u = await User.create({
     email: input.email,
     name: input.name,
@@ -58,11 +55,10 @@ export async function createUser(adminId: string, input: { email: string; name: 
     districtId: place.districtId ?? undefined,
     stateId: place.stateId ?? undefined,
     languages: input.languages ?? [],
-    totpSecretEnc: secret ? encrypt(secret) : undefined,
     isActive: true,
   });
   await record({ actorType: "USER", actorId: adminId, action: "user.create", entityType: "user", entityId: String(u._id), metadata: { role: input.role } });
-  return { id: String(u._id), temporaryPassword: password, totpUri: secret ? totpUri(secret, input.email) : null };
+  return { id: String(u._id), temporaryPassword: password };
 }
 
 export async function updateUser(

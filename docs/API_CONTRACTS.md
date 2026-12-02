@@ -209,6 +209,43 @@ Base: `/api/v1/staff`. Auth.js session. Responses shaped by role (§4).
 | `GET` | `/me` | → `200 { id, name, role, districtId, stateId, languages, isOnDuty }` |
 | `PATCH` | `/me/duty` | `{ isOnDuty: boolean }` → `200` (alert routing, FR-ALR-01) |
 
+### 5.1a Staff shifts (task A.2, FR-CASE-02; `hasini_allocation.md` §2, §5.1)
+
+Contracts: `web/src/contracts/shifts.ts`. Dates are India dates `YYYY-MM-DD`; times are ISO instants. `Window = { shift: MORNING|EVENING|NIGHT|"EXTRA", date, start, end, extendedBy }`.
+
+| Method | Path | Permission | Body → Response |
+|---|---|---|---|
+| `GET` | `/me/shift` | `shift.self` | → `200 { current: Window\|null, coverEnd, next, windDown, canExtend, ended, hasPattern }` |
+| `POST` | `/me/shift/extend` | `shift.self` | `{ minutes: 30\|60, reason (5–200) }` → `200` (as `/me/shift`); once per shift, only in its last 30 min, else `409 EXTEND_NOT_ALLOWED`. Audited `shift.extend` |
+| `GET` | `/shifts/patterns?userId=` | `shift.manage` | → `200 { items: [{ id, userId, shift, weekdays[], validFrom, validTo }] }` |
+| `PUT` | `/shifts/patterns/{userId}` | `shift.manage` | `{ patterns: [{ shift, weekdays[0–6], validFrom, validTo? }] }` → `200 { items }` (replaces the person's pattern; counsellors, operators, supervisors only). Audited `shift.pattern.set` |
+| `GET` | `/shifts/exceptions?from=&to=&userId=` | `shift.manage` | → `200 { items: [{ id, userId, date, kind, shift, start, end, minutes, reason }] }` |
+| `POST` | `/shifts/exceptions` | `shift.manage` | `{ kind: LEAVE, userId, date, shift? }` \| `{ kind: CHANGE, userId, date, shift }` \| `{ kind: EXTRA, userId, date, start, end, reason }` → `200` item; clash → `409 SHIFT_CONFLICT`. Audited `shift.exception` / `shift.extra` |
+| `DELETE` | `/shifts/exceptions/{id}` | `shift.manage` | → `204`. Audited `shift.exception.delete` |
+| `GET` | `/shifts/coverage?date=` | `shift.manage` | → `200 { date, hours: [{ hour, counsellors, operators, supervisors, languages: {en,hi,mr,ta,bn}, gaps: [{kind: FEW_COUNSELLORS\|LANGUAGE\|NO_SUPERVISOR, …}] }] }` |
+| `GET` | `/shifts/staff` | `shift.manage` | → `200 { items: [{ id, name, role, languages, isOnDuty, current: Window\|null, hasPattern }] }` |
+
+**Permissions** (rows to add to the §4 matrix; Anushka's OK, doubt AL-D1): `shift.self`: OPERATOR, NHAA_SUPERVISOR, COUNSELLOR. `shift.manage`: NHAA_SUPERVISOR only.
+
+**New error codes** (to add to §9): `OFF_SHIFT` 409 (switching on duty outside a shift, task A.3), `EXTEND_NOT_ALLOWED` 409, `SHIFT_CONFLICT` 409.
+
+### 5.1b Counsellors see only their own cases (task A.6b, FR-CASE-02; `hasini_allocation.md` §3A)
+
+Changes to the §4 matrix, COUNSELLOR column: these rows change from "full" to "own case" (`assignedCounsellorId === user.id`): `case.read`, `case.transcript.read` (plus consent, as before), `case.assessment.read`, `case.review`, `recommendation.decide`, `referral.list`, `alert.read`, `followup.manage`. Being on duty no longer opens other cases. For a counsellor, list calls use the scope `own`: `GET /cases` (whatever `assignedTo` is sent), `GET /recommendations`, `GET /follow-ups`, `GET /alerts` and `GET /referrals` return only the counsellor's own cases; opening someone else's case returns `403`. Operators: `GET /alerts` lists only alerts on the calls they are holding. Supervisors: unchanged (the whole pool).
+
+Real-time, changes to §7: a new personal channel `private-user-{userId}` that only that user may subscribe to. Counsellors no longer subscribe to the queue channels. `case.updated` and `followup.due` also go to the assigned counsellor's channel (and, on reassignment, to the previous holder's). `alert.created` goes to `private-supervisors`, the assignee's channel and the call holder's channel (no longer `private-oncall`); `alert.acknowledged` goes to `private-supervisors` and the assignee. Escalation (`alert.escalated`) is unchanged. New event `allocation.unassigned` `{caseId, docketNumber, band, reason, at}` on `private-supervisors` only (AL-D9): a case is waiting with no counsellor because of a staffing gap (`NO_ONE_ON_DUTY`, `ALL_WINDING_DOWN`, `ALL_AT_LIMIT`, `NO_LANGUAGE_MATCH`, `OFF_DUTY`, `NOT_OPENED`); sent when the waiting reason changes, never for `MANUAL` or `HELD`.
+
+`GET /cases/unassigned` (supervisors only, action `case.assign`; a counsellor gets `403`): the "Unassigned cases" safety net. Every open case with no counsellor (including held ones), highest band first, then the longest waiting since it entered the pool. Reply `{total, overdue, alertMin, items: [{id, docketNumber, band, createdAt, waitingSince, waitingMin, overdue, reason, held}], counsellors: [{id, name, isOnDuty, languages, openCases}]}`; at most 100 items; `?limit=0` returns the counts only (the menu badge). `overdue`: waiting longer than `alertMin` (15 minutes, `UNASSIGNED_ALERT_MIN`). Assigning from the list uses `POST /cases/{id}/assign`.
+
+### 5.1c Assignment (task A.8, FR-CASE-02; `hasini_allocation.md` §3.5)
+
+| Method | Path | Permission | Body → Response |
+|---|---|---|---|
+| `GET` | `/cases/{id}/assignment` | `case.read` on the case | → `200 { assignedTo: {id, name} \| null, rule, tiedBefore, languageMatch, manual, byName, at, waitingReason, canAssign, options: [{ id, name, isOnDuty, languages, openCases }] }` (`options` filled only for a supervisor) |
+| `POST` | `/cases/{id}/assign` | `case.assign` (NHAA_SUPERVISOR only; new, add to the §4 matrix) | `{ counsellorId: ObjectId \| null }` → `200` (as above). A manual assignment ignores the open-case limit and is not undone by the not-opened check; `null` returns the case to the pool. Closed case → `409 INVALID_TRANSITION`; not an active counsellor → `422 VALIDATION_FAILED`. Audited `case.assign` (actor: the supervisor, rule MANUAL) or `case.unassign` |
+
+`PATCH /cases/{id}` with `assignedCounsellorId` from a supervisor goes through the same service (history, audit, events); from anyone else it is `403` (task A.U).
+
 ### 5.2 Case queue and detail
 #### `GET /cases`
 Query: `status` (multi), `band` (multi), `districtId`, `assignedTo=me|unassigned|<id>`, `channel`, `language`, `from`, `to`, `docket` (docket number or its start, case-insensitive), `limit`, `cursor`.

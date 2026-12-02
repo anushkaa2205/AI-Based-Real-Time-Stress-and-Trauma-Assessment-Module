@@ -7,6 +7,8 @@ import mongoose from "mongoose";
 import { decodeCursor, encodeCursor, type FollowUpItem } from "@/contracts/staff";
 import { record } from "@/core/audit/record";
 import { loadCaseResource } from "@/core/cases/resource";
+import { syncCaseStatus } from "@/core/cases/sync-status";
+import { publish } from "@/lib/realtime/publish";
 import { userNames, userRef } from "@/core/cases/dto";
 import { access, listScope, type PolicyUser } from "@/core/policies/rbac";
 import { ForbiddenError } from "@/core/policies/serializers";
@@ -58,6 +60,7 @@ export async function listFollowUps(
   if (q.due === "overdue") filter.dueAt = { $lt: now };
   if (scope.kind !== "all" || q.caseId) {
     const caseFilter: Record<string, unknown> = {};
+    if (scope.kind === "own") caseFilter.assignedCounsellorId = new mongoose.Types.ObjectId(scope.userId); // A.6b
     if (scope.kind === "district") caseFilter.districtId = new mongoose.Types.ObjectId(scope.districtId);
     if (scope.kind === "state") caseFilter.stateId = new mongoose.Types.ObjectId(scope.stateId);
     if (q.caseId) caseFilter._id = new mongoose.Types.ObjectId(q.caseId);
@@ -96,6 +99,9 @@ export async function createFollowUp(
       metadata: { followUpId: ID(doc._id), channel: body.channel },
     }),
   ]);
+  // H.2: Follow-up planned, but only once support is arranged (otherwise the stage stays; plan §3.2).
+  const moved = await syncCaseStatus(loaded.caseDoc._id, { trigger: "FOLLOW_UP_SCHEDULED", seenByStaff: true, actor: { type: "USER", id: user.id }, now });
+  await publish(moved.events);
   return (await toItems([doc.toObject() as FollowUpLean]))[0]!;
 }
 
@@ -126,7 +132,7 @@ export async function remindFollowUp(
   if (!payload.followUpId) return { done: true };
   const fu = await FollowUp.findById(payload.followUpId).lean();
   if (!fu || fu.status !== "SCHEDULED") return { done: true };
-  const c = await Case.findById(fu.caseId).select("docketNumber districtId").lean();
+  const c = await Case.findById(fu.caseId).select("docketNumber districtId assignedCounsellorId").lean();
   if (!c) return { done: true };
   // A reminder that ran very late (no staff screen open for a day) goes straight to MISSED.
   if (payload.stage === "miss" || now.getTime() >= fu.dueAt.getTime() + MISSED_AFTER_MS) {
@@ -138,6 +144,6 @@ export async function remindFollowUp(
   const data = { followUpId: ID(fu._id), caseId: ID(c._id), docketNumber: c.docketNumber, dueAt: iso(fu.dueAt) };
   return {
     done: true,
-    events: queueChannelsFor(c.districtId ? ID(c.districtId) : null).map((channel) => ({ channel, event: "followup.due" as const, data })),
+    events: queueChannelsFor(c.districtId ? ID(c.districtId) : null, c.assignedCounsellorId ? ID(c.assignedCounsellorId) : null).map((channel) => ({ channel, event: "followup.due" as const, data })),
   };
 }

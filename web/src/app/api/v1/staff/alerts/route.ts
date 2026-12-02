@@ -10,7 +10,7 @@ import { runDue } from "@/core/jobs/runDue";
 import { access, listScope } from "@/core/policies/rbac";
 import { ApiError } from "@/lib/problem";
 import { route } from "@/lib/route";
-import { Alert, Case } from "@/models";
+import { Alert, Case, Interaction } from "@/models";
 
 export const GET = route({ auth: "staff", action: "alert.read", query: AlertQuery }, async ({ user, query }) => {
   after(() => runDue().catch(() => undefined));
@@ -23,6 +23,10 @@ export const GET = route({ auth: "staff", action: "alert.read", query: AlertQuer
     filter.escalationLevel = { $gte: ESCALATED_LEVEL };
     filter.caseId = { $in: await Case.distinct("_id", { districtId: scope.districtId }) };
   }
+  // A.6b (AL-D17): alerts follow the assignment. A counsellor sees alerts on cases assigned to them; an
+  // operator only for the calls they are holding. Supervisors see every alert (as before).
+  if (user.role === "COUNSELLOR") filter.caseId = { $in: await Case.distinct("_id", { assignedCounsellorId: user.id }) };
+  if (user.role === "OPERATOR") filter.caseId = { $in: await Interaction.distinct("caseId", { operatorId: user.id, status: "ACTIVE" }) };
   const offset = decodeCursor(query.cursor);
   const rows = await Alert.find(filter).sort({ level: 1, createdAt: -1 }).skip(offset).limit(query.limit + 1).lean();
   const page = rows.slice(0, query.limit);

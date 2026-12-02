@@ -77,7 +77,7 @@ export const ALERT_STATUSES = ["OPEN", "ACKNOWLEDGED", "RESOLVED"] as const;
 export const FOLLOW_UP_STATUSES = ["SCHEDULED", "DONE", "MISSED", "CANCELLED"] as const;
 /** VICTIM_SESSION is no longer written (no victim sessions); kept so older hash-chained audit entries stay valid. */
 export const ACTOR_TYPES = ["USER", "VICTIM_SESSION", "API_CLIENT", "SYSTEM"] as const;
-export const JOB_TYPES = ["alert.escalate", "followup.remind", "retention.purge", "rescore", "stats.rollup"] as const;
+export const JOB_TYPES = ["alert.escalate", "followup.remind", "retention.purge", "rescore", "stats.rollup", "case.openCheck", "shift.sweep"] as const; // last two: task A.7
 
 export type Channel = (typeof CHANNELS)[number];
 export type AssessmentMode = (typeof ASSESSMENT_MODES)[number];
@@ -90,5 +90,37 @@ export type ActorType = (typeof ACTOR_TYPES)[number];
 export type JobType = (typeof JOB_TYPES)[number];
 export type IndicatorStatus = (typeof INDICATOR_STATUSES)[number];
 
-/** Roles that must pass a TOTP step at login (NFR-SEC-02, API_CONTRACTS §1). */
-export const TOTP_ROLES: readonly Role[] = ["NHAA_SUPERVISOR", "STATE_ADMIN", "MINISTRY_ADMIN", "SYS_ADMIN", "AUDITOR"];
+
+// Staff shifts (hasini_allocation.md §2, task A.1, FR-CASE-02). India time; the night shift belongs to the date it starts.
+export const SHIFTS = ["MORNING", "EVENING", "NIGHT"] as const;
+export type Shift = (typeof SHIFTS)[number];
+/** One-off rota changes: LEAVE (no shift), CHANGE (another shift), EXTRA (supervisor-added window), EXTENSION (+30/+60 min, once per shift). */
+export const SHIFT_EXCEPTION_KINDS = ["LEAVE", "CHANGE", "EXTRA", "EXTENSION"] as const;
+export type ShiftExceptionKind = (typeof SHIFT_EXCEPTION_KINDS)[number];
+/** Roles that work shifts. */
+export const SHIFT_ROLES: readonly Role[] = ["COUNSELLOR", "OPERATOR", "NHAA_SUPERVISOR"];
+
+// Automatic allocation (hasini_allocation.md §3.1, task A.5, FR-CASE-02). The rule that decided an assignment is
+// saved and shown. ONLY_ELIGIBLE: the filters left one counsellor; MANUAL: a supervisor chose (A.8).
+export const ALLOCATION_RULES = [
+  "ONLY_ELIGIBLE",
+  "CONTINUITY",
+  "EXACT_LANGUAGE",
+  "FEWEST_OPEN",
+  "FEWEST_HEAVY",
+  "FEWEST_TODAY",
+  "LONGEST_IDLE",
+  "MOST_SHIFT_LEFT",
+  "SAME_DISTRICT",
+  "RANDOM",
+  "MANUAL",
+] as const;
+export type AllocationRule = (typeof ALLOCATION_RULES)[number];
+/** Why an assignment was made (hasini_allocation.md §3.2). */
+export const ASSIGNMENT_TRIGGERS = ["NEW_CASE", "RETURNING", "ON_DUTY", "NOT_OPENED", "OFF_DUTY", "SWEEP", "MANUAL"] as const;
+export type AssignmentTrigger = (typeof ASSIGNMENT_TRIGGERS)[number];
+/** Why an assignment ended. */
+export const ASSIGNMENT_END_REASONS = ["NOT_OPENED", "OFF_DUTY", "MANUAL", "CLOSED"] as const;
+export type AssignmentEndReason = (typeof ASSIGNMENT_END_REASONS)[number];
+/** Stages that count towards a counsellor's open-case limit (AL-D11). */
+export const OPEN_CASE_STATUSES: readonly CaseStatus[] = ["NEW", "UNDER_REVIEW", "ACTION_TAKEN"];

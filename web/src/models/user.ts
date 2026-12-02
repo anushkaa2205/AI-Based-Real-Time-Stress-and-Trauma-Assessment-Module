@@ -12,10 +12,10 @@ const UserSchema = new Schema(
     stateId: { type: ObjectId, ref: "State" },
     districtId: { type: ObjectId, ref: "District" },
     languages: { type: [String], default: [] }, // for assignment (FR-CASE-02)
-    totpSecretEnc: { type: String, select: false }, // NFR-SEC-02
     isActive: { type: Boolean, default: true },
     isOnDuty: { type: Boolean, default: false }, // alert routing (FR-ALR-01)
-    openCaseCount: { type: Number, default: 0 }, // workload for auto-assignment
+    openCaseCount: { type: Number, default: 0 }, // unused: open cases are counted by query (AL-D5)
+    allocationSeq: { type: Number, default: 0 }, // A.6: bumped by every assignment, so two parallel ones to the same counsellor conflict
     lastLoginAt: Date,
   },
   base,
