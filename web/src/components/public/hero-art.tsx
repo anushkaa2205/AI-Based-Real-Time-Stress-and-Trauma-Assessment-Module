@@ -1,7 +1,8 @@
 /**
- * Home page artwork (2 Dec 2026, after Anushka's reference): an arched window onto a calm sunrise over
- * hills, with leaves around it. Decorative only (aria-hidden). Drawn in the existing Nivara palette:
- * petrol tints for hills and leaves, the marigold sun, paper and surface for the light.
+ * Home page artwork (experiment, 2 Dec 2026; replaces the arched sunrise). Frameless so it melts into the
+ * hero beside the text: a soft glow with ripples (being heard), a written message and a spoken one (the
+ * two ways to share), and a dotted trail to a tick (following the docket). Decorative only (aria-hidden).
+ * Drawn in the existing Nivara palette: petrol tints, the marigold accent, surface white.
  */
 function Sprig({ x, y, rotate, flip = false, scale = 1, opacity = 1 }: { x: number; y: number; rotate: number; flip?: boolean; scale?: number; opacity?: number }) {
   const leaves = [
@@ -37,55 +38,69 @@ function Sprig({ x, y, rotate, flip = false, scale = 1, opacity = 1 }: { x: numb
 }
 
 export function HeroArt({ className = "h-auto w-full" }: { className?: string }) {
-  // Arch: 300 wide, 400 tall, round top.
-  const arch = "M40 440 V190 A150 150 0 0 1 340 190 V440 Z";
+  const cx = 250;
+  const cy = 235;
+  const wave = [14, 26, 40, 30, 46, 34, 22, 38, 28, 16, 24, 12];
   return (
-    <svg viewBox="0 0 400 470" className={className} aria-hidden focusable="false">
+    <svg viewBox="0 0 500 470" className={className} aria-hidden focusable="false">
       <defs>
-        <linearGradient id="nv-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="var(--brand-soft)" />
-          <stop offset="0.55" stopColor="var(--surface)" />
-          <stop offset="0.78" stopColor="var(--marigold)" stopOpacity="0.35" />
-        </linearGradient>
+        <radialGradient id="nv-glow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="var(--brand-soft)" stopOpacity="1" />
+          <stop offset="0.6" stopColor="var(--brand-soft)" stopOpacity="0.7" />
+          <stop offset="1" stopColor="var(--brand-soft)" stopOpacity="0" />
+        </radialGradient>
         <radialGradient id="nv-sun" cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="var(--marigold)" stopOpacity="0.95" />
-          <stop offset="0.45" stopColor="var(--marigold)" stopOpacity="0.45" />
+          <stop offset="0" stopColor="var(--marigold)" stopOpacity="0.9" />
+          <stop offset="0.5" stopColor="var(--marigold)" stopOpacity="0.35" />
           <stop offset="1" stopColor="var(--marigold)" stopOpacity="0" />
         </radialGradient>
-        <clipPath id="nv-arch">
-          <path d={arch} />
-        </clipPath>
+        <filter id="nv-lift" x="-20%" y="-20%" width="140%" height="160%">
+          <feDropShadow dx="0" dy="10" stdDeviation="12" floodColor="var(--brand-deep)" floodOpacity="0.12" />
+        </filter>
       </defs>
 
-      {/* soft arches behind */}
-      <path d="M8 440 V220 A120 120 0 0 1 248 220 V440 Z" fill="var(--brand-soft)" opacity="0.7" />
-      <path d="M190 440 V240 A105 105 0 0 1 400 240 V440 Z" fill="var(--brand-soft)" opacity="0.55" />
+      {/* soft glow, no edge, so the art blends into the hero */}
+      <circle cx={cx} cy={cy} r="235" fill="url(#nv-glow)" />
+      <circle cx="372" cy="104" r="62" fill="url(#nv-sun)" />
+      <circle cx="372" cy="104" r="15" fill="var(--marigold)" fillOpacity="0.9" />
 
-      {/* the window */}
-      <g clipPath="url(#nv-arch)">
-        <rect x="0" y="0" width="400" height="470" fill="url(#nv-sky)" />
-        <circle cx="200" cy="318" r="70" fill="url(#nv-sun)" />
-        <circle cx="200" cy="318" r="20" fill="var(--marigold)" fillOpacity="0.9" />
-        {/* hills, far to near */}
-        <path d="M40 330 C 90 296, 130 300, 170 318 S 250 292, 300 306 S 340 300, 360 296 V470 H40 Z" fill="var(--brand)" fillOpacity="0.16" />
-        <path d="M40 352 C 80 330, 120 332, 160 346 S 230 334, 270 342 S 330 326, 360 330 V470 H40 Z" fill="var(--brand)" fillOpacity="0.26" />
-        <path d="M40 380 C 100 360, 150 366, 200 378 S 290 360, 360 368 V470 H40 Z" fill="var(--brand)" fillOpacity="0.4" />
-        {/* a path winding toward the sun */}
-        <path d="M196 470 C 176 440, 236 420, 206 398 S 190 384, 200 378" stroke="var(--surface)" strokeOpacity="0.85" strokeWidth="9" fill="none" strokeLinecap="round" />
-        <path d="M40 420 C 110 400, 170 410, 220 420 S 320 404, 360 410 V470 H40 Z" fill="var(--brand-deep)" fillOpacity="0.55" />
-        {/* birds */}
-        <path d="M120 230 q6 -6 12 0 q6 -6 12 0" stroke="var(--brand-deep)" strokeOpacity="0.5" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-        <path d="M150 210 q5 -5 10 0 q5 -5 10 0" stroke="var(--brand-deep)" strokeOpacity="0.4" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+      {/* ripples: being heard */}
+      {[82, 122, 162, 202].map((r, i) => (
+        <circle key={r} cx={cx} cy={cy} r={r} fill="none" stroke="var(--brand)" strokeOpacity={0.22 - i * 0.045} strokeWidth="1.4" strokeDasharray={i > 1 ? "2 7" : undefined} strokeLinecap="round" />
+      ))}
+
+      {/* written message */}
+      <g filter="url(#nv-lift)">
+        <path d="M118 128 h204 a26 26 0 0 1 26 26 v70 a26 26 0 0 1 -26 26 h-150 l-30 26 v-26 h-24 a26 26 0 0 1 -26 -26 v-70 a26 26 0 0 1 26 -26 Z" fill="var(--surface)" />
       </g>
-      <path d={arch} fill="none" stroke="var(--surface)" strokeWidth="6" />
+      <rect x="122" y="156" width="150" height="10" rx="5" fill="var(--brand)" fillOpacity="0.55" />
+      <rect x="122" y="178" width="190" height="10" rx="5" fill="var(--brand)" fillOpacity="0.25" />
+      <rect x="122" y="200" width="120" height="10" rx="5" fill="var(--brand)" fillOpacity="0.25" />
+      <rect x="252" y="200" width="44" height="10" rx="5" fill="var(--marigold)" fillOpacity="0.7" />
 
-      {/* ground and leaves */}
-      <ellipse cx="200" cy="452" rx="210" ry="26" fill="var(--paper)" />
-      <Sprig x={50} y={452} rotate={-32} scale={1.1} />
-      <Sprig x={74} y={458} rotate={-8} scale={0.75} opacity={0.8} />
-      <Sprig x={350} y={452} rotate={32} flip scale={1.15} />
-      <Sprig x={326} y={460} rotate={8} flip scale={0.7} opacity={0.8} />
-      <Sprig x={392} y={92} rotate={-118} scale={0.9} opacity={0.85} />
+      {/* spoken message */}
+      <g filter="url(#nv-lift)">
+        <path d="M238 272 h168 a24 24 0 0 1 24 24 v40 a24 24 0 0 1 -24 24 h-20 v24 l-28 -24 h-120 a24 24 0 0 1 -24 -24 v-40 a24 24 0 0 1 24 -24 Z" fill="var(--brand)" />
+      </g>
+      <circle cx="252" cy="316" r="14" fill="var(--surface)" fillOpacity="0.18" />
+      <rect x="248.5" y="306" width="7" height="13" rx="3.5" fill="var(--surface)" />
+      <path d="M245 316 a7 7 0 0 0 14 0 M252 323 v4" stroke="var(--surface)" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+      {wave.map((h, i) => (
+        <rect key={i} x={280 + i * 10.5} y={316 - h / 2} width="5" height={h} rx="2.5" fill="var(--surface)" fillOpacity={i % 4 === 0 ? 1 : 0.75} />
+      ))}
+
+      {/* trail to a tick: follow every step */}
+      <path d="M210 296 C 160 300, 120 330, 112 372" stroke="var(--brand)" strokeOpacity="0.5" strokeWidth="2.4" strokeDasharray="1 9" strokeLinecap="round" fill="none" />
+      <g filter="url(#nv-lift)">
+        <circle cx="108" cy="396" r="24" fill="var(--surface)" />
+      </g>
+      <circle cx="108" cy="396" r="17" fill="var(--brand-soft)" />
+      <path d="M99 396 l6 6 l12 -12" stroke="var(--brand)" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+
+      {/* leaves */}
+      <Sprig x={448} y={448} rotate={28} flip scale={1.05} opacity={0.9} />
+      <Sprig x={426} y={456} rotate={6} flip scale={0.7} opacity={0.75} />
+      <Sprig x={64} y={110} rotate={-150} scale={0.75} opacity={0.7} />
     </svg>
   );
 }

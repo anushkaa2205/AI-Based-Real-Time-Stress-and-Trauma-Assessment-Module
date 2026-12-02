@@ -22,19 +22,16 @@ test("public pages, sign-in and staff dashboards have no WCAG 2.1 AA violations 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await audit(page, "home");
   if (process.env.PORTAL_ENABLED === "true") {
-    // The portal journey (P.9): Before we begin, How to share, and both conversation pages.
+    // The portal journey (redesigned 2 Dec 2026): Before we begin, then the conversation with Write and Speak.
     await page.goto("/start");
     await expect(page.getByTestId("begin")).toBeVisible();
     await audit(page, "portal: before we begin");
+    await page.getByTestId("consent-core").locator("label").click();
     await page.getByTestId("continue").click();
-    await expect(page.getByTestId("share")).toBeVisible();
-    await audit(page, "portal: how to share");
-    await page.goto("/start/write");
-    await expect(page.getByTestId("portal-lost").or(page.getByTestId("chat"))).toBeVisible();
-    await audit(page, "portal: write");
-    await page.goto("/start/speak");
-    await expect(page.getByTestId("portal-lost").or(page.getByTestId("chat"))).toBeVisible();
-    await audit(page, "portal: speak");
+    await expect(page.getByTestId("chat")).toBeVisible({ timeout: 30_000 });
+    await audit(page, "portal: conversation");
+    await page.goto("/start/write"); // old URL: back to the start
+    await expect(page).toHaveURL(/\/start$/);
     await page.goto("/track");
     await audit(page, "track");
   }

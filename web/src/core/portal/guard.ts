@@ -62,6 +62,29 @@ export function lineIsBusy(active: { updatedAt: Date } | null, nowMs: number, id
   return !!active && nowMs - active.updatedAt.getTime() < idleMs;
 }
 
+/** The live microphone line's marker on the interaction that holds it (plan §7; one live call at a time, free tier). */
+export const LIVE_REF = "portal:live_audio:live";
+/** A portal conversation that does not hold the microphone line. */
+export const TEXT_REF = "portal:live_text:live";
+
+/**
+ * 2 Dec 2026, one conversation with Write and Speak (plan §6.3): the microphone line is claimed when
+ * the person first taps Speak, not when the conversation starts. `holders` are the active portal
+ * interactions marked LIVE_REF. Someone else's recent activity keeps the line busy; idle holders are
+ * released (their conversation carries on, they can still write). A signed-in supervisor may take it
+ * over, which releases every other holder. Pure.
+ */
+export function micClaim(
+  holders: readonly { id: string; updatedAt: Date }[],
+  id: string,
+  nowMs: number,
+  takeover: boolean,
+): { ok: boolean; release: string[] } {
+  const others = holders.filter((h) => h.id !== id);
+  if (!takeover && others.some((h) => lineIsBusy(h, nowMs))) return { ok: false, release: [] };
+  return { ok: true, release: others.map((h) => h.id) };
+}
+
 /** Phase P (§7): a portal conversation ends itself after MAX_CASE_MS. */
 export function caseExpired(createdAt: Date, nowMs: number, maxMs = MAX_CASE_MS): boolean {
   return nowMs - createdAt.getTime() >= maxMs;

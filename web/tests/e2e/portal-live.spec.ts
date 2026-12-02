@@ -23,17 +23,18 @@ test.beforeAll(async () => {
   test.skip(process.env.PORTAL_ENABLED !== "true", "Nivara portal switched off");
 });
 
-test("speak turn by turn: windows go to /audio as the caller's channel, We heard shows the person's own words, then the next question (P.7)", async ({ page, baseURL }) => {
+test("speak inside the one conversation: the mic line is claimed on Start, windows go to /audio as the caller's channel, We heard shows the person's own words, then the next question (P.7, 2 Dec 2026)", async ({ page, baseURL }) => {
   test.setTimeout(240_000);
   const url = process.env.ANALYSIS_URL;
   const ok = url ? await fetch(new URL("/v1/health", url), { signal: AbortSignal.timeout(3000) }).then((r) => r.ok).catch(() => false) : false;
   test.skip(!ok, "analysis service not running");
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": freshIp(), origin: baseURL ?? "http://localhost:3000" });
   await page.goto("/start");
+  await page.getByTestId("consent-core").locator("label").click();
+  await page.getByTestId("consent-voiceAnalysis").locator("label").click();
   await page.getByTestId("continue").click();
-  await page.getByTestId("choose-speak").click();
-  await expect(page).toHaveURL(/\/start\/speak$/);
   await expect(page.getByTestId("line-assistant").first()).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("mode-speak").click();
   await page.getByTestId("voice-start").click({ timeout: 30_000 });
   await expect(page.getByTestId("voice-recorder")).toBeVisible();
   await page.waitForTimeout(11_000); // two 5 s windows
@@ -43,9 +44,11 @@ test("speak turn by turn: windows go to /audio as the caller's channel, We heard
   await expect(page.getByTestId("line-assistant")).toHaveCount(2, { timeout: 60_000 });
   await expect(page.locator("[data-band]")).toHaveCount(0);
 
+  await expect(page.getByTestId("line-person").first()).toHaveAttribute("data-via", "speak");
   await page.getByTestId("finish").click();
   await expect(page.getByTestId("review")).toBeVisible();
   await page.getByTestId("submit").click();
+  await page.getByTestId("confirm-yes").click();
   const docket = ((await page.getByTestId("docket").textContent({ timeout: 60_000 })) ?? "").trim();
   expect(docket).toMatch(/^NHAA-/);
   await withDb(async (db) => {

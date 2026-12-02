@@ -138,11 +138,12 @@ Not taken from the reference: the State Emblem and ministry names, the invented 
 
 1. **Hero** (light). A large "Nivara" title with a short petrol rule, the headline ("You are not alone. Tell us what happened, in your own words."), one line on registering by writing or speaking and following it with the docket ID, a filled **Register a complaint** button (opens `/start`) beside an outlined **How it works** button, and "Prefer to talk? Call NHAA helpline 14566". On the right, an arched window onto a sunrise over hills with leaves around it (`components/public/hero-art.tsx`, decorative, palette colours only). Under it, a white strip of four plain facts: free to use, five languages, write or speak, follow every step.
 2. **Track a complaint**: "Already registered?", the docket ID field that opens `/track/<docket>`, and the five statuses a complaint moves through, in the same words as the tracking page (`track.status.*`).
+2a. **The laws behind NHAA 14566** (added 2 Dec 2026, `#laws`): one line on why the Ministry runs the helpline (awareness of two Acts, and following up that what they promise a victim is done), then one card per Act with its short name, full name, a plain two-line summary, one line of history and a "Read the Act" link to its official text on India Code: **The Protection of Civil Rights Act, 1955** (PCR) and **The Scheduled Castes and the Scheduled Tribes (Prevention of Atrocities) Act, 1989** (PoA, amended 2015 and 2018). A closing line says it is a summary, not legal advice. Sources: India Code, PIB (12 Dec 2021). No case numbers or statistics.
 3. **How it works**, in three steps: share in your own words; you get a case number; trained staff arrange support.
 4. **Your privacy and safety**, in plain words (no list of staff roles): trained staff read it; police and welfare officers get only the approved referral, never your words; you choose what is analysed; Quick exit.
 5. **Questions people ask**: six short answers (cost, write or speak, languages, skipping questions, following a complaint, being in danger now).
 6. **Urgent help band**: "In danger right now? Call 112", with buttons for 112 and 14566.
-7. **Footer**: the wordmark and one line; Register a complaint and Track your complaint; How it works, Your privacy and Questions; the helpline and 112; Staff login. No problem-statement credit and no integrators link.
+7. **Footer**: the wordmark and one line; Register a complaint and Track your complaint; How it works, Your privacy and Questions; the helpline and 112; Staff login. No problem-statement credit and no integrators link. The footer is on the home page only (decided 2 Dec 2026): the portal journey, the tracking pages and every other public page have the navbar and no footer.
 
 Removed on 2 Dec 2026: the "Built on Nivara" label, the "who sees what" role list, the engine diagram (dropped entirely), the SIH26093 credit and the footer link to `/api/docs` (the API documentation itself stays).
 
@@ -150,40 +151,39 @@ Rules for this page: no score, band, indicator or sample staff screenshot anywhe
 
 When `PORTAL_ENABLED` is not `true`, the home page still renders without **Register a complaint** and the track section. It shows the description, the top bar and Staff login. The module is unaffected (FR-API-05).
 
-### 6.3 The portal journey (`/start`, `/start/write`, `/start/speak`)
+### 6.3 The portal journey (`/start`)
 
-A quiet five-step indicator sits at the top: **Before we begin · How to share · Conversation · Review · Registered**.
+*Redesigned 2 Dec 2026 (Anushka; supersedes the five-step version of 17 Nov 2026).* One page, `/start`, four steps, state held in memory in the `/start` layout (`components/portal/portal-provider.tsx`). The separate **How to share** step is gone: Write and Speak live together in one conversation. `/start/write` and `/start/speak` redirect to `/start`. The journey lives in its own route group, `app/(assessment)/start`, so it has **no public navbar and no footer** (§6.2): one compact **AssessmentHeader** instead, with Nivara, "A space to be heard", the language switcher, **Privacy** (the privacy answers in a dialog) and **Exit** (asks first once a conversation exists). Going back a step keeps everything shared so far.
 
-**Step 1, Before we begin (`/start`).**
-- Two or three calm sentences: what they share is read by trained helpline staff to arrange support; they can skip any question or stop at any time; this is not a medical diagnosis.
-- **Language:** preselected from the site language. Changing it here changes the site language too (§6.7).
-- **Your district:** the seeded districts, default Pune (Phase N §8.4), so the district, police and welfare portals receive the case.
-- **Consent:** the existing choices (`components/portal/consent-fields.tsx`), reworded calmly. The voice line says plainly: "If you choose to speak, the tone of your voice (pauses, pitch and pace) is also used to understand how urgent your situation is. Your voice is not recorded or stored."
-- Buttons: **Continue**, and **I'd rather talk to someone**, which shows NHAA helpline 14566 and Emergency 112 with tap-to-call.
-- Nothing is analysed before consent (rule 6).
+**Progress bar** (`AssessmentProgress` in `portal-shell.tsx`): only the four steps, **Before we begin · Conversation · Review · Registered**, on one row with subtle connectors and done (check), current and upcoming states. Privacy and Exit are in the header only. On phones it reads "Step 2 of 4 · Conversation" over a thin four-part bar.
 
-**Step 2, How to share.** Two large choices: **Write** and **Speak**. Speak adds: "Uses your microphone. Your voice is not recorded or stored." Choosing one creates the interaction (`POST /api/portal/interactions` with `LIVE_TEXT` or `LIVE_AUDIO`) and opens `/start/write` or `/start/speak`. If the live line is taken: "The line is busy. You can write instead, or try again in a few minutes."
+**Step 1, Before we begin.** "This is your space." / "Take your time. You're in control." / you can share as much or as little as you like, skip questions or leave; this is not a medical diagnosis.
+- **Language** (the site language, §6.7) and **Your district** (default Pune, §8.4).
+- **To use this portal** (required, its own checkbox, never ticked in advance): *Reading what you share*: a safety check on every message and automated analysis to help staff see urgency; names and numbers removed before any outside AI service. This maps to `textAnalysis: true`. Continue without it shows "Please tick the box above to continue … or call 14566".
+- **Your choice** (optional, all **off** by default, each its own card with On/Off and "More about this"): *Speaking, and how you speak* (`voiceAnalysis`; speech is turned into text, tone is used too, never on its own; the audio is not stored, the text and measurements are kept with the case), *Letting helpline counsellors read your words* (`shareWithCounsellor`; off means staff see the case and any safety alert but cannot open the words, rule 8 and the transcript policy), *Follow-up support* (`followUpContact`; the portal asks for no phone number, so the person is told to keep the case number).
+- A **Your privacy** panel beside the cards (`privacy-explanation.tsx`): what is collected, how it is used, who can see it, how long it is kept (365 days after the case ends, `DATABASE.md` §8.3; audio not stored), changing your mind, and what happens if you may be in danger. Link to the home page's privacy section.
+- **Continue to the conversation** starts the interaction (`POST /api/portal/interactions`, always `LIVE_TEXT`, so the channel is `CHATBOT`). **I'd rather talk to someone** shows 14566 and 112. Nothing is analysed before consent (rule 6).
+- Once the conversation has started the choices are shown locked: the module records consent once per conversation (there is no consent-update route for integrations), so choosing differently means exiting and starting again.
 
-**Step 3, Conversation.**
-- The assistant's first line is the scripted opening (new key `operatorQuestions.opening`, for example "You can share only what you feel comfortable sharing. What would you like to tell us?").
-- After each of the person's turns, the assistant shows the next question that the relay returns (§8.3). Each question is recorded in the module as an `OPERATOR` turn **by the server** before it is shown, so the answer is read with its question (FR-NLP-11, M.9).
-- Under the input: **Skip this question** (asks for the next one; the skipped question stays marked as asked) and **Finish**.
-- No quick-reply or Yes/No buttons. The person answers in their own words (`PRODUCT_VISION.md`: no structured answers).
-- When there is no next question (everything relevant has been asked, or six assistant questions have been asked), the assistant shows the scripted closing line (`portal.closing`, for example "Thank you. You can add anything else, or press Finish when you are ready.").
-- **Emergency:** when a receipt carries `showEmergencyPanel`, the scripted emergency options open at once above the conversation and stay open. The next question is then the safety one, because `suggest.ts` puts it first.
-- Assistant lines are labelled as the assistant, never as a person, and never as AI.
+**Step 2, Conversation.** "Let's talk." / "Take your time. There is no right or wrong way to express yourself."
+- The assistant's first line is the scripted opening (`operatorQuestions.opening`, since 2 Dec 2026: "You can start wherever feels comfortable. Is there something that's been weighing on your mind lately?"). Every later line is a scripted question the relay returns and **the server** records as an `OPERATOR` turn (§8.3). Assistant lines are labelled **Nivara** with a small N mark, never as a person and never as AI. A quiet typing indicator shows while the next question is chosen.
+- One timeline for written and spoken turns ("You wrote" / "We heard"). It grows with the conversation; a new line is scrolled into view only when the person is already near the end.
+- **Layout (rebuilt 2 Dec 2026):** a short introduction, then one **conversation workspace** (a single rounded card) holding every line, the opening included, with the composer at its foot; the composer stays in view at the bottom of the screen while the conversation grows. Assistance sits below the card, quieter than the composer.
+- **ResponseComposer**: one toolbar with **Write**, **Speak** and **Attach** (same size and states) and **Send** on the right while writing. The draft and picked files live in the provider, so switching ways or going to Review and back never loses them; switching is paused only while the microphone listens. *Write*: a box that grows, Enter sends, Shift+Enter new line, 2,000 characters per message, 40 messages per case. *Speak* (`voice-input.tsx`): needs the voice choice from step 1, otherwise it explains that and suggests writing. The browser's microphone permission is separate (its state is shown when the browser can tell). The first **Start speaking** claims the one live microphone line (`POST …/mic`, §7); while listening there is a rolling waveform, a timer, **Done**, Mute and **Cancel**, and the words heard so far ("We heard so far: …"). Speech goes in 5-second windows. Done adds "We heard: …" and the next question; Cancel stops and drops the piece not yet sent (pieces already sent have reached the helpline). *Attach* (`attachments.ts`): **preview only until the file backend exists**. Photos (JPG, PNG, WebP) and PDF, at most 3 files of 2 MB; thumbnails for photos, format, name and size for each, remove buttons, and a plain reason for files that do not fit. A note says files are not sent and stay on the device; nothing is uploaded and nothing pretends to be. Missing for a working version (plan B): an upload route, encrypted storage, scanning, staff access rules and retention for files.
+- **Below the workspace** (trimmed 3 Dec 2026): only **Continue to review**, hidden until something has been shared and the main action once there are no more questions (closing line: "Thank you. You can add anything else, or continue to review when you are ready."). Skip this question, Talk to someone and the language note were removed from this screen at Anushka's request (the numbers stay on Before we begin and in the emergency options). The workspace starts tall (about the screen height minus the header and introduction) so the conversation fills the page. No "Finish" at the start. No pause-and-resume: nothing is saved between visits.
+- No quick-reply or Yes/No buttons (`PRODUCT_VISION.md`). **Emergency:** the scripted emergency options open at once above the conversation and stay open; the next question is then the safety one.
 
-*Write (`/start/write`):* a chat window. Enter sends, Shift+Enter makes a new line. 2,000 characters per message and 40 messages per case (unchanged).
+**Step 3, Review.** "Review your conversation."
+- **What will be registered**: a complaint to the NHAA helpline, district, language, shared by writing / speaking / both, number of answers, questions skipped. Facts about the case only: never a score, band, indicator or interpretation (rules 1 and 2).
+- **Your conversation** in order: each question with the answers that followed, skipped questions marked, "You wrote" / "We heard". Answers cannot be edited (the module analysed each as it arrived); the person can go back to the conversation or use the note.
+- **Your choices**: the four consent items, on or off, with a line that they were set at the start.
+- **Anything to correct or add?**: the note, sent as one more message before the interaction ends.
+- **What happens next**, worded from the choices (counsellors can or cannot read the words; a case number follows).
+- **Submit** asks once more ("Ready to submit?"), then sends the note and `POST …/end`; it cannot run twice, and an error keeps everything on the page.
 
-*Speak (`/start/speak`):* turn by turn. The question is shown on screen; it is not spoken, because Nivara generates no audio. The person taps the microphone, speaks, then taps **Done**. While speaking, the existing live recorder (`components/audio/live-recorder.tsx`) sends 5-second windows as today, with a timer and the pulsing "listening" ring. After **Done**, the page shows "We heard: …" (the person's own transcribed words) and then the next question. The person may correct a mishearing in the note on the Review step.
+**Step 4, Registered.** "Your conversation has been received." / thanks, registered, next steps depend on the choices. The case number as the largest thing on the page with **Copy** and **Track this case**; what happens next; a line for follow-up when it was chosen (quote the case number when calling 14566); 14566 and 112; **Back to home**. No promise of contact or of a response time.
 
-**Step 4, Review.**
-- Shows the person's own words in order: their messages (Write), or "What we heard" for each answer (Speak). Each assistant question appears above its answer in muted text.
-- No AI summary and no interpretation (rules 1 and 2).
-- **Something wrong or missing? Add a note:** one text field. It is sent as one more message from the person (`inputMethod: "TEXT"`) before the interaction ends. Earlier turns cannot be edited, because the module analysed them as they arrived; the note is how a correction reaches staff.
-- Buttons: **Back to the conversation** and **Submit**. Submit ends the interaction (`POST …/end`).
-
-**Step 5, Registered.** As built in Phase N (`components/portal/registered.tsx`): "Your case is registered", the docket ID as the largest thing on the page, **Copy**, **Track this case**, and **Back to home**.
+**Look.** Same palette and fonts (Fraunces headings, IBM Plex Sans body), with three new subtle accents in `globals.css`: sage (`--sage`, `--sage-soft`, the person's lines), sand (`--sand`, `--sand-soft`, calm panels) and clay (`--clay`, reserved). Never used for text or warnings.
 
 ### 6.4 Track a case `/track/<docket>`
 

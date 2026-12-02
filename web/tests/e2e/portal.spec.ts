@@ -22,7 +22,7 @@ test.beforeAll(async ({ request }) => {
   expect((await request.get("/api/portal/track?docket=bad")).status()).toBe(400); // portal routes are on
 });
 
-test("signed out, a person writes a case: scripted questions, skip, review with a note, docket, tracking, staff queue (P.7, P.9)", async ({ page, baseURL }) => {
+test("signed out, a person writes a case: scripted questions, review with a note, docket, tracking, staff queue (P.7, P.9)", async ({ page, baseURL }) => {
   test.setTimeout(180_000);
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": freshIp(), origin: baseURL ?? "http://localhost:3000" });
   await page.goto("/");
@@ -30,17 +30,21 @@ test("signed out, a person writes a case: scripted questions, skip, review with 
   await expect(page.getByTestId("quick-exit")).toBeVisible();
   await page.getByTestId("start").click();
   await expect(page).toHaveURL(/\/start$/);
+  // 2 Dec 2026: four steps on /start; the core agreement is ticked by the person, optional choices start off.
+  await expect(page.getByTestId("consent-shareWithCounsellor")).toHaveAttribute("data-checked", "false");
   await page.getByTestId("continue").click();
-  await page.getByTestId("choose-write").click();
-  await expect(page).toHaveURL(/\/start\/write$/);
+  await expect(page.getByTestId("consent-needed")).toBeVisible();
+  await page.getByTestId("consent-core").locator("label").click();
+  await page.getByTestId("consent-shareWithCounsellor").locator("label").click();
+  await page.getByTestId("continue").click();
+  await expect(page.getByTestId("finish")).toHaveCount(0); // no way to Review before anything is shared
 
   // The opening is the scripted line, recorded by the server; the visitor writes only the person's words.
   await expect(page.getByTestId("line-assistant").first()).toContainText(en.operatorQuestions.opening.slice(0, 30), { timeout: 30_000 });
   await page.getByTestId("draft").fill("Some people from the village keep coming to my door and shouting.");
   await page.getByTestId("send").click();
   await expect(page.getByTestId("line-assistant")).toHaveCount(2, { timeout: 30_000 });
-  await page.getByTestId("skip").click();
-  await expect(page.getByTestId("line-assistant")).toHaveCount(3, { timeout: 30_000 });
+  await expect(page.getByTestId("skip")).toHaveCount(0); // no Skip on the conversation screen since 3 Dec 2026
   await page.getByTestId("draft").fill("I am at my sister's house today.");
   await page.getByTestId("send").click();
   await expect(page.getByTestId("line-person")).toHaveCount(2, { timeout: 30_000 });
@@ -50,8 +54,10 @@ test("signed out, a person writes a case: scripted questions, skip, review with 
   await page.getByTestId("finish").click();
   await expect(page.getByTestId("review")).toBeVisible();
   await expect(page.getByTestId("review-list")).toContainText("keep coming to my door");
+  await expect(page.getByTestId("review")).not.toContainText(/SVI|band|indicator|score/i);
   await page.getByTestId("note").fill("They usually come in the evening.");
   await page.getByTestId("submit").click();
+  await page.getByTestId("confirm-yes").click();
   const docket = ((await page.getByTestId("docket").textContent({ timeout: 30_000 })) ?? "").trim();
   expect(docket).toMatch(/^NHAA-\d{4}-MH-\d{6}$/);
 
@@ -61,8 +67,8 @@ test("signed out, a person writes a case: scripted questions, skip, review with 
     const i = await db.collection("interactions").findOne({ caseId: c?._id });
     expect(i?.channel).toBe("CHATBOT");
     expect(i?.status).toBe("ENDED");
-    // Opening, the question after the first answer, and the skipped one: all recorded by the server.
-    expect(await db.collection("messages").countDocuments({ interactionId: i?._id, sender: "OPERATOR" })).toBeGreaterThanOrEqual(3);
+    // The opening and the questions after each answer: all recorded by the server.
+    expect(await db.collection("messages").countDocuments({ interactionId: i?._id, sender: "OPERATOR" })).toBeGreaterThanOrEqual(2);
     expect(await db.collection("messages").countDocuments({ interactionId: i?._id, sender: "VICTIM" })).toBe(3); // two answers and the note
   });
 
@@ -168,8 +174,8 @@ test("switching to Hindi changes the header, the portal, the questions and the l
   await expect(page.locator("html")).toHaveAttribute("lang", "hi");
   await page.getByTestId("start").click();
   await expect(page.getByTestId("begin")).toContainText(hi.portal.begin.title);
+  await page.getByTestId("consent-core").locator("label").click();
   await page.getByTestId("continue").click();
-  await page.getByTestId("choose-write").click();
   await expect(page.getByTestId("line-assistant").first()).toContainText(hi.operatorQuestions.opening.slice(0, 12), { timeout: 30_000 });
   await page.goto("/login");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(hi.login.title);

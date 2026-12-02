@@ -8,15 +8,12 @@
 import { PORTAL_CHANNEL, PortalStart, type PortalStarted } from "@/contracts/portal";
 import { askNext } from "@/core/portal/assistant";
 import { callModule } from "@/core/portal/client";
-import { checkDailyCap, lineIsBusy, publicPortalRoute, rememberOwned } from "@/core/portal/public";
+import { checkDailyCap, lineIsBusy, LIVE_REF, publicPortalRoute, rememberOwned, TEXT_REF } from "@/core/portal/public";
 import { originOf } from "@/core/portal/route";
 import { access } from "@/core/policies/rbac";
 import { ApiError } from "@/lib/problem";
 import { currentStaff } from "@/lib/staff-session";
 import { Interaction } from "@/models";
-
-/** Free-tier limit (PRODUCT_VISION.md §6): one live microphone call at a time. */
-export const LIVE_REF = "portal:live_audio:live";
 
 export const POST = publicPortalRoute({ body: PortalStart, limit: "start" }, async ({ req, body }) => {
   const now = Date.now();
@@ -39,7 +36,7 @@ export const POST = publicPortalRoute({ body: PortalStart, limit: "start" }, asy
       channel: PORTAL_CHANNEL[body.mode],
       language: body.language,
       districtCode: body.districtCode,
-      externalRef: body.mode === "LIVE_AUDIO" ? LIVE_REF : `portal:${body.mode.toLowerCase()}:live`,
+      externalRef: body.mode === "LIVE_AUDIO" ? LIVE_REF : TEXT_REF,
       consent: body.consent,
     },
   });

@@ -66,6 +66,17 @@ export type PortalStarted = z.infer<typeof PortalStarted>;
 export const PortalNextQuestion = z.object({ question: PortalQuestion.nullable() }).strict();
 export type PortalNextQuestion = z.infer<typeof PortalNextQuestion>;
 
+/**
+ * POST /api/portal/interactions/{id}/mic (2 Dec 2026, plan §6.3): claims the one live microphone line
+ * for this conversation, the first time the person taps Speak. `takeover` is for a signed-in supervisor.
+ */
+export const PortalMic = z.object({ takeover: z.boolean().optional() }).strict();
+export type PortalMic = z.infer<typeof PortalMic>;
+
+/** → 200 */
+export const PortalMicResult = z.object({ ok: z.literal(true) }).strict();
+export type PortalMicResult = z.infer<typeof PortalMicResult>;
+
 /** POST /api/portal/interactions/{id}/language (task P.11, plan §6.7): the site language changed mid-conversation. */
 export const PortalLanguage = z.object({ language: VictimLang }).strict();
 export type PortalLanguage = z.infer<typeof PortalLanguage>;

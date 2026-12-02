@@ -1,46 +1,69 @@
 "use client";
 
 /**
- * The portal journey's frame (plan §6.3, §9.6): one centred column, the quiet five-step indicator
- * (Before we begin · How to share · Conversation · Review · Registered).
+ * The portal journey's frame (plan §6.3, redesigned 2 Dec 2026). The AssessmentHeader sits above it
+ * (in the `/start` layout). Here: AssessmentProgress, the four steps (Before we begin · Conversation ·
+ * Review · Registered) with done, current and upcoming states, then the step. On phones it reads
+ * "Step 2 of 4 · Conversation" over a thin four-part bar. Privacy and Exit live in the header only.
  */
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { STEPS, type StepKey } from "./journey-model";
 
-export const STEPS = ["begin", "share", "conversation", "review", "registered"] as const;
-export type StepKey = (typeof STEPS)[number];
-
-export function PortalShell({ step, children }: { step: StepKey; children: React.ReactNode }) {
-  const t = useTranslations("portal");
-  const current = STEPS.indexOf(step);
+export function PortalShell({ step, wide, children }: { step: StepKey; wide?: boolean; children: React.ReactNode }) {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-5 py-8 md:py-12" data-testid={`portal-${step}`}>
-      <ol className="flex flex-wrap items-center gap-x-2 gap-y-2 text-xs sm:text-sm" aria-label={t("stepsLabel")} data-testid="portal-steps">
-        {STEPS.map((s, i) => {
-          const done = i < current;
-          const active = i === current;
-          return (
-            <li key={s} className="flex items-center gap-2" aria-current={active ? "step" : undefined}>
-              <span
-                className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${done ? "bg-brand text-white" : active ? "border-2 border-brand text-brand" : "border border-line text-ink-3"}`}
-                aria-hidden
-              >
-                {done ? <Check className="size-3.5" /> : i + 1}
-              </span>
-              <span className={`${active ? "font-semibold text-ink" : done ? "text-ink-2" : "hidden text-ink-3 sm:inline"}`}>{t(`steps.${s}`)}</span>
-              {i < STEPS.length - 1 && <span className="mx-0.5 h-px w-4 bg-line sm:w-6" aria-hidden />}
-            </li>
-          );
-        })}
-      </ol>
+    <main className={`mx-auto flex w-full ${wide ? "max-w-6xl" : "max-w-3xl"} flex-1 flex-col gap-6 px-4 pb-8 pt-5 md:px-8 md:pt-7`} data-testid={`portal-${step}`}>
+      <AssessmentProgress step={step} />
       {children}
     </main>
   );
 }
 
+export function AssessmentProgress({ step }: { step: StepKey }) {
+  const t = useTranslations("portal");
+  const current = STEPS.indexOf(step);
+  return (
+    <nav aria-label={t("stepsLabel")}>
+      <ol className="hidden items-center md:flex" data-testid="portal-steps">
+        {STEPS.map((s, i) => {
+          const done = i < current;
+          const active = i === current;
+          return (
+            <li key={s} className={`flex items-center ${i < STEPS.length - 1 ? "flex-1" : ""}`} aria-current={active ? "step" : undefined}>
+              <span className="flex shrink-0 items-center gap-2">
+                <span
+                  className={`grid size-6 place-items-center rounded-full text-[0.6875rem] font-semibold ${done ? "bg-brand text-white" : active ? "bg-brand-soft text-brand ring-2 ring-brand" : "bg-surface text-ink-3 ring-1 ring-line"}`}
+                  aria-hidden
+                >
+                  {done ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
+                </span>
+                <span className={`whitespace-nowrap text-sm ${active ? "font-semibold text-ink" : done ? "text-ink-2" : "text-ink-3"}`}>
+                  {t(`steps.${s}`)}
+                  {done && <span className="sr-only"> ({t("stepDone")})</span>}
+                </span>
+              </span>
+              {i < STEPS.length - 1 && <span className={`mx-3 h-px flex-1 ${done ? "bg-brand/40" : "bg-line"}`} aria-hidden />}
+            </li>
+          );
+        })}
+      </ol>
+      <div className="flex flex-col gap-2 md:hidden" data-testid="portal-steps-mobile">
+        <p className="text-sm text-ink-2">
+          <span className="font-semibold text-ink">{t("stepOf", { n: current + 1, total: STEPS.length })}</span> · {t(`steps.${step}`)}
+        </p>
+        <div className="grid grid-cols-4 gap-1" aria-hidden>
+          {STEPS.map((s, i) => (
+            <span key={s} className={`h-1 rounded-full ${i < current ? "bg-brand" : i === current ? "bg-brand/60" : "bg-line"}`} />
+          ))}
+        </div>
+      </div>
+    </nav>
+  );
+}
+
 export function ErrorLine({ text }: { text: string }) {
   return (
-    <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger" data-testid="portal-error">
+    <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-4 py-2.5 text-sm text-danger" data-testid="portal-error">
       {text}
     </p>
   );

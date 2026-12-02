@@ -5,15 +5,16 @@
  * Phase P: at most three minutes of speech per case (counted from the windows sent across all turns),
  * and the reply carries `heard`, the person's own words for that window (the module's transcript,
  * the caller's words only), so the page can show "We heard: …" and the Review step.
+ * Since 2 Dec 2026 the conversation must hold the live microphone line (`POST …/mic`), else LINE_BUSY.
  * Public: only this browser's own cases; nothing about the assessment leaves (rule 1).
  */
 import { MAX_LIVE_WINDOW_BYTES, type PortalAudioReceipt } from "@/contracts/portal";
 import { openCase, passThrough } from "@/core/portal/assistant";
 import { callModule } from "@/core/portal/client";
-import { MAX_LIVE_CALL_MS, publicPortalRoute, speechLeft } from "@/core/portal/public";
+import { LIVE_REF, MAX_LIVE_CALL_MS, publicPortalRoute, speechLeft } from "@/core/portal/public";
 import { originOf } from "@/core/portal/route";
 import { ApiError } from "@/lib/problem";
-import { VoiceWindow } from "@/models";
+import { Interaction, VoiceWindow } from "@/models";
 
 interface AudioReply {
   analysed?: boolean;
@@ -29,6 +30,8 @@ export const POST = publicPortalRoute({ limit: "audio", owned: true }, async ({ 
   const id = String(params.id);
   if (Number(req.headers.get("content-length") ?? "0") > MAX_LIVE_WINDOW_BYTES + 4096) throw new ApiError("PAYLOAD_TOO_LARGE");
   await openCase(id, Date.now());
+  // 2 Dec 2026: only the conversation holding the microphone line may send speech (claimed by `/mic`).
+  if ((await Interaction.findById(id).select("externalRef").lean())?.externalRef !== LIVE_REF) throw new ApiError("LINE_BUSY");
   const inForm = await req.formData().catch(() => null);
   const audio = inForm?.get("audio");
   if (!(audio instanceof Blob) || audio.size === 0) throw new ApiError("VALIDATION_FAILED", "audio is required");
