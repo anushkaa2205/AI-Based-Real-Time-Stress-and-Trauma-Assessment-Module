@@ -13,6 +13,7 @@ import { Indicator } from "./indicator";
 import { Interaction } from "./interaction";
 import { Job } from "./job";
 import { Message } from "./message";
+import { PasswordReset } from "./password-reset";
 import { RateLimit } from "./rate-limit";
 import { Recommendation } from "./recommendation";
 import { Referral } from "./referral";
@@ -45,6 +46,7 @@ export {
   Interaction,
   Job,
   Message,
+  PasswordReset,
   RateLimit,
   Recommendation,
   Referral,
@@ -85,4 +87,5 @@ export const ASSESS_MODELS = [
   Job,
   DailyStat,
   RateLimit,
+  PasswordReset,
 ] as const;

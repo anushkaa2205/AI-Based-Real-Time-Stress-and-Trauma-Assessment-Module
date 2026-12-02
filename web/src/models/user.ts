@@ -17,6 +17,10 @@ const UserSchema = new Schema(
     openCaseCount: { type: Number, default: 0 }, // unused: open cases are counted by query (AL-D5)
     allocationSeq: { type: Number, default: 0 }, // A.6: bumped by every assignment, so two parallel ones to the same counsellor conflict
     lastLoginAt: Date,
+    // Staff accounts (Hasini, 2 Dec 2026): a new or reset account must choose its own password at first sign-in.
+    mustChangePassword: { type: Boolean, default: false },
+    passwordChangedAt: Date,
+    createdBy: { type: ObjectId, ref: "User" },
   },
   base,
 );
