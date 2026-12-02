@@ -56,6 +56,11 @@ const EnvSchema = z
     PORTAL_ENABLED: z.enum(["true", "false"]).default("false"),
     /** the portal's own integration key (server-only); `npm run api:client -- --portal` writes it */
     PORTAL_API_KEY: z.string().optional(),
+    /** Where staff open Nivara; used in e-mailed links (reset password, account created) */
+    APP_URL: z.url().default("http://localhost:3000"),
+    /** Gmail address that sends staff e-mail, and its 16-character App Password (needs 2-Step Verification) */
+    SMTP_USER: z.string().optional(),
+    SMTP_PASS: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (!(env.ENCRYPTION_ACTIVE_KEY in env.ENCRYPTION_KEYS)) {
