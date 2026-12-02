@@ -28,6 +28,9 @@ export const ERROR_CODES = {
   OFF_SHIFT: { status: 409, title: "Not on shift" },
   EXTEND_NOT_ALLOWED: { status: 409, title: "The shift cannot be extended now" },
   SHIFT_CONFLICT: { status: 409, title: "This clashes with another rota change" },
+  // Staff accounts (2 Dec 2026): a new or reset account must choose its own password before anything else
+  PASSWORD_CHANGE_REQUIRED: { status: 403, title: "Choose a new password first" },
+  RESET_LINK_INVALID: { status: 400, title: "This reset link is not valid any more" },
   RATE_LIMITED: { status: 429, title: "Too many requests" },
   ANALYSIS_DEGRADED: { status: 503, title: "Analysis degraded" },
   INTERNAL: { status: 500, title: "Something went wrong" },

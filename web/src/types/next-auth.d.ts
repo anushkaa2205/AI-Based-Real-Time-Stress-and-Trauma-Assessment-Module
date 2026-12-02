@@ -6,6 +6,7 @@ declare module "next-auth" {
     role?: Role;
     districtId?: string | null;
     stateId?: string | null;
+    mustChangePassword?: boolean;
   }
   interface Session {
     user: {
@@ -13,6 +14,7 @@ declare module "next-auth" {
       role: Role;
       districtId: string | null;
       stateId: string | null;
+      mustChangePassword: boolean;
     } & DefaultSession["user"];
   }
 }

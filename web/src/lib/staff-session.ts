@@ -16,6 +16,8 @@ export interface StaffUser extends PolicyUser {
   email: string;
   languages: string[];
   isOnDuty: boolean;
+  /** A new or reset account must choose its own password before anything else (staff accounts) */
+  mustChangePassword: boolean;
 }
 
 /** Null when signed out, the session expired, or the account is inactive. */
@@ -35,6 +37,7 @@ export async function currentStaff(): Promise<StaffUser | null> {
     name: u.name,
     email: u.email,
     languages: u.languages ?? [],
+    mustChangePassword: u.mustChangePassword === true,
   };
 }
 
@@ -42,6 +45,7 @@ export async function currentStaff(): Promise<StaffUser | null> {
 export async function requirePage(page: StaffPageKey): Promise<StaffUser> {
   const user = await currentStaff();
   if (!user) redirect("/login");
+  if (user.mustChangePassword) redirect("/change-password");
   if (!canOpen(user.role, page)) forbidden();
   return user;
 }

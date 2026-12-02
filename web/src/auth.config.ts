@@ -20,16 +20,18 @@ export const authConfig = {
         token.role = user.role as Role;
         token.districtId = user.districtId ?? null;
         token.stateId = user.stateId ?? null;
+        token.mustChangePassword = user.mustChangePassword === true; // staff accounts: first sign-in
       }
       return token;
     },
     session({ session, token }) {
       // Fields set in the jwt callback above.
-      const t = token as typeof token & { uid: string; role: Role; districtId: string | null; stateId: string | null };
+      const t = token as typeof token & { uid: string; role: Role; districtId: string | null; stateId: string | null; mustChangePassword?: boolean };
       session.user.id = t.uid;
       session.user.role = t.role;
       session.user.districtId = t.districtId;
       session.user.stateId = t.stateId;
+      session.user.mustChangePassword = t.mustChangePassword === true;
       return session;
     },
   },

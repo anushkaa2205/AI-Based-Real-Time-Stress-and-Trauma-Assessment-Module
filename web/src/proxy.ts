@@ -11,6 +11,10 @@ import { authConfig } from "@/auth.config";
 const { auth } = NextAuth(authConfig);
 
 export default auth((req) => {
+  // Staff accounts: a new or reset account goes to /change-password first (optimistic; pages and APIs also check).
+  if (req.auth?.user?.mustChangePassword && !req.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.redirect(new URL("/change-password", req.nextUrl.origin));
+  }
   if (!req.auth && !req.nextUrl.pathname.startsWith("/api/")) {
     const url = new URL("/login", req.nextUrl.origin);
     url.searchParams.set("next", req.nextUrl.pathname);
@@ -29,6 +33,7 @@ export const config = {
     "/welfare/:path*",
     "/analytics/:path*",
     "/admin/:path*",
+    "/staff-accounts/:path*",
     "/api/v1/staff/((?!auth/).*)",
   ],
 };

@@ -54,6 +54,8 @@ export interface RouteOptions<A extends AuthMode, B extends z.ZodType, Q extends
   scope?: Scope;
   body?: B;
   query?: Q;
+  /** Staff accounts: true only for the routes a person may use before changing a required password. */
+  allowPasswordChangePending?: boolean;
   /** Overrides the default limit (staff: 300/min per user). */
   rateLimit?: { limit: Limit; key: (req: NextRequest, user: StaffUser | null) => string } | false;
 }
@@ -147,6 +149,7 @@ export function route<A extends AuthMode, B extends z.ZodType = z.ZodUndefined, 
 
       const params = (await segment?.params) ?? {};
       const user = opts.auth === "staff" ? await loadStaffUser() : null;
+      if (user?.mustChangePassword && !opts.allowPasswordChangePending) throw new ApiError("PASSWORD_CHANGE_REQUIRED");
       const client = opts.auth === "api" ? await loadApiClient(req) : null;
       if (client) {
         // Per-key limit (FR-API-02, AC-API-02), then the scope (403 SCOPE_MISSING).

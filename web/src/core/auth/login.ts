@@ -16,6 +16,8 @@ export interface StaffIdentity {
   role: Role;
   districtId: string | null;
   stateId: string | null;
+  /** Staff accounts: must choose a new password before anything else */
+  mustChangePassword: boolean;
 }
 
 function identityOf(u: {
@@ -25,6 +27,7 @@ function identityOf(u: {
   role: Role;
   districtId?: unknown;
   stateId?: unknown;
+  mustChangePassword?: boolean;
 }): StaffIdentity {
   return {
     id: String(u._id),
@@ -33,6 +36,7 @@ function identityOf(u: {
     role: u.role,
     districtId: u.districtId ? String(u.districtId) : null,
     stateId: u.stateId ? String(u.stateId) : null,
+    mustChangePassword: u.mustChangePassword === true,
   };
 }
 

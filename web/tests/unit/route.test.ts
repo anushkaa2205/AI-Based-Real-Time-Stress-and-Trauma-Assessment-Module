@@ -27,6 +27,7 @@ const staff = (role: StaffUser["role"]): StaffUser => ({
   name: "Test User",
   email: "t@example.org",
   languages: [],
+  mustChangePassword: false,
 });
 
 const req = (method: string, body?: unknown, headers: Record<string, string> = {}) =>
@@ -63,6 +64,15 @@ describe("route helper (task 1.8)", () => {
     const res = await echo(req("POST", { n: 1 }), seg);
     expect(res.status).toBe(403);
     expect((await res.json()).code).toBe("FORBIDDEN");
+  });
+
+  it("refuses everything with 403 PASSWORD_CHANGE_REQUIRED until a required password change is done (staff accounts)", async () => {
+    state.user = { ...staff("COUNSELLOR"), mustChangePassword: true };
+    const res = await echo(req("POST", { n: 1 }), seg);
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("PASSWORD_CHANGE_REQUIRED");
+    const allowed = route({ auth: "staff", allowPasswordChangePending: true }, async () => ({ ok: true }));
+    expect((await allowed(req("POST", { n: 1 }), seg)).status).toBe(200);
   });
 
   it("validates the body and lists field errors", async () => {
