@@ -3,7 +3,7 @@
 /**
  * System admin console (task 8.6, FR-SVI-06, API_CONTRACTS §5.9): staff users, API clients and
  * scoring configuration versions (create from the active one, simulate on the evaluation set,
- * activate). One-time secrets (temporary password, TOTP link, API key) are shown once here
+ * activate). One-time secrets (temporary password, API key) are shown once here
  * and never again.
  */
 import { useTranslations } from "next-intl";
@@ -98,7 +98,7 @@ export function AdminConsole({ districts }: { districts: { id: string; name: str
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
-    const r = await call<{ temporaryPassword: string; totpUri: string | null }>("POST", "/api/v1/staff/admin/users", {
+    const r = await call<{ temporaryPassword: string }>("POST", "/api/v1/staff/admin/users", {
       email: f.get("email"),
       name: f.get("name"),
       role: f.get("role"),
@@ -106,7 +106,7 @@ export function AdminConsole({ districts }: { districts: { id: string; name: str
     });
     say(r.ok, r.data, t("userCreated"));
     if (r.ok) {
-      setSecrets([{ label: t("tempPassword"), value: r.data.temporaryPassword }, ...(r.data.totpUri ? [{ label: t("totpLink"), value: r.data.totpUri }] : [])]);
+      setSecrets([{ label: t("tempPassword"), value: r.data.temporaryPassword }]);
       form.reset();
       void load();
     }

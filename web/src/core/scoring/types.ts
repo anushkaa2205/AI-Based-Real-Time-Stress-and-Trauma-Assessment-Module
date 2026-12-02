@@ -96,6 +96,21 @@ export interface ScoringConfig {
   safetyOverrides: readonly OverrideRule[];
   recommendationRules: readonly RecommendationRule[];
   alertPolicy: { criticalAckTimeoutSec: number; escalationChain: readonly Role[] };
+  /** Automatic case allocation limits (task A.6 follow-up, AL-D4, FR-CASE-02); see core/allocation. */
+  allocationPolicy: AllocationPolicyConfig;
+}
+
+export interface AllocationPolicyConfig {
+  /** Open cases a counsellor can hold before automatic allocation passes them over */
+  maxOpenCases: number;
+  /** Last minutes of a shift in which nobody gets a new case */
+  windDownMin: number;
+  /** Counsellors wanted in every hour; fewer shows as a gap on the rota */
+  minCounsellorsPerHour: number;
+  /** Tried in order when nobody on duty speaks the case's language */
+  fallbackLanguages: readonly string[];
+  /** Seconds the assignee has to open a new case, by band (NONE: not scored yet), before it moves on (AL-D2) */
+  openWithinSec: Record<RiskBand | "NONE", number>;
 }
 
 export interface DimensionResult {

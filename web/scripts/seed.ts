@@ -2,11 +2,10 @@
  * `npm run seed` (task 1.10, DATABASE.md §10.4). Safe to run again.
  *  - a few states and districts
  *  - one staff user per role (fresh random password every run)
- *  - TOTP secrets for supervisor/admin roles (kept between runs; --reset-totp makes new ones)
  *  - scoring config v1 from core/scoring/defaultConfig.ts (Appendices A–C), active
  *  - one API client for the integration example (key shown once, when created)
  *
- * Passwords, TOTP URIs and the API key go to web/.seed-output/ (git-ignored),
+ * Passwords and the API key go to web/.seed-output/ (git-ignored),
  * never to the console. All data is synthetic (CLAUDE.md rule 11).
  * Synthetic cases arrive with the evaluation scenarios (Phase E).
  */
@@ -15,15 +14,13 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import mongoose, { type Types } from "mongoose";
+import { seedShifts } from "@/core/shifts/seed"; // task A.9
 import { hashPassword } from "@/core/auth/password";
-import { newTotpSecret, roleRequiresTotp, totpUri } from "@/core/auth/totp";
-import { encrypt } from "@/core/privacy/crypto";
 import { db } from "@/lib/db";
 import { ApiClient, District, ROLES, ScoringConfig, State, User, type Role } from "@/models";
 import { validateConfig } from "@/core/scoring/config";
 import { DEFAULT_CONFIG } from "@/core/scoring/defaultConfig";
 
-const RESET_TOTP = process.argv.includes("--reset-totp");
 const OUT_DIR = resolve(process.cwd(), ".seed-output");
 const EMAIL_DOMAIN = "staff.nivara.test";
 
@@ -71,7 +68,6 @@ async function seedUsers(home: { id: Types.ObjectId; stateId: Types.ObjectId }) 
   for (const role of ROLES) {
     const email = `${role.toLowerCase().replace(/_/g, "-")}@${EMAIL_DOMAIN}`;
     const password = randomBytes(12).toString("base64url");
-    const existing = await User.findOne({ email }).select("+totpSecretEnc").lean();
 
     const set: Record<string, unknown> = {
       name: STAFF_NAMES[role],
@@ -83,20 +79,8 @@ async function seedUsers(home: { id: Types.ObjectId; stateId: Types.ObjectId }) 
       stateId: DISTRICT_ROLES.includes(role) || role === "STATE_ADMIN" ? home.stateId : null,
     };
 
-    let totp = "";
-    if (roleRequiresTotp(role)) {
-      if (!existing?.totpSecretEnc || RESET_TOTP) {
-        const secret = newTotpSecret();
-        set.totpSecretEnc = encrypt(secret);
-        totp = totpUri(secret, email);
-      } else {
-        totp = "(unchanged; run `npm run seed -- --reset-totp` for a new one)";
-      }
-    }
-
     await User.updateOne({ email }, { $set: set }, { upsert: true });
     lines.push(`${role}`, `  email:    ${email}`, `  password: ${password}`);
-    if (totp) lines.push(`  totp:     ${totp}`);
     lines.push("");
   }
   writeFileSync(resolve(OUT_DIR, "staff-credentials.txt"), lines.join("\n"), { mode: 0o600 });
@@ -161,6 +145,9 @@ async function main() {
   const home = districts.get("MH-PUN");
   if (!home) throw new Error("home district missing");
   await seedUsers(home);
+  // Task A.9 (AL-D12): extra demo staff and a weekly pattern for everyone in the demo rota (24-hour cover).
+  const shifts = await seedShifts({ demoStaff: true, outDir: OUT_DIR });
+  console.log(`shifts: ${shifts.patternsAdded} weekly patterns, ${shifts.accountsCreated} extra demo accounts`);
   await seedScoringConfig();
   await seedApiClient();
   await mongoose.disconnect();

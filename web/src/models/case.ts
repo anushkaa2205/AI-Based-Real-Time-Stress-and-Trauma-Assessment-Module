@@ -1,7 +1,7 @@
 /** `cases` collection (split from docs/models.ts, task 1.2). */
 import { Schema, type InferSchemaType, type Types } from "mongoose";
 import { getModel, ObjectId, base } from "./_shared";
-import { RISK_BANDS, CASE_STATUSES } from "./enums";
+import { ALLOCATION_RULES, ASSIGNMENT_TRIGGERS, RISK_BANDS, CASE_STATUSES } from "./enums";
 
 const BandOverrideSchema = new Schema(
   {
@@ -21,7 +21,26 @@ const CaseSchema = new Schema(
     stateId: { type: ObjectId, ref: "State" },
     districtId: { type: ObjectId, ref: "District" },
     status: { type: String, enum: CASE_STATUSES, default: "NEW" },
+    statusChangedAt: { type: Date }, // H.2, D3: when the stage last changed (by hand or automatically); "last updated" on tracking
     assignedCounsellorId: { type: ObjectId, ref: "User" },
+    // Task A.6 (FR-CASE-02, hasini_allocation.md §4.4): the person's chosen language (AL-D14), and how the
+    // current assignment was made. Assigning never changes `status` (H.2).
+    language: { type: String },
+    // Task A.6 follow-up (hasini_allocation.md §8, H.5): false = never assigned automatically (new case, returning,
+    // on duty, sweep); only a supervisor assigns it. Stored only when false; missing means automatic.
+    autoAssign: { type: Boolean },
+    assignment: {
+      at: Date,
+      rule: { type: String, enum: ALLOCATION_RULES },
+      tiedBefore: Number,
+      languageMatch: { type: String, enum: ["EXACT", "FALLBACK"] },
+      trigger: { type: String, enum: ASSIGNMENT_TRIGGERS },
+      manual: Boolean,
+      /** First time the assigned counsellor opened the case page (A.7: "not opened in time") */
+      openedAt: Date,
+      /** Why it is waiting unassigned, when nobody was eligible */
+      waitingReason: String,
+    },
 
     // Denormalised from the latest assessment, for queue sorting (FR-CASE-01)
     currentBand: { type: String, enum: RISK_BANDS },

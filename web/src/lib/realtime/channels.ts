@@ -17,13 +17,16 @@ export const QUEUE_NATIONAL = "private-queue-national";
 export const interactionChannel = (interactionId: string) => `private-interaction-${interactionId}`;
 export const queueChannel = (districtId: string) => `private-queue-${districtId}`;
 export const roleChannel = (role: Role, districtId: string) => `private-role-${role}-${districtId}`;
+/** A.6b (AL-D17, AL-D18): one person's own channel: their cases' updates and alerts. Only that user may join. */
+export const userChannel = (userId: string) => `private-user-${userId}`;
 
 export type ParsedChannel =
   | { kind: "interaction"; id: string }
   | { kind: "queue"; districtId: string | null }
   | { kind: "oncall" }
   | { kind: "supervisors" }
-  | { kind: "role"; role: string; districtId: string };
+  | { kind: "role"; role: string; districtId: string }
+  | { kind: "user"; userId: string };
 
 const OID = "[a-f0-9]{24}";
 
@@ -37,6 +40,8 @@ export function parseChannel(name: string): ParsedChannel | null {
   if (m) return { kind: "queue", districtId: m[1]! };
   m = new RegExp(`^private-role-([A-Z_]+)-(${OID})$`).exec(name);
   if (m) return { kind: "role", role: m[1]!, districtId: m[2]! };
+  m = new RegExp(`^private-user-(${OID})$`).exec(name);
+  if (m) return { kind: "user", userId: m[1]! };
   return null;
 }
 
@@ -66,6 +71,11 @@ export interface EventMap {
   /** ReferralDto, already minimal (§7); goes to role-{ROLE}-{district} only. */
   "referral.created": ReferralDto;
   "referral.updated": ReferralDto;
+  /**
+   * AL-D9 (hasini_allocation.md §3.6): a case is waiting with no counsellor (a staffing gap). Supervisors' channel
+   * only; sent when the waiting reason changes, not on every sweep. Docket, band and reason code only.
+   */
+  "allocation.unassigned": { caseId: string; docketNumber: string; band: RiskBand | null; reason: string; at: string };
   /** Follow-up reminder (FR-REC-09); ids and time only. */
   "followup.due": { followUpId: string; caseId: string; docketNumber: string; dueAt: string };
   /** Staff-only (interaction channel): one voice window's features for the operator console (task 7.5). */
@@ -109,7 +119,10 @@ export interface Envelope {
   data: unknown;
 }
 
-/** Queue channels for a case: its district (if any) and the national queue. */
-export function queueChannelsFor(districtId: string | null | undefined): string[] {
-  return districtId ? [queueChannel(districtId), QUEUE_NATIONAL] : [QUEUE_NATIONAL];
+/**
+ * Channels for a case update: its district queue (if any), the national queue, and (A.6b) the assigned
+ * counsellor's own channel, because counsellors no longer join the queue channels.
+ */
+export function queueChannelsFor(districtId: string | null | undefined, assigneeId?: string | null): string[] {
+  return [...(districtId ? [queueChannel(districtId), QUEUE_NATIONAL] : [QUEUE_NATIONAL]), ...(assigneeId ? [userChannel(assigneeId)] : [])];
 }

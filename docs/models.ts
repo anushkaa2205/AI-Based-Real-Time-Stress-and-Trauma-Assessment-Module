@@ -138,7 +138,8 @@ const UserSchema = new Schema(
     totpSecretEnc: { type: String, select: false }, // NFR-SEC-02
     isActive: { type: Boolean, default: true },
     isOnDuty: { type: Boolean, default: false }, // alert routing (FR-ALR-01)
-    openCaseCount: { type: Number, default: 0 }, // workload for auto-assignment
+    openCaseCount: { type: Number, default: 0 }, // unused: open cases are counted by query (AL-D5)
+    allocationSeq: { type: Number, default: 0 }, // A.6: bumped by every assignment, so two parallel ones to the same counsellor conflict
     lastLoginAt: Date,
   },
   base,
@@ -202,7 +203,13 @@ const CaseSchema = new Schema(
     stateId: { type: ObjectId, ref: "State" },
     districtId: { type: ObjectId, ref: "District" },
     status: { type: String, enum: CASE_STATUSES, default: "NEW" },
+    statusChangedAt: { type: Date }, // H.2, D3: when the stage last changed (by hand or automatically); "last updated" on tracking
     assignedCounsellorId: { type: ObjectId, ref: "User" },
+    // Task A.6 (FR-CASE-02): the person's chosen language (AL-D14) and how the current assignment was made.
+    language: { type: String },
+    // false = never assigned automatically; only a supervisor assigns it. Stored only when false (hasini_allocation.md §8).
+    autoAssign: { type: Boolean },
+    assignment: { at: Date, rule: String /* ALLOCATION_RULES */, tiedBefore: Number, languageMatch: String /* EXACT | FALLBACK */, trigger: String /* ASSIGNMENT_TRIGGERS */, manual: Boolean, openedAt: Date, waitingReason: String },
 
     // Denormalised from the latest assessment, for queue sorting (FR-CASE-01)
     currentBand: { type: String, enum: RISK_BANDS },
@@ -508,6 +515,20 @@ const ScoringConfigSchema = new Schema(
       criticalAckTimeoutSec: { type: Number, default: 120 },
       escalationChain: { type: [String], default: ["COUNSELLOR", "NHAA_SUPERVISOR", "DISTRICT_OFFICER"] },
     },
+    // Automatic allocation limits (AL-D4, FR-CASE-02). Configs saved before it get these defaults on validation.
+    allocationPolicy: {
+      maxOpenCases: { type: Number, default: 5 },
+      windDownMin: { type: Number, default: 30 },
+      minCounsellorsPerHour: { type: Number, default: 2 },
+      fallbackLanguages: { type: [String], default: ["hi", "en"] },
+      openWithinSec: {
+        CRITICAL: { type: Number, default: 120 },
+        HIGH: { type: Number, default: 600 },
+        MODERATE: { type: Number, default: 1800 },
+        LOW: { type: Number, default: 3600 },
+        NONE: { type: Number, default: 3600 },
+      },
+    },
     isActive: { type: Boolean, default: false },
     notes: String,
     createdById: { type: ObjectId, ref: "User", required: true },
@@ -721,3 +742,64 @@ export type CaseDoc = InferSchemaType<typeof CaseSchema> & { _id: Types.ObjectId
 export type InteractionDoc = InferSchemaType<typeof InteractionSchema> & { _id: Types.ObjectId };
 export type IndicatorDoc = InferSchemaType<typeof IndicatorSchema> & { _id: Types.ObjectId };
 export type AssessmentDoc = InferSchemaType<typeof AssessmentSchema> & { _id: Types.ObjectId };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Staff shifts (task A.2, FR-CASE-02; hasini_allocation.md §2, DATABASE.md §4.7a)
+// India time; a night shift belongs to the date it starts. Reasons are staff wording, never case text.
+// ─────────────────────────────────────────────────────────────────────────────
+export const SHIFTS = ["MORNING", "EVENING", "NIGHT"] as const;
+export const SHIFT_EXCEPTION_KINDS = ["LEAVE", "CHANGE", "EXTRA", "EXTENSION"] as const;
+
+const ShiftPatternSchema = new Schema(
+  {
+    userId: { type: ObjectId, ref: "User", required: true },
+    shift: { type: String, enum: SHIFTS, required: true },
+    weekdays: { type: [Number], required: true }, // 0 = Sunday … 6, of the date the shift starts
+    validFrom: { type: String, required: true }, // India date "YYYY-MM-DD"
+    validTo: { type: String },
+    createdById: { type: ObjectId, ref: "User" },
+  },
+  base,
+);
+ShiftPatternSchema.index({ userId: 1, validFrom: 1 });
+
+const ShiftExceptionSchema = new Schema(
+  {
+    userId: { type: ObjectId, ref: "User", required: true },
+    date: { type: String, required: true }, // India date
+    kind: { type: String, enum: SHIFT_EXCEPTION_KINDS, required: true },
+    shift: { type: String, enum: SHIFTS },
+    start: Date, // EXTRA
+    end: Date, // EXTRA (≤ 12 h)
+    minutes: Number, // EXTENSION: 30 or 60
+    reason: { type: String, maxlength: 200 },
+    createdById: { type: ObjectId, ref: "User" },
+  },
+  base,
+);
+ShiftExceptionSchema.index({ userId: 1, date: 1 });
+ShiftExceptionSchema.index({ userId: 1, date: 1, shift: 1 }, { unique: true, partialFilterExpression: { kind: "EXTENSION" } });
+
+export const ShiftPattern = getModel("ShiftPattern", ShiftPatternSchema, "shift_patterns");
+export const ShiftException = getModel("ShiftException", ShiftExceptionSchema, "shift_exceptions");
+
+
+// Automatic allocation (task A.6, FR-CASE-02; hasini_allocation.md §3.4, §4.3). Append-only; ids, rule names and numbers only.
+const CaseAssignmentSchema = new Schema(
+  {
+    caseId: { type: ObjectId, ref: "Case", required: true },
+    counsellorId: { type: ObjectId, ref: "User", required: true },
+    at: { type: Date, required: true },
+    trigger: { type: String, required: true }, // NEW_CASE | RETURNING | ON_DUTY | NOT_OPENED | OFF_DUTY | SWEEP | MANUAL
+    rule: { type: String, required: true }, // ONLY_ELIGIBLE | CONTINUITY | … | RANDOM | MANUAL
+    tiedBefore: { type: Number, default: 1 },
+    languageMatch: { type: String, enum: ["EXACT", "FALLBACK"] },
+    byUserId: { type: ObjectId, ref: "User" }, // the supervisor, for a manual assignment
+    endedAt: Date,
+    endReason: { type: String }, // NOT_OPENED | OFF_DUTY | MANUAL | CLOSED
+  },
+  base,
+);
+CaseAssignmentSchema.index({ counsellorId: 1, at: -1 });
+CaseAssignmentSchema.index({ caseId: 1, at: -1 });
+export const CaseAssignment = getModel("CaseAssignment", CaseAssignmentSchema, "case_assignments");

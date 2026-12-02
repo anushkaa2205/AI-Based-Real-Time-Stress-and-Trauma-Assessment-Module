@@ -1,0 +1,287 @@
+/**
+ * Staff shifts service (task A.2, FR-CASE-02; docs/hasini_allocation.md §2, §5.1). The supervisor keeps the
+ * rota; staff see and extend their own shift. Times come from the pure helpers in `times.ts`.
+ * Audit entries carry ids, kinds and numbers only: never a reason text, never case text (rule 9).
+ */
+import { Types } from "mongoose";
+import type { MyShiftDto, ShiftStaffItem, ShiftWindowDto, ExceptionCreate } from "@/contracts/shifts";
+import { VICTIM_LANGS } from "@/contracts/interaction";
+import { record } from "@/core/audit/record";
+import { activeConfig } from "@/core/scoring/activeConfig";
+import { ApiError } from "@/lib/problem";
+import { SHIFT_ROLES, ShiftException, ShiftPattern, User, type Role, type Shift, type ShiftExceptionKind } from "@/models";
+import {
+  MAX_EXTRA_SHIFT_MIN,
+  addDays,
+  canExtend,
+  coverageEnd,
+  coverageFor,
+  currentWindow,
+  inWindDown,
+  indiaDate,
+  indiaMidnight,
+  nextShiftStart,
+  windowsFor,
+  type ShiftExceptionInput,
+  type ShiftPatternInput,
+  type ShiftWindow,
+} from "./times";
+
+/** Built-in value; the rota uses the active scoring config's `allocationPolicy.minCounsellorsPerHour` (AL-D4). */
+export const DEFAULT_MIN_COUNSELLORS = 2;
+/** How many days ahead the windows are worked out (covers "next shift" after a week end). */
+const LOOKAHEAD_DAYS = 7;
+
+// ---- Pure checks --------------------------------------------------------------------------------
+
+/** The fields of an existing exception that a new one could clash with. */
+export interface ExistingException {
+  kind: ShiftExceptionKind;
+  date: string;
+  shift?: Shift | null;
+  start?: Date | null;
+  end?: Date | null;
+}
+
+/**
+ * Pure: whether a supervisor's new exception may be added. LEAVE, CHANGE and EXTRA only (an EXTENSION is
+ * made by the staff member). Refuses a duplicate, an EXTRA that is backwards, longer than 12 hours, does not
+ * start on its date, or overlaps another EXTRA.
+ */
+export function checkNewException(
+  input: { kind: "LEAVE" | "CHANGE" | "EXTRA"; date: string; shift?: Shift | null; start?: Date | null; end?: Date | null },
+  existing: readonly ExistingException[],
+): { ok: true } | { ok: false; code: "SHIFT_CONFLICT" | "VALIDATION_FAILED"; detail: string } {
+  const sameDay = existing.filter((e) => e.date === input.date);
+  if (input.kind === "EXTRA") {
+    const { start, end } = input;
+    if (!start || !end || end <= start) return { ok: false, code: "VALIDATION_FAILED", detail: "The extra shift must end after it starts" };
+    if (end.getTime() - start.getTime() > MAX_EXTRA_SHIFT_MIN * 60_000) return { ok: false, code: "VALIDATION_FAILED", detail: "An extra shift can be at most 12 hours" };
+    if (indiaDate(start) !== input.date) return { ok: false, code: "VALIDATION_FAILED", detail: "The extra shift must start on the date given" };
+    const overlap = existing.some((e) => e.kind === "EXTRA" && e.start && e.end && e.start < end && start < e.end);
+    if (overlap) return { ok: false, code: "SHIFT_CONFLICT", detail: "It overlaps another extra shift" };
+    return { ok: true };
+  }
+  const duplicate = sameDay.some((e) => e.kind === input.kind && (e.shift ?? null) === (input.shift ?? null));
+  if (duplicate) return { ok: false, code: "SHIFT_CONFLICT", detail: "The same change already exists for that date" };
+  if (input.kind === "LEAVE" && sameDay.some((e) => e.kind === "LEAVE" && !e.shift)) return { ok: false, code: "SHIFT_CONFLICT", detail: "The whole date is already leave" };
+  return { ok: true };
+}
+
+/** Pure: the DTO for one window. */
+export function windowDto(w: ShiftWindow): ShiftWindowDto {
+  return { shift: w.shift, date: w.date, start: w.start.toISOString(), end: w.end.toISOString(), extendedBy: w.extendedBy };
+}
+
+/**
+ * Pure: what `GET /me/shift` returns, from the person's windows. The shift rules apply only to someone who
+ * has been given a schedule (a weekly pattern, AL-D21): `enforced` = `hasPattern`.
+ */
+export function myShiftView(windows: readonly ShiftWindow[], isOnDuty: boolean, hasPattern: boolean, now: Date): MyShiftDto {
+  const current = currentWindow(windows, now);
+  const end = coverageEnd(windows, now);
+  const next = nextShiftStart(windows, now);
+  return {
+    current: current ? windowDto(current) : null,
+    coverEnd: end ? end.toISOString() : null,
+    next: next ? next.toISOString() : null,
+    windDown: inWindDown(windows, now),
+    canExtend: canExtend(windows, now).ok,
+    ended: hasPattern && isOnDuty && !current,
+    hasPattern,
+    enforced: hasPattern,
+  };
+}
+
+/**
+ * Pure: may this person switch ON duty now (task A.3, §2.3)? Only shift roles with a schedule are checked
+ * (AL-D21, Hasini's decision): someone with no weekly pattern at all switches on and off as before. Someone
+ * with a schedule may switch on only inside one of their windows (pattern, extra shift or extension);
+ * otherwise refused with the next start.
+ */
+export function checkGoOnDuty(
+  role: Role,
+  windows: readonly ShiftWindow[],
+  opts: { hasPattern: boolean },
+  now: Date,
+): { ok: true } | { ok: false; code: "OFF_SHIFT"; next: Date | null } {
+  if (!(SHIFT_ROLES as readonly string[]).includes(role) || !opts.hasPattern) return { ok: true };
+  if (currentWindow(windows, now)) return { ok: true };
+  return { ok: false, code: "OFF_SHIFT", next: nextShiftStart(windows, now) };
+}
+
+/** For `PATCH /me/duty { isOnDuty: true }`: refuses outside a shift (server-side, not only in the UI). */
+export async function assertMayGoOnDuty(user: { id: string; role: Role }, now = new Date()): Promise<void> {
+  if (!(SHIFT_ROLES as readonly string[]).includes(user.role)) return;
+  const rota = (await rotaFor([new Types.ObjectId(user.id)], now)).get(user.id)!;
+  const check = checkGoOnDuty(user.role, rota.windows, { hasPattern: rota.hasPattern }, now);
+  if (!check.ok) {
+    throw new ApiError("OFF_SHIFT", check.next ? `Your next shift starts at ${check.next.toISOString()}` : "No shift planned. Ask your supervisor.");
+  }
+}
+
+// ---- Loading the rota ---------------------------------------------------------------------------
+
+type Lean<T> = T & { _id: Types.ObjectId };
+
+function toPatternInputs(rows: readonly { shift: string; weekdays: number[]; validFrom: string; validTo?: string | null }[]): ShiftPatternInput[] {
+  return rows.map((r) => ({ shift: r.shift as Shift, weekdays: r.weekdays, validFrom: r.validFrom, validTo: r.validTo ?? null }));
+}
+function toExceptionInputs(rows: readonly { date: string; kind: string; shift?: string | null; start?: Date | null; end?: Date | null; minutes?: number | null }[]): ShiftExceptionInput[] {
+  return rows.map((r) => ({ date: r.date, kind: r.kind as ShiftExceptionKind, shift: (r.shift ?? null) as Shift | null, start: r.start ?? null, end: r.end ?? null, minutes: r.minutes ?? null }));
+}
+
+/** Each person's windows from the day before `around` to `days` days after, plus whether they have a pattern. */
+export async function rotaFor(userIds: readonly Types.ObjectId[], around: Date, days = LOOKAHEAD_DAYS): Promise<Map<string, { windows: ShiftWindow[]; hasPattern: boolean }>> {
+  const from = addDays(indiaDate(around), -1);
+  const to = addDays(indiaDate(around), days + 1);
+  const [patterns, exceptions] = await Promise.all([
+    ShiftPattern.find({ userId: { $in: userIds } }).lean(),
+    ShiftException.find({ userId: { $in: userIds }, date: { $gte: from, $lte: to } }).lean(),
+  ]);
+  const out = new Map<string, { windows: ShiftWindow[]; hasPattern: boolean }>();
+  for (const id of userIds) {
+    const key = String(id);
+    const p = patterns.filter((x) => String(x.userId) === key);
+    const e = exceptions.filter((x) => String(x.userId) === key);
+    out.set(key, { windows: windowsFor(toPatternInputs(p), toExceptionInputs(e), around, days), hasPattern: p.length > 0 });
+  }
+  return out;
+}
+
+// ---- Staff: own shift ---------------------------------------------------------------------------
+
+export async function myShift(user: { id: string; isOnDuty?: boolean }, now = new Date()): Promise<MyShiftDto> {
+  const id = new Types.ObjectId(user.id);
+  const rota = (await rotaFor([id], now)).get(user.id)!;
+  return myShiftView(rota.windows, user.isOnDuty === true, rota.hasPattern, now);
+}
+
+/** Extend once, in the last 30 minutes, by 30 or 60 minutes (§2.2). */
+export async function extendMyShift(user: { id: string; isOnDuty?: boolean }, body: { minutes: 30 | 60; reason: string }, now = new Date()): Promise<MyShiftDto> {
+  const id = new Types.ObjectId(user.id);
+  const rota = (await rotaFor([id], now)).get(user.id)!;
+  const allowed = canExtend(rota.windows, now);
+  if (!allowed.ok) throw new ApiError("EXTEND_NOT_ALLOWED", "You can extend once, in the last 30 minutes of your shift");
+  try {
+    await ShiftException.create({ userId: id, date: allowed.date, kind: "EXTENSION", shift: allowed.shift, minutes: body.minutes, reason: body.reason, createdById: id });
+  } catch (err) {
+    if ((err as { code?: number }).code === 11000) throw new ApiError("EXTEND_NOT_ALLOWED", "This shift has already been extended");
+    throw err;
+  }
+  await record({ actorType: "USER", actorId: user.id, action: "shift.extend", entityType: "user", entityId: user.id, metadata: { date: allowed.date, shift: allowed.shift, minutes: body.minutes } });
+  return myShift(user, now);
+}
+
+// ---- Supervisor: rota ---------------------------------------------------------------------------
+
+async function shiftWorker(userId: string) {
+  const u = await User.findById(userId).select("role isActive").lean();
+  if (!u || !u.isActive || !(SHIFT_ROLES as readonly string[]).includes(u.role)) {
+    throw new ApiError("VALIDATION_FAILED", "Shifts are only for active counsellors, operators and supervisors");
+  }
+  return u;
+}
+
+export async function listPatterns(userId?: string) {
+  const rows = await ShiftPattern.find(userId ? { userId } : {}).sort({ userId: 1, validFrom: 1 }).lean();
+  return { items: rows.map((r) => ({ id: String(r._id), userId: String(r.userId), shift: r.shift, weekdays: r.weekdays, validFrom: r.validFrom, validTo: r.validTo ?? null })) };
+}
+
+/** Replaces the person's weekly pattern (§5.1). */
+export async function putPatterns(supervisorId: string, userId: string, patterns: readonly { shift: Shift; weekdays: number[]; validFrom: string; validTo?: string | null }[]) {
+  await shiftWorker(userId);
+  const uid = new Types.ObjectId(userId);
+  await ShiftPattern.deleteMany({ userId: uid });
+  if (patterns.length) {
+    await ShiftPattern.insertMany(
+      patterns.map((p) => ({ userId: uid, shift: p.shift, weekdays: [...new Set(p.weekdays)].sort(), validFrom: p.validFrom, validTo: p.validTo ?? undefined, createdById: supervisorId })),
+    );
+  }
+  await record({ actorType: "USER", actorId: supervisorId, action: "shift.pattern.set", entityType: "user", entityId: userId, metadata: { patterns: patterns.length } });
+  return listPatterns(userId);
+}
+
+export async function listExceptions(q: { from: string; to: string; userId?: string }) {
+  const rows = await ShiftException.find({ date: { $gte: q.from, $lte: q.to }, ...(q.userId ? { userId: q.userId } : {}) }).sort({ date: 1 }).lean();
+  return {
+    items: rows.map((r) => ({
+      id: String(r._id),
+      userId: String(r.userId),
+      date: r.date,
+      kind: r.kind,
+      shift: r.shift ?? null,
+      start: r.start ? r.start.toISOString() : null,
+      end: r.end ? r.end.toISOString() : null,
+      minutes: r.minutes ?? null,
+      reason: r.reason ?? null,
+    })),
+  };
+}
+
+export async function createException(supervisorId: string, body: ExceptionCreate) {
+  await shiftWorker(body.userId);
+  const start = body.kind === "EXTRA" ? new Date(body.start) : null;
+  const end = body.kind === "EXTRA" ? new Date(body.end) : null;
+  const existing = (await ShiftException.find({ userId: body.userId, date: { $gte: addDays(body.date, -1), $lte: addDays(body.date, 1) } }).lean()) as Lean<ExistingException>[];
+  const check = checkNewException({ kind: body.kind, date: body.date, shift: "shift" in body ? (body.shift ?? null) : null, start, end }, existing);
+  if (!check.ok) throw new ApiError(check.code, check.detail);
+  const doc = await ShiftException.create({
+    userId: body.userId,
+    date: body.date,
+    kind: body.kind,
+    shift: "shift" in body ? body.shift : undefined,
+    start: start ?? undefined,
+    end: end ?? undefined,
+    reason: body.kind === "EXTRA" ? body.reason : undefined,
+    createdById: supervisorId,
+  });
+  // An extra shift is audited as its own action (task: "This writes an audit entry").
+  await record({
+    actorType: "USER",
+    actorId: supervisorId,
+    action: body.kind === "EXTRA" ? "shift.extra" : "shift.exception",
+    entityType: "user",
+    entityId: body.userId,
+    metadata: { exceptionId: String(doc._id), kind: body.kind, date: body.date },
+  });
+  return (await listExceptions({ from: body.date, to: body.date, userId: body.userId })).items.find((i) => i.id === String(doc._id))!;
+}
+
+export async function deleteException(supervisorId: string, id: string): Promise<void> {
+  if (!Types.ObjectId.isValid(id)) throw new ApiError("NOT_FOUND");
+  const doc = await ShiftException.findByIdAndDelete(id).lean();
+  if (!doc) throw new ApiError("NOT_FOUND");
+  await record({ actorType: "USER", actorId: supervisorId, action: "shift.exception.delete", entityType: "user", entityId: String(doc.userId), metadata: { exceptionId: id, kind: doc.kind, date: doc.date } });
+}
+
+// ---- Supervisor: who is planned, and the coverage strip -----------------------------------------
+
+async function shiftPeople() {
+  return User.find({ role: { $in: SHIFT_ROLES }, isActive: true }).select("name role languages isOnDuty").sort({ role: 1, name: 1 }).lean();
+}
+
+export async function shiftStaff(now = new Date()): Promise<{ items: ShiftStaffItem[] }> {
+  const people = await shiftPeople();
+  const rota = await rotaFor(people.map((p) => p._id), now);
+  return {
+    items: people.map((p) => {
+      const r = rota.get(String(p._id))!;
+      const cur = currentWindow(r.windows, now);
+      return { id: String(p._id), name: p.name, role: p.role as Role, languages: p.languages ?? [], isOnDuty: p.isOnDuty === true, current: cur ? windowDto(cur) : null, hasPattern: r.hasPattern };
+    }),
+  };
+}
+
+/** The 24 India-time hours of a date (§2.4). */
+export async function coverage(date: string) {
+  const people = await shiftPeople();
+  const around = new Date(indiaMidnight(date).getTime() + 12 * 3_600_000);
+  const rota = await rotaFor(people.map((p) => p._id), around, 1);
+  const hours = coverageFor(
+    people.map((p) => ({ role: p.role as Role, languages: p.languages ?? [], windows: rota.get(String(p._id))!.windows })),
+    date,
+    { minCounsellors: (await activeConfig()).allocationPolicy.minCounsellorsPerHour, languages: VICTIM_LANGS },
+  );
+  return { date, hours };
+}

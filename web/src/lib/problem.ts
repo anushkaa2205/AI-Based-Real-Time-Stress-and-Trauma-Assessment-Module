@@ -9,7 +9,6 @@ export const ERROR_CODES = {
   UNAUTHENTICATED: { status: 401, title: "Sign-in required" },
   SESSION_EXPIRED: { status: 401, title: "Session expired" },
   INVALID_API_KEY: { status: 401, title: "Invalid API key" },
-  TOTP_REQUIRED: { status: 401, title: "Authenticator code required" },
   FORBIDDEN: { status: 403, title: "Forbidden" },
   SCOPE_MISSING: { status: 403, title: "Scope missing" },
   CONSENT_NOT_GIVEN_FOR_SHARING: { status: 403, title: "Consent not given for sharing" },
@@ -25,6 +24,10 @@ export const ERROR_CODES = {
   FOLLOW_UP_REQUIRED: { status: 422, title: "Follow-up required" },
   INVALID_CONFIG: { status: 422, title: "Invalid configuration" },
   REFERRAL_TOO_DETAILED: { status: 422, title: "Referral text too detailed" },
+  // Staff shifts (task A.2, hasini_allocation.md §5.4)
+  OFF_SHIFT: { status: 409, title: "Not on shift" },
+  EXTEND_NOT_ALLOWED: { status: 409, title: "The shift cannot be extended now" },
+  SHIFT_CONFLICT: { status: 409, title: "This clashes with another rota change" },
   RATE_LIMITED: { status: 429, title: "Too many requests" },
   ANALYSIS_DEGRADED: { status: 503, title: "Analysis degraded" },
   INTERNAL: { status: 500, title: "Something went wrong" },

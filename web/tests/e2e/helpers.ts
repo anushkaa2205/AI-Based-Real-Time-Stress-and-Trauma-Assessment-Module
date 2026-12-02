@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
 import mongoose from "mongoose";
-import { generate } from "otplib";
 
 process.loadEnvFile(resolve(__dirname, "../../.env.local"));
 
@@ -11,7 +10,6 @@ export interface PortalUser {
   role: string;
   email: string;
   password: string;
-  totpSecret: string | null;
 }
 
 export function portalUser(role: string): PortalUser {
@@ -20,10 +18,9 @@ export function portalUser(role: string): PortalUser {
     if (!new RegExp(`^${role}\\s*$`, "m").test(block)) continue;
     const email = block.match(/email:\s+(\S+)/)?.[1];
     const password = block.match(/password:\s+(\S+)/)?.[1];
-    const totp = block.match(/totp:\s+(otpauth:\S+)/)?.[1];
-    if (email && password) return { role, email, password, totpSecret: totp ? new URL(totp).searchParams.get("secret") : null };
+    if (email && password) return { role, email, password };
   }
-  throw new Error(`No staff credentials for ${role}. Run: npm run seed -- --reset-totp`);
+  throw new Error(`No staff credentials for ${role}. Run: npm run seed`);
 }
 
 let ip = Math.floor(Math.random() * 200);
@@ -49,10 +46,6 @@ async function signIn(page: Page, role: string): Promise<void> {
   await page.setExtraHTTPHeaders({ "x-forwarded-for": freshIp() });
   const r = await page.request.post("/api/v1/staff/auth/login", { data: { email: u.email, password: u.password } });
   if (r.status() !== 200) throw new Error(`login failed for ${role}: ${r.status()}`);
-  if ((await r.json()).requiresTotp) {
-    const t = await page.request.post("/api/v1/staff/auth/totp", { data: { code: await generate({ secret: u.totpSecret! }) } });
-    if (t.status() !== 200) throw new Error(`TOTP failed for ${role}: ${t.status()}`);
-  }
 }
 
 export type Lang = "en" | "hi" | "mr" | "ta" | "bn";
@@ -135,4 +128,34 @@ export async function withDb<T>(fn: (db: mongoose.mongo.Db) => Promise<T>): Prom
   } finally {
     await conn.close();
   }
+}
+
+/**
+ * Counsellors see only the cases assigned to them (A.6b, AL-D15), so a test that signs in as the demo counsellor
+ * first gives its new case to them, the way a supervisor would (rule MANUAL, so the "not opened in time" check
+ * leaves it alone). `releaseDemoAssignments()` in `afterAll` sends those cases back to the pool, so the demo
+ * counsellor does not pile up open cases across runs. Accepts a docket number or a case id.
+ */
+const assignedByTests: mongoose.Types.ObjectId[] = [];
+
+export async function assignToDemoCounsellor(docketOrCaseId: string): Promise<string> {
+  return withDb(async (db) => {
+    const me = await db.collection("users").findOne({ email: portalUser("COUNSELLOR").email }, { projection: { _id: 1 } });
+    if (!me) throw new Error("demo counsellor missing: run npm run seed");
+    const filter = mongoose.isValidObjectId(docketOrCaseId) && !docketOrCaseId.startsWith("NHAA-") ? { _id: new mongoose.Types.ObjectId(docketOrCaseId) } : { docketNumber: docketOrCaseId };
+    const c = await db.collection("cases").findOneAndUpdate(
+      filter,
+      { $set: { assignedCounsellorId: me._id, assignment: { at: new Date(), rule: "MANUAL", trigger: "MANUAL", manual: true } } },
+      { projection: { _id: 1 } },
+    );
+    if (!c) throw new Error(`case ${docketOrCaseId} not found`);
+    assignedByTests.push(c._id as mongoose.Types.ObjectId);
+    return String(c._id);
+  });
+}
+
+export async function releaseDemoAssignments(): Promise<void> {
+  if (!assignedByTests.length) return;
+  const ids = assignedByTests.splice(0);
+  await withDb((db) => db.collection("cases").updateMany({ _id: { $in: ids } }, { $unset: { assignedCounsellorId: "", assignment: "" } }));
 }

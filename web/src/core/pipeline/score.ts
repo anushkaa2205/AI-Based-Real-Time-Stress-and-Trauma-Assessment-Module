@@ -20,14 +20,16 @@ import { contextSignals, type CaseContextInput } from "@/core/scoring/context";
 import { applyOverrides, flagsFrom } from "@/core/scoring/overrides";
 import type { CaseFact, IndicatorInput, OverrideFlag, RiskBand, ScoringConfig } from "@/core/scoring/types";
 import {
-  ONCALL,
+  SUPERVISORS,
   interactionChannel,
   queueChannelsFor,
+  userChannel,
   type CaseEventData,
   type OutboundEvent,
 } from "@/lib/realtime/channels";
-import { Alert, Assessment, Indicator, Job, Recommendation, URGENCIES, type ActorType, type CaseDoc, type IndicatorStatus, type InteractionDoc, type Urgency } from "@/models";
+import { Alert, Assessment, Indicator, Interaction, Job, Recommendation, URGENCIES, type ActorType, type CaseDoc, type IndicatorStatus, type InteractionDoc, type Urgency } from "@/models";
 import { Types as MTypes, type HydratedDocument } from "mongoose";
+import { applyCaseStatus } from "@/core/cases/sync-status";
 
 const ID = (v: unknown) => String(v);
 const isObjectId = (s: string | null | undefined): s is string => !!s && /^[a-f0-9]{24}$/.test(s);
@@ -154,9 +156,12 @@ async function raiseAlertIfNeeded(
     reason: args.reason,
     createdAt: (alert.createdAt ?? now).toISOString(),
   };
-  // On-call only: district officers see an alert once it escalates to them (matrix §4),
-  // and queue channels also reach roles with reduced access.
-  return [{ channel: ONCALL, event: "alert.created" as const, data }];
+  // A.6b (AL-D17): alerts follow the assignment: supervisors, the case's assigned counsellor, and the operator
+  // holding the live call (supervisors only when nobody holds it). District officers see it once it escalates
+  // to them (matrix §4); queue channels are not used because they also reach roles with reduced access.
+  const holder = await Interaction.findById(args.interactionId).select("operatorId").session(session).lean();
+  const people = [caseDoc.assignedCounsellorId, holder?.operatorId].filter(Boolean).map((id) => userChannel(ID(id)));
+  return [SUPERVISORS, ...new Set(people)].map((channel) => ({ channel, event: "alert.created" as const, data }));
 }
 
 export function caseEventData(caseDoc: CaseDoc & { _id: unknown }): CaseEventData {
@@ -356,8 +361,9 @@ export async function scoreInteraction(
       ...(await raiseAlertIfNeeded(session, { caseDoc, interactionId: interaction._id, prev: prevBand, next: newBand, reason }, config, now)),
     );
   }
+  await applyCaseStatus(caseDoc, { trigger: "SCORING", actor: opts.actor, session, now: opts.now }); // H.2, D5: auto-triggered emergency support → Support arranged
   const districtId = caseDoc.districtId ? ID(caseDoc.districtId) : null;
-  for (const channel of queueChannelsFor(districtId)) {
+  for (const channel of queueChannelsFor(districtId, caseDoc.assignedCounsellorId ? ID(caseDoc.assignedCounsellorId) : null)) {
     events.push({ channel, event: "case.updated", data: caseEventData(caseDoc) });
     if (assessmentId) {
       events.push({ channel, event: "assessment.updated", data: { caseId: ID(caseDoc._id), band: newBand, svi: caseDoc.currentSvi ?? null } });

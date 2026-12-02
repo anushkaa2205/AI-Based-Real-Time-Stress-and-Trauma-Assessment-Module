@@ -5,17 +5,23 @@
  */
 import { expect, test } from "@playwright/test";
 import mongoose from "mongoose";
-import { dropIntegrationKeys, integrationSession, staffLogin, withDb } from "./helpers";
+import { assignToDemoCounsellor, dropIntegrationKeys, integrationSession, releaseDemoAssignments, staffLogin, withDb } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 test.afterAll(dropIntegrationKeys);
+test.afterAll(releaseDemoAssignments);
 
 /** The person says the accused is outside the house now: the safety lexicon fires OV-2 → Critical. */
 const DANGER_NOW = "They are standing outside my house right now.";
 
-/** A new interaction from a calling system (text analysis and counsellor sharing consented). */
+/**
+ * A new interaction from a calling system (text analysis and counsellor sharing consented), its case given to the
+ * demo counsellor before the first message, so the alert reaches them live (alerts follow the assignment, A.6b).
+ */
 async function makeCritical(request: Parameters<typeof integrationSession>[0]) {
-  return integrationSession(request);
+  const v = await integrationSession(request);
+  await assignToDemoCounsellor(v.docketNumber);
+  return v;
 }
 
 test("a Critical case appears on the counsellor's screen within 5 s, without a refresh (AC-ALR-01, AC-RISK-04)", async ({ page, request }) => {

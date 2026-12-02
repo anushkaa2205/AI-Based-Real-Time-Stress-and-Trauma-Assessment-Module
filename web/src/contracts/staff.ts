@@ -24,8 +24,9 @@ import { API_SCOPES } from "@/models/enums";
 // --- §5.1 session ---------------------------------------------------------
 
 export const LoginRequest = z.object({ email: z.email().max(200), password: z.string().min(1).max(200) });
-export const LoginResponse = z.object({ requiresTotp: z.boolean() });
-export const TotpRequest = z.object({ code: z.string().regex(/^\d{6}$/, "must be 6 digits") });
+export const LoginResponse = z.object({
+  user: z.object({ id: z.string(), name: z.string(), role: z.string(), districtId: z.string().nullable(), stateId: z.string().nullable() }),
+});
 
 export const Me = z.object({
   id: ObjectIdStr,

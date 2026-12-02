@@ -6,10 +6,14 @@
 import { z } from "zod";
 import { DIMENSIONS, RISK_BANDS, ROLES, SIGNAL_SOURCES, SUPPORT_TYPES, URGENCIES } from "@/models/enums";
 import { CASE_FACTS, OVERRIDE_FLAGS, type ScoringConfig } from "./types";
+import { VICTIM_LANGS } from "@/contracts/interaction";
+import { DEFAULT_ALLOCATION_POLICY_CONFIG } from "./allocationDefaults";
 
 const EPS = 1e-6;
 const unit = z.number().min(0).max(1);
 const band = z.enum(RISK_BANDS);
+/** 30 s to one day */
+const openWithin = z.number().int().min(30).max(86_400);
 
 const RecCondition = z.union([
   z.object({ band }).strict(),
@@ -57,6 +61,16 @@ export const ScoringConfigSchema = z
       criticalAckTimeoutSec: z.number().int().positive(),
       escalationChain: z.array(z.enum(ROLES)).min(1),
     }),
+    // Configs saved before AL-D4 have no allocationPolicy: they get today's defaults instead of failing.
+    allocationPolicy: z
+      .object({
+        maxOpenCases: z.number().int().min(1).max(50),
+        windDownMin: z.number().int().min(0).max(120),
+        minCounsellorsPerHour: z.number().int().min(1).max(50),
+        fallbackLanguages: z.array(z.enum(VICTIM_LANGS)).min(1),
+        openWithinSec: z.object({ CRITICAL: openWithin, HIGH: openWithin, MODERATE: openWithin, LOW: openWithin, NONE: openWithin }),
+      })
+      .default(() => structuredClone(DEFAULT_ALLOCATION_POLICY_CONFIG) as never),
   })
   .superRefine((c, ctx) => {
     const sum = Object.values(c.dimensionWeights).reduce((a, b) => a + b, 0);
@@ -75,6 +89,13 @@ export const ScoringConfigSchema = z
     const ids = c.safetyOverrides.map((o) => o.id);
     if (new Set(ids).size !== ids.length) {
       ctx.addIssue({ code: "custom", path: ["safetyOverrides"], message: "override ids must be unique" });
+    }
+    const ow = c.allocationPolicy.openWithinSec;
+    if (!(ow.CRITICAL <= ow.HIGH && ow.HIGH <= ow.MODERATE && ow.MODERATE <= ow.LOW)) {
+      ctx.addIssue({ code: "custom", path: ["allocationPolicy", "openWithinSec"], message: "a higher band must not get longer: CRITICAL <= HIGH <= MODERATE <= LOW" });
+    }
+    if (new Set(c.allocationPolicy.fallbackLanguages).size !== c.allocationPolicy.fallbackLanguages.length) {
+      ctx.addIssue({ code: "custom", path: ["allocationPolicy", "fallbackLanguages"], message: "languages must not repeat" });
     }
     c.recommendationRules.forEach((r, i) => {
       if (Object.keys(r.urgencyByBand).length === 0) {

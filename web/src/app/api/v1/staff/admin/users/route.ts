@@ -1,4 +1,4 @@
-/** GET/POST /api/v1/staff/admin/users (task 8.6, §5.9). The temporary password and TOTP link are shown once. */
+/** GET/POST /api/v1/staff/admin/users (task 8.6, §5.9). The temporary password is shown once. */
 import { AdminUserCreate } from "@/contracts/staff";
 import { createUser, listUsers } from "@/core/admin/users";
 import { route } from "@/lib/route";

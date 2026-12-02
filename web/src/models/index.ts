@@ -4,6 +4,7 @@ import { ApiClient } from "./api-client";
 import { Assessment } from "./assessment";
 import { AuditLog } from "./audit-log";
 import { Case } from "./case";
+import { CaseAssignment } from "./case-assignment";
 import { CaseNote } from "./case-note";
 import { DailyStat } from "./daily-stat";
 import { District } from "./district";
@@ -16,6 +17,8 @@ import { RateLimit } from "./rate-limit";
 import { Recommendation } from "./recommendation";
 import { Referral } from "./referral";
 import { ScoringConfig } from "./scoring-config";
+import { ShiftException } from "./shift-exception";
+import { ShiftPattern } from "./shift-pattern";
 import { State } from "./state";
 import { StoredAudio } from "./stored-audio";
 import { Subject } from "./subject";
@@ -33,6 +36,7 @@ export {
   Assessment,
   AuditLog,
   Case,
+  CaseAssignment,
   CaseNote,
   DailyStat,
   District,
@@ -45,6 +49,8 @@ export {
   Recommendation,
   Referral,
   ScoringConfig,
+  ShiftException,
+  ShiftPattern,
   State,
   StoredAudio,
   Subject,
@@ -60,6 +66,7 @@ export const ASSESS_MODELS = [
   ApiClient,
   Subject,
   Case,
+  CaseAssignment,
   Interaction,
   Message,
   VoiceWindow,
@@ -67,6 +74,8 @@ export const ASSESS_MODELS = [
   Indicator,
   Assessment,
   ScoringConfig,
+  ShiftException,
+  ShiftPattern,
   CaseNote,
   Recommendation,
   Referral,

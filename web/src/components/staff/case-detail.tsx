@@ -12,6 +12,7 @@ import { BandBadge } from "./band-badge";
 import { PageHeader } from "./page-header";
 import { RecommendationActions } from "./recommendation-actions";
 import { useEnumLabel } from "./use-labels";
+import { AssignmentPanel } from "./assignment-panel";
 
 /** Appendix A, step 3: 0–29 Low · 30–54 Moderate · 55–74 High · 75–100 Critical */
 const THRESHOLDS = [30, 55, 75];
@@ -318,6 +319,8 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
         <span className="tag">{e("status", c.status)}</span>
         <span className="text-sm text-ink-2">{c.assignedTo ? t("assignedTo", { name: c.assignedTo.name }) : t("unassigned")}</span>
       </PageHeader>
+      {/* A.8: who holds the case and why; the supervisor's "Assign to" menu. */}
+      <AssignmentPanel caseId={caseId} onChanged={() => void load()} />
       {msg && (
         <p role="status" data-testid="case-message" className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink-2">
           {msg}

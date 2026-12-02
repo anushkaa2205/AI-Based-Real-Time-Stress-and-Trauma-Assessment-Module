@@ -15,6 +15,9 @@ export async function staffCanSubscribe(user: StaffUser, channel: string): Promi
       return access(user, "alert.read") === "full";
     case "supervisors":
       return user.role === "NHAA_SUPERVISOR";
+    case "user":
+      // A.6b (AL-D18): a personal channel is for that person only.
+      return c.userId === user.id;
     case "role":
       return user.role === c.role && user.districtId === c.districtId;
     case "queue": {

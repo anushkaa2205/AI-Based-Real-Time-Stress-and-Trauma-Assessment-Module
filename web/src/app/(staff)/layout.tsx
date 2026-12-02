@@ -12,12 +12,14 @@ import { AlertBanner } from "@/components/staff/alert-banner";
 import { RealtimeProvider, type RealtimeConfig } from "@/components/realtime/realtime-provider";
 import { access } from "@/core/policies/rbac";
 import { env } from "@/lib/env";
-import { ONCALL, SUPERVISORS, roleChannel } from "@/lib/realtime/channels";
+import { SUPERVISORS, roleChannel, userChannel } from "@/lib/realtime/channels";
 import { canOpen, navFor, pageKeyOf } from "@/lib/staff-nav";
 import { currentStaff } from "@/lib/staff-session";
+import { SHIFT_ROLES } from "@/models/enums";
 import { DutyToggle } from "./duty-toggle";
 import { SignOutButton } from "./sign-out-button";
 import { StaffNavLinks } from "./staff-nav-links";
+import { WaitingNotice } from "@/components/staff/waiting-notice"; // AL-D9
 
 export default async function StaffLayout({ children }: { children: React.ReactNode }) {
   const user = await currentStaff();
@@ -30,8 +32,10 @@ export default async function StaffLayout({ children }: { children: React.ReactN
   // Only the public key and cluster go to the browser; the secret never leaves the server.
   const realtime: RealtimeConfig =
     e.REALTIME_DRIVER === "pusher" ? { driver: "pusher", key: e.PUSHER_KEY, cluster: e.PUSHER_CLUSTER } : { driver: "sse" };
+  // A.6b (AL-D17): alerts follow the assignment. Counsellors and operators get theirs on their own channel;
+  // supervisors on the supervisors' channel; district officers once escalated to them.
   const alertChannels = [
-    ...(access(user, "alert.read") === "full" ? [ONCALL] : []),
+    ...(user.role === "COUNSELLOR" || user.role === "OPERATOR" || user.role === "NHAA_SUPERVISOR" ? [userChannel(user.id)] : []),
     ...(user.role === "NHAA_SUPERVISOR" ? [SUPERVISORS] : []),
     ...(user.role === "DISTRICT_OFFICER" && user.districtId ? [roleChannel("DISTRICT_OFFICER", user.districtId)] : []),
   ];
@@ -57,10 +61,11 @@ export default async function StaffLayout({ children }: { children: React.ReactN
             <span className="tag border-white/15 bg-white/10 text-white/80 md:hidden">{roleLabel}</span>
           </div>
           <nav aria-label={t("shell.staffNav")} className="md:flex-1">
-            <StaffNavLinks items={nav} />
+            <StaffNavLinks items={nav} unassignedBadgeOn={access(user, "case.assign") ? "/counsellor" : undefined} />
           </nav>
           <div className="flex flex-col gap-3 border-t border-white/10 pt-4">
-            {(user.role === "COUNSELLOR" || user.role === "OPERATOR") && <DutyToggle initial={user.isOnDuty} />}
+            {/* Task A.3, AL-D10: every shift role (counsellor, operator, supervisor) has the switch. */}
+            {(SHIFT_ROLES as readonly string[]).includes(user.role) && <DutyToggle initial={user.isOnDuty} />}
             <div className="flex items-center gap-2.5 px-1">
               <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-semibold text-white">
                 {initials}
@@ -78,6 +83,8 @@ export default async function StaffLayout({ children }: { children: React.ReactN
             <LanguageSwitcher />
           </div>
           {showAlerts && <AlertBanner channels={alertChannels} caseHref={canOpen(user.role, "counsellor") ? "/counsellor/case" : null} />}
+          {/* AL-D9: supervisors are told at once when a case is left waiting with no counsellor. */}
+          {user.role === "NHAA_SUPERVISOR" && <WaitingNotice caseHref={canOpen(user.role, "counsellor") ? "/counsellor/case" : null} />}
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 md:px-8 md:py-7">{children}</main>
         </div>
       </div>

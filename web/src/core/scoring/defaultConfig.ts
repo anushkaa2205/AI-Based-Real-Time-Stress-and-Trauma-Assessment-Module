@@ -4,6 +4,7 @@
  * The seed script stores this in `scoring_configs`; tests use it directly.
  */
 import type { ScoringConfig } from "./types";
+import { DEFAULT_ALLOCATION_POLICY_CONFIG } from "./allocationDefaults";
 
 export const DEFAULT_CONFIG: ScoringConfig = {
   version: 3, // v2: OV-9 "not safe right now" → minimum High · v3: screener source removed (task M.3)
@@ -188,4 +189,7 @@ export const DEFAULT_CONFIG: ScoringConfig = {
     criticalAckTimeoutSec: 120,
     escalationChain: ["COUNSELLOR", "NHAA_SUPERVISOR", "DISTRICT_OFFICER"],
   },
+
+  // Automatic allocation (AL-D4, docs/hasini_allocation.md §2.3, §3.1)
+  allocationPolicy: DEFAULT_ALLOCATION_POLICY_CONFIG,
 };

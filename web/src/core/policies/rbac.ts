@@ -19,6 +19,9 @@ export const ACTIONS = [
   "referral.update",
   "alert.read", // list and acknowledge
   "followup.manage",
+  "shift.self", // own shift, extend (task A.2, AL-D1)
+  "shift.manage", // rota, leave, extra shifts, coverage (task A.2, AL-D1)
+  "case.assign", // assign, reassign or unassign a case (task A.8, AL-D1(b))
   "analytics.read",
   "identity.read", // GET /cases/{id}/identity (PII)
   "scoringConfig.read",
@@ -65,8 +68,8 @@ const inDistrict = (u: PolicyUser, r?: PolicyResource) => !!u.districtId && (!r 
 const inState = (u: PolicyUser, r?: PolicyResource) => !!u.stateId && (!r || r.stateId === u.stateId);
 
 const ownCall = (u: PolicyUser, r?: PolicyResource) => !r || (r.operatorIds ?? []).includes(u.id);
-const assignedOrOnDuty = (u: PolicyUser, r?: PolicyResource) =>
-  !r || r.assignedCounsellorId === u.id || u.isOnDuty === true;
+/** A.6b (AL-D15, AL-D16): a counsellor acts only on cases assigned to them. Being on duty no longer opens other cases. */
+const ownCase = (u: PolicyUser, r?: PolicyResource) => !r || r.assignedCounsellorId === u.id;
 const ownReferralRole = (u: PolicyUser, r?: PolicyResource) => !r || r.referralTargetRole === u.role;
 
 const POLICE_PROTECTION_TYPES: readonly SupportType[] = ["POLICE_INTERVENTION", "WITNESS_PROTECTION"];
@@ -100,7 +103,7 @@ const MATRIX: Record<Action, Partial<Record<Role, Rule>>> = {
   "case.read": {
     OPERATOR: (u, r) => yes(ownCall(u, r)),
     NHAA_SUPERVISOR: full,
-    COUNSELLOR: (u, r) => yes(assignedOrOnDuty(u, r)),
+    COUNSELLOR: (u, r) => yes(ownCase(u, r)),
     DISTRICT_OFFICER: (u, r) => yes(inDistrict(u, r), "reduced"),
     STATE_ADMIN: (u, r) => yes(inState(u, r) && (!r || r.escalated === true), "reduced"),
   },
@@ -109,24 +112,24 @@ const MATRIX: Record<Action, Partial<Record<Role, Rule>>> = {
     // §4 rule 3: transcripts need shareWithCounsellor consent, except for staff who
     // handled the live interaction (decided 2026-11-15: supervisors respect consent too).
     NHAA_SUPERVISOR: (u, r) => yes(!r || r.shareWithCounsellor === true || (r.operatorIds ?? []).includes(u.id)),
-    COUNSELLOR: (u, r) => yes(assignedOrOnDuty(u, r) && (!r || r.shareWithCounsellor === true)),
+    COUNSELLOR: (u, r) => yes(ownCase(u, r) && (!r || r.shareWithCounsellor === true)),
   },
   "case.assessment.read": {
     OPERATOR: full,
     NHAA_SUPERVISOR: full,
-    COUNSELLOR: full,
+    COUNSELLOR: (u, r) => yes(ownCase(u, r)),
     DISTRICT_OFFICER: (u, r) => yes(inDistrict(u, r), "reduced"),
   },
-  "case.review": { NHAA_SUPERVISOR: full, COUNSELLOR: full },
+  "case.review": { NHAA_SUPERVISOR: full, COUNSELLOR: (u, r) => yes(ownCase(u, r)) },
   "recommendation.decide": {
     NHAA_SUPERVISOR: full,
-    COUNSELLOR: full,
+    COUNSELLOR: (u, r) => yes(ownCase(u, r)),
     DISTRICT_OFFICER: (u, r) =>
       yes(inDistrict(u, r) && (!r || (!!r.recommendationType && POLICE_PROTECTION_TYPES.includes(r.recommendationType)))),
   },
   "referral.list": {
     NHAA_SUPERVISOR: full,
-    COUNSELLOR: full,
+    COUNSELLOR: (u, r) => yes(ownCase(u, r)),
     DISTRICT_OFFICER: (u, r) => yes(inDistrict(u, r)),
     POLICE_LIAISON: (u, r) => yes(inDistrict(u, r) && ownReferralRole(u, r)),
     WELFARE_OFFICER: (u, r) => yes(inDistrict(u, r) && ownReferralRole(u, r)),
@@ -141,14 +144,18 @@ const MATRIX: Record<Action, Partial<Record<Role, Rule>>> = {
   "alert.read": {
     OPERATOR: full,
     NHAA_SUPERVISOR: full,
-    COUNSELLOR: full,
+    COUNSELLOR: (u, r) => yes(ownCase(u, r)),
     DISTRICT_OFFICER: (u, r) => yes(inDistrict(u, r) && (!r || (r.alertEscalationLevel ?? 0) >= DISTRICT_ALERT_LEVEL)),
   },
   "followup.manage": {
     NHAA_SUPERVISOR: full,
-    COUNSELLOR: full,
+    COUNSELLOR: (u, r) => yes(ownCase(u, r)),
     DISTRICT_OFFICER: (u, r) => yes(inDistrict(u, r)),
   },
+  // Staff shifts (task A.2, AL-D1): the roles that work shifts see their own; the supervisor keeps the rota.
+  "shift.self": { OPERATOR: full, NHAA_SUPERVISOR: full, COUNSELLOR: full },
+  "shift.manage": { NHAA_SUPERVISOR: full },
+  "case.assign": { NHAA_SUPERVISOR: full }, // A.8: only a supervisor assigns (AL-D0, AL-D1)
   "analytics.read": {
     NHAA_SUPERVISOR: full,
     DISTRICT_OFFICER: (u, r) => yes(inDistrict(u, r)),
@@ -180,6 +187,8 @@ export function can(user: PolicyUser, action: Action, resource?: PolicyResource)
 /** Query scope for list endpoints, so district/state roles never load out-of-scope rows. */
 export type ListScope =
   | { kind: "all" }
+  /** A.6b: a counsellor lists only the cases assigned to them */
+  | { kind: "own"; userId: string }
   | { kind: "district"; districtId: string }
   | { kind: "state"; stateId: string };
 
@@ -187,6 +196,7 @@ const DISTRICT_SCOPED: readonly Role[] = ["DISTRICT_OFFICER", "POLICE_LIAISON", 
 
 export function listScope(user: PolicyUser, action: Action): ListScope | null {
   if (!can(user, action)) return null;
+  if (user.role === "COUNSELLOR") return { kind: "own", userId: user.id }; // A.6b (AL-D15, AL-D16)
   if (DISTRICT_SCOPED.includes(user.role)) return user.districtId ? { kind: "district", districtId: user.districtId } : null;
   if (user.role === "STATE_ADMIN") return user.stateId ? { kind: "state", stateId: user.stateId } : null;
   return { kind: "all" };

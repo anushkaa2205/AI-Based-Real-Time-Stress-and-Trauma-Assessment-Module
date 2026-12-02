@@ -6,10 +6,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { STAFF_PAGES, homeFor, navFor } from "../../src/lib/staff-nav";
 import type { Role } from "../../src/models/enums";
-import { dropIntegrationKeys, integrationSession, staffLogin, withDb } from "./helpers";
+import { assignToDemoCounsellor, dropIntegrationKeys, integrationSession, releaseDemoAssignments, staffLogin, withDb } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 test.afterAll(dropIntegrationKeys);
+test.afterAll(releaseDemoAssignments);
 
 /**
  * A Critical case with "accused nearby" in NHAA's case details (sent as `/context` metadata, OV-2)
@@ -18,7 +19,8 @@ test.afterAll(dropIntegrationKeys);
 async function policeCase(request: Parameters<typeof integrationSession>[0]) {
   const v = await integrationSession(request, { consent: { followUpContact: true } });
   expect((await v.call("/context", { accusedNearby: true }, "put")).status()).toBe(200);
-  const caseId = await withDb(async (db) => String((await db.collection("cases").findOne({ docketNumber: v.docketNumber }))!._id));
+  // Given to the demo counsellor, who approves and closes it below (counsellors see only their own cases, A.6b).
+  const caseId = await assignToDemoCounsellor(v.docketNumber);
   return { ...v, caseId };
 }
 

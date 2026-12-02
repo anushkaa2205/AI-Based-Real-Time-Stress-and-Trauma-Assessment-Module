@@ -36,6 +36,6 @@ export const POST = route({ auth: "staff", action: "case.review", body: BandOver
     entityId: String(c._id),
     metadata: { fromBand, toBand: body.toBand },
   });
-  await publish(queueChannelsFor(c.districtId ? String(c.districtId) : null).map((channel) => ({ channel, event: "case.updated" as const, data: caseEventData(c.toObject()) })));
+  await publish(queueChannelsFor(c.districtId ? String(c.districtId) : null, c.assignedCounsellorId ? String(c.assignedCounsellorId) : null).map((channel) => ({ channel, event: "case.updated" as const, data: caseEventData(c.toObject()) })));
   return Response.json({ band: c.currentBand, overrideLockedBand: c.overrideLockedBand }, { status: 201 });
 });
