@@ -24,6 +24,8 @@ const handlers = (src: string) =>
 const PUBLIC = new Set([
   "v1/staff/auth/login/route.ts", // sign-in (rate limited)
   "v1/staff/auth/logout/route.ts",
+  "v1/staff/auth/forgot/route.ts", // staff accounts: forgot password (same reply for every address, rate limited)
+  "v1/staff/auth/reset/route.ts", // staff accounts: reset with an e-mailed single-use link (rate limited)
   "v1/staff/health/route.ts", // no data
 ]);
 
