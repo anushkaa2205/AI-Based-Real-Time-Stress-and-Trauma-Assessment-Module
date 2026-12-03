@@ -8,8 +8,8 @@
  *
  * Closing: cases → Closed (closedAsTestData), their open alerts → Resolved, proposed recommendations → Superseded,
  * pending/accepted referrals → Declined ("test data"), active conversations → Ended, running assignments → ended,
- * scheduled follow-ups → Cancelled, their pending jobs removed. Nothing is deleted. One audit entry per case
- * (SYSTEM, ids only). Prints counts only, never case content.
+ * scheduled follow-ups → Cancelled, their pending jobs removed, all in one short transaction. Nothing is deleted.
+ * Then one audit entry per case (SYSTEM, ids only). Prints counts only, never case content.
  */
 import "./load-env";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -71,7 +71,8 @@ async function apply(conn: mongoose.mongo.Db, before: Date) {
   const backup: Backup = { createdAt: new Date().toISOString(), before: before.toISOString(), cases: found.cases, related: found.related, jobs: found.jobs };
   writeFileSync(file, EJSON.stringify(backup, undefined, 0, { relaxed: false }), { mode: 0o600 });
   console.log(`backup written: .backup/test-cases-${stamp}.json`);
-  // 2. One transaction: all or nothing.
+  // 2. One short transaction for the data changes (all or nothing); the audit entries follow after commit, because
+  // they are written one at a time (hash chain) and would make the transaction outlive Atlas's time limit.
   const now = new Date();
   const session = await mongoose.startSession();
   try {
@@ -83,14 +84,25 @@ async function apply(conn: mongoose.mongo.Db, before: Date) {
         if (ids.length) await conn.collection(step.collection).updateMany({ _id: { $in: ids as Types.ObjectId[] } }, { $set: step.set(now) }, { session });
       }
       if (found.jobs.length) await conn.collection("jobs").deleteMany({ _id: { $in: found.jobs.map((j) => j._id) } }, { session });
-      for (const c of found.cases) {
-        await record({ actorType: "SYSTEM", actorId: "maintenance", action: "case.close", entityType: "case", entityId: String(c._id), metadata: { reason: TEST_DATA_REASON } }, session);
-      }
     });
   } finally {
     await session.endSession();
   }
   console.log(`closed ${found.cases.length} cases (undo: npm run db:close-test-cases -- --undo .backup/test-cases-${stamp}.json)`);
+  await auditEach(found.cases, "case.close", TEST_DATA_REASON);
+}
+
+/** One audit entry per case after the commit (SYSTEM, ids only). Reports, never hides, entries that could not be written. */
+async function auditEach(cases: Record<string, unknown>[], action: string, reason: string) {
+  let failed = 0;
+  for (const c of cases) {
+    try {
+      await record({ actorType: "SYSTEM", actorId: "maintenance", action, entityType: "case", entityId: String(c._id), metadata: { reason } });
+    } catch {
+      failed++;
+    }
+  }
+  console.log(`audit entries: ${cases.length - failed} written${failed ? `, ${failed} FAILED (the data change is done; re-run is safe)` : ""}`);
 }
 
 async function undo(conn: mongoose.mongo.Db, file: string) {
@@ -98,19 +110,23 @@ async function undo(conn: mongoose.mongo.Db, file: string) {
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
-      for (const c of backup.cases) await conn.collection("cases").updateOne({ _id: c._id as Types.ObjectId }, restoreUpdate(c, CASE_FIELDS), { session });
-      for (const step of RELATED_STEPS) {
-        for (const r of backup.related[step.collection] ?? []) await conn.collection(step.collection).updateOne({ _id: r._id as Types.ObjectId }, restoreUpdate(r, step.fields), { session });
+      // One bulk write per collection, so the transaction stays short.
+      if (backup.cases.length) {
+        await conn.collection("cases").bulkWrite(backup.cases.map((c) => ({ updateOne: { filter: { _id: c._id as Types.ObjectId }, update: restoreUpdate(c, CASE_FIELDS) } })), { session });
       }
-      for (const j of backup.jobs) await conn.collection("jobs").updateOne({ _id: j._id as Types.ObjectId }, { $setOnInsert: j }, { upsert: true, session });
-      for (const c of backup.cases) {
-        await record({ actorType: "SYSTEM", actorId: "maintenance", action: "case.reopen", entityType: "case", entityId: String(c._id), metadata: { reason: "undo test-data close" } }, session);
+      for (const step of RELATED_STEPS) {
+        const rows = backup.related[step.collection] ?? [];
+        if (rows.length) await conn.collection(step.collection).bulkWrite(rows.map((r) => ({ updateOne: { filter: { _id: r._id as Types.ObjectId }, update: restoreUpdate(r, step.fields) } })), { session });
+      }
+      if (backup.jobs.length) {
+        await conn.collection("jobs").bulkWrite(backup.jobs.map((j) => ({ updateOne: { filter: { _id: j._id as Types.ObjectId }, update: { $setOnInsert: j }, upsert: true } })), { session });
       }
     });
   } finally {
     await session.endSession();
   }
   console.log(`restored ${backup.cases.length} cases and their related records from ${file}`);
+  await auditEach(backup.cases, "case.reopen", "undo test-data close");
 }
 
 async function main() {
