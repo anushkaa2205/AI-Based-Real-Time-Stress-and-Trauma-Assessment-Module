@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Wordmark } from "@/components/public/wordmark";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { passwordFormErrors } from "@/lib/password-form";
@@ -161,16 +161,19 @@ export function ResetPasswordForm() {
   const [token, setToken] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  // Kept in a ref: in development React runs this effect twice, and the second run no longer sees the token.
+  const captured = useRef<string | null>(null);
 
   // Read the token once, then take it out of the address bar (and so out of the history and any shared screenshot).
   useEffect(() => {
     const url = new URL(window.location.href);
     const tk = url.searchParams.get("token");
-    const first = setTimeout(() => setToken(tk ?? ""), 0);
     if (tk) {
+      captured.current = tk;
       url.searchParams.delete("token");
       window.history.replaceState(null, "", url.pathname + (url.search ? url.search : ""));
     }
+    const first = setTimeout(() => setToken(captured.current ?? ""), 0);
     return () => clearTimeout(first);
   }, []);
 
