@@ -3,6 +3,7 @@
  * are always fresh, so a deactivated account stops working at once).
  * Used by the route helper and by staff pages.
  */
+import { sessionEnded } from "./session-cutoff";
 import { forbidden, redirect } from "next/navigation";
 import { cache } from "react";
 import { auth } from "@/auth";
@@ -33,6 +34,8 @@ export const currentStaff = cache(async function currentStaff(): Promise<StaffUs
   await db();
   const u = await User.findById(id).lean();
   if (!u || !u.isActive) return null;
+  // Supervisor portal part 5: a supervisor's force logout ends every session that signed in before it.
+  if (sessionEnded(u.sessionsValidAfter ?? null, session.user.signedInAt ?? 0)) return null;
   return {
     id: String(u._id),
     role: u.role as Role,

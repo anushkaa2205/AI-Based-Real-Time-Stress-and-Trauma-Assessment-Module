@@ -107,6 +107,8 @@ export interface AllocationPolicyConfig {
   windDownMin: number;
   /** Counsellors wanted in every hour; fewer shows as a gap on the rota */
   minCounsellorsPerHour: number;
+  /** Minutes before a scheduled shift in which the person may already go on duty (supervisor portal 3.5) */
+  earlyGraceMin: number;
   /** Tried in order when nobody on duty speaks the case's language */
   fallbackLanguages: readonly string[];
   /** Seconds the assignee has to open a new case, by band (NONE: not scored yet), before it moves on (AL-D2) */

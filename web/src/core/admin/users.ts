@@ -18,7 +18,7 @@ function tempPassword(): string {
   return randomBytes(12).toString("base64url"); // 16 characters
 }
 
-async function placeOf(role: Role, districtId: string | null | undefined) {
+export async function placeOf(role: Role, districtId: string | null | undefined) {
   if (DISTRICT_ROLES.includes(role) || role === "STATE_ADMIN") {
     if (!districtId) throw new ApiError("VALIDATION_FAILED", "This role needs a district");
     const d = await District.findById(districtId).select("stateId").lean();
@@ -61,6 +61,11 @@ export async function createUser(adminId: string, input: { email: string; name: 
   return { id: String(u._id), temporaryPassword: password };
 }
 
+/** Pure: whether a change would leave the system with no active supervisor, given how many OTHER active supervisors there are. */
+export function wouldLeaveNoSupervisor(otherActiveSupervisors: number): boolean {
+  return otherActiveSupervisors < 1;
+}
+
 export async function updateUser(
   adminId: string,
   id: string,
@@ -71,6 +76,12 @@ export async function updateUser(
   if (!u) throw new ApiError("NOT_FOUND");
   if (id === adminId && (input.isActive === false || (input.role && input.role !== u.role)))
     throw new ApiError("VALIDATION_FAILED", "You cannot deactivate yourself or change your own role");
+  // Supervisor portal 3.2: the system never has zero active supervisors.
+  const losesSupervisor = u.role === "NHAA_SUPERVISOR" && u.isActive !== false && (input.isActive === false || (input.role !== undefined && input.role !== "NHAA_SUPERVISOR"));
+  if (losesSupervisor) {
+    const others = await User.countDocuments({ role: "NHAA_SUPERVISOR", isActive: { $ne: false }, _id: { $ne: u._id } });
+    if (wouldLeaveNoSupervisor(others)) throw new ApiError("VALIDATION_FAILED", "There must always be at least one active supervisor");
+  }
   const before = { role: u.role, isActive: u.isActive };
   if (input.name) u.name = input.name;
   if (input.role || input.districtId !== undefined) {

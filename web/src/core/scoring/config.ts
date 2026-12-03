@@ -67,6 +67,7 @@ export const ScoringConfigSchema = z
         maxOpenCases: z.number().int().min(1).max(50),
         windDownMin: z.number().int().min(0).max(120),
         minCounsellorsPerHour: z.number().int().min(1).max(50),
+        earlyGraceMin: z.number().int().min(0).max(60).default(15),
         fallbackLanguages: z.array(z.enum(VICTIM_LANGS)).min(1),
         openWithinSec: z.object({ CRITICAL: openWithin, HIGH: openWithin, MODERATE: openWithin, LOW: openWithin, NONE: openWithin }),
       })

@@ -13,11 +13,15 @@ export interface StaffPage {
 }
 
 export const STAFF_PAGES = {
+  dashboard: { href: "/supervisor", label: "Dashboard", roles: rolesFor("supervisor.dashboard") }, // supervisor portal part 4
   operator: { href: "/operator", label: "Operator console", roles: ["OPERATOR", "NHAA_SUPERVISOR"] },
   counsellor: { href: "/counsellor", label: "Case queue", roles: ["COUNSELLOR", "NHAA_SUPERVISOR"] },
   approvals: { href: "/approvals", label: "Approvals", roles: ["COUNSELLOR", "NHAA_SUPERVISOR"] },
   rota: { href: "/rota", label: "Rota", roles: rolesFor("shift.manage") }, // task A.4: the supervisor keeps the rota
+  myShifts: { href: "/my-shifts", label: "My shifts", roles: ["COUNSELLOR", "OPERATOR"] }, // supervisor portal 3.3
   staffAccounts: { href: "/staff-accounts", label: "Staff accounts", roles: rolesFor("staff.manage") }, // staff accounts (2 Dec 2026)
+  reports: { href: "/supervisor/reports", label: "Reports", roles: rolesFor("supervisor.reports") }, // supervisor portal part 7
+  allocationSettings: { href: "/supervisor/settings", label: "Allocation settings", roles: rolesFor("allocation.settings") }, // supervisor portal part 7
   district: { href: "/district", label: "District dashboard", roles: ["DISTRICT_OFFICER"] },
   police: { href: "/police", label: "Action requests", roles: ["POLICE_LIAISON"] },
   welfare: { href: "/welfare", label: "Referrals", roles: ["WELFARE_OFFICER"] },
@@ -30,7 +34,7 @@ export type StaffPageKey = keyof typeof STAFF_PAGES;
 
 export const ROLE_HOME: Record<Role, StaffPageKey> = {
   OPERATOR: "operator",
-  NHAA_SUPERVISOR: "counsellor",
+  NHAA_SUPERVISOR: "dashboard", // supervisor portal part 4
   COUNSELLOR: "counsellor",
   DISTRICT_OFFICER: "district",
   POLICE_LIAISON: "police",

@@ -34,7 +34,7 @@ The person never sees a score. The AI never talks to them. A human approves ever
 
 ## For helpline staff
 
-- **A portal for each role:** operator, counsellor, supervisor, district officer, police liaison, welfare officer, analytics and admin. Each sees only what its role needs, enforced on the server.
+- **A portal for each role:** operator, counsellor, supervisor, district officer, police liaison, welfare officer and analytics. The supervisor also runs staff accounts, rotas and settings (there is no separate admin). Each sees only what its role needs, enforced on the server.
 - **A live case queue** ordered by risk, with real-time alerts, automatic allocation to counsellors on duty, and an unassigned-cases safety net for supervisors.
 - **Case detail** with the person's words (when they allowed it), the evidence behind each indicator, the SVI breakdown and the proposed support to approve.
 - **Referrals, not records.** Police and welfare officers receive only the referral approved for them, never the person's words, indicators or score.
@@ -88,7 +88,7 @@ npm run db:indexes
 npm run dev                  # http://localhost:3000
 ```
 
-`npm run seed` creates the staff accounts and sample data. It **resets the shared staff passwords**, so only run it on your own database.
+`npm run seed` sets up states, districts, the scoring settings, the integration key and the seeded backup staff logins (`@staff.nivara.test`). Existing accounts keep their passwords; only missing ones are created.
 
 **Analysis service** (from `analysis-service/`, Windows):
 
@@ -100,6 +100,26 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 Set `ANALYSIS_URL=http://localhost:8000` in `web/.env.local`. Without the analysis service, text still works in fallback mode (safety check and rules only); voice analysis needs it.
+
+## Staff roles, the first supervisor and the rota
+
+- **Roles.** Supervisor, counsellor, operator and police liaison are the everyday roles (district officer, welfare officer, state and ministry admin, system admin and auditor also exist). There is no separate admin: a **supervisor** manages staff accounts, rotas, shift times, allocation settings and the audit log. Every permission is checked on the server.
+- **First supervisor.** Set `SEED_SUPERVISOR_EMAIL`, `SEED_SUPERVISOR_NAME` and optionally `SEED_SUPERVISOR_PASSWORD` in `web/.env.local`, then run `npm run seed:supervisor`. Running it again changes nothing (no duplicate, password kept; `-- --reset-password` gives a new one). The supervisor must choose their own password at first sign-in, then adds everyone else from **Staff accounts**.
+- **Rota.** A supervisor gives each person a weekly pattern (shift and days) and adds changes for single days (leave, another shift, an extra shift). One function combines them, and the on-duty check, the dashboard and automatic case allocation all use it. Someone with **no rota at all** can go on duty as before; someone **with a rota** only during their shift (with a short early grace). Supervisors can always go on duty.
+- **Allocation.** New cases go automatically to on-duty counsellors inside their shift, up to the maximum open cases each. Counsellors see only their own cases. Cases nobody can take wait in the supervisor's **Unassigned cases** list, and the system keeps retrying every minute.
+
+## Test database
+
+Never test on the shared database. The same cluster holds separate test databases (free):
+
+| Task | Command |
+|---|---|
+| Create the test indexes | `npm run db:indexes:test` |
+| Seed the test database | `npm run seed:test` |
+| Dev server on the test database | `npm run dev:test` |
+| End-to-end tests on the test database | `npm run e2e:test` |
+
+These set `MONGODB_DB=nhaa_assess_test` and `MONGODB_PII_DB=nhaa_pii_test` for that command only.
 
 ## Useful commands
 
@@ -114,3 +134,5 @@ Run from `web/`.
 | Check translations | `npm run i18n:check` |
 | Evaluation report | `npm run eval` |
 | Create the portal API key | `npm run api:client -- --portal` |
+| Create the first supervisor | `npm run seed:supervisor` |
+| Close leftover test cases (dry run first) | `npm run db:close-test-cases` |

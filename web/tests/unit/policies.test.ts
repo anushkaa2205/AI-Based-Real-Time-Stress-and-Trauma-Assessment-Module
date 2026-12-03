@@ -32,13 +32,17 @@ const MATRIX: Record<Action, string> = {
   "shift.self": "F F F - - - - - - -",
   "shift.manage": "- F - - - - - - - -",
   "case.assign": "- F - - - - - - - -",
+  "supervisor.dashboard": "- F - - - - - - - -",
+  "case.oversee": "- F - - - - - - - -",
+  "allocation.settings": "- F - - - - - - - -",
+  "supervisor.reports": "- F - - - - - - - -",
   "staff.manage": "- F - - - - - - F -", // staff accounts (2 Dec 2026): counsellor and operator accounts only
   "analytics.read": "- F - C - - C F - -",
   "identity.read": "- F C - - - - - - -",
-  "scoringConfig.read": "- - - - - - - - F F",
-  "scoringConfig.write": "- - - - - - - - F -",
-  "admin.users": "- - - - - - - - F -",
-  "audit.read": "- - - - - - - - - F",
+  "scoringConfig.read": "- F - - - - - - F F", // supervisor portal: Admin folded into Supervisor (3 Dec 2026)
+  "scoringConfig.write": "- F - - - - - - F -",
+  "admin.users": "- F - - - - - - F -",
+  "audit.read": "- F - - - - - - - F",
   "portal.takeover": "- F - - - - - - - -",
 };
 

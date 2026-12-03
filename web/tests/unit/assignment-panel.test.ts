@@ -47,10 +47,14 @@ describe("who may assign", () => {
     for (const role of ROLES) expect(can(u(role), "case.assign")).toBe(role === "NHAA_SUPERVISOR");
   });
   it("the request takes a counsellor id, or null to unassign", () => {
-    expect(AssignRequest.safeParse({ counsellorId: "6aff27710542c5ad231f3e07" }).success).toBe(true);
-    expect(AssignRequest.safeParse({ counsellorId: null }).success).toBe(true);
-    expect(AssignRequest.safeParse({ counsellorId: "me" }).success).toBe(false);
+    const reason = "Language match for the caller";
+    expect(AssignRequest.safeParse({ counsellorId: "6aff27710542c5ad231f3e07", reason }).success).toBe(true);
+    expect(AssignRequest.safeParse({ counsellorId: null, reason }).success).toBe(true);
+    expect(AssignRequest.safeParse({ counsellorId: "me", reason }).success).toBe(false);
     expect(AssignRequest.safeParse({}).success).toBe(false);
+    // Supervisor portal part 6: a reason is required (at least 5 characters).
+    expect(AssignRequest.safeParse({ counsellorId: null }).success).toBe(false);
+    expect(AssignRequest.safeParse({ counsellorId: null, reason: "  ok  " }).success).toBe(false);
   });
 });
 

@@ -15,13 +15,15 @@ function matches(row: Row, filter: Record<string, unknown>): boolean {
       const op = v as Record<string, unknown>;
       if ("$gt" in op) return val instanceof Date && val.getTime() > (op.$gt as Date).getTime();
       if ("$in" in op) return (op.$in as unknown[]).map(String).includes(String(val));
+      if ("$ne" in op) return String(val) !== String(op.$ne);
     }
     if (v === null) return val === null || val === undefined;
     return String(val) === String(v);
   });
 }
 function q<T>(value: T) {
-  const chain = { select: () => chain, lean: async () => value, sort: () => chain };
+  // lean() returns a copy, as MongoDB does (later updates do not change what was read).
+  const chain = { select: () => chain, lean: async () => (value && typeof value === "object" && !Array.isArray(value) ? { ...value } : value), sort: () => chain };
   return chain;
 }
 function collection(rows: () => Row[]) {
@@ -34,9 +36,11 @@ function collection(rows: () => Row[]) {
       rows().push(row);
       return row;
     },
-    updateOne: async (f: Record<string, unknown>, u: { $set: Record<string, unknown> }) => {
+    countDocuments: async (f: Record<string, unknown>) => rows().filter((r) => matches(r, f)).length,
+    updateOne: async (f: Record<string, unknown>, u: { $set?: Record<string, unknown>; $unset?: Record<string, unknown> }) => {
       const r = rows().find((x) => matches(x, f));
-      if (r) Object.assign(r, u.$set);
+      if (r) Object.assign(r, u.$set ?? {});
+      if (r) for (const k of Object.keys(u.$unset ?? {})) delete r[k];
       return { modifiedCount: r ? 1 : 0 };
     },
     updateMany: async (f: Record<string, unknown>, u: { $set: Record<string, unknown> }) => {
@@ -47,7 +51,12 @@ function collection(rows: () => Row[]) {
   };
 }
 
-vi.mock("@/models", () => ({ User: collection(() => store.users), PasswordReset: collection(() => store.resets) }));
+const DISTRICT = "d".repeat(24);
+vi.mock("@/models", () => ({
+  User: collection(() => store.users),
+  PasswordReset: collection(() => store.resets),
+  District: { findById: (id: string) => q(id === "d".repeat(24) ? { _id: id, stateId: "e".repeat(24) } : null) },
+}));
 vi.mock("@/lib/db", () => ({ db: async () => undefined }));
 vi.mock("@/lib/env", () => ({ env: () => ({ APP_URL: "http://localhost:3000", NODE_ENV: "test" }) }));
 vi.mock("@/core/audit/record", () => ({ record: async (e: Record<string, unknown>) => void store.audits.push(e) }));
@@ -56,7 +65,9 @@ vi.mock("@/lib/mailer", () => ({ sendMail: async (m: Record<string, unknown>) =>
 const { passwordProblems } = await import("@/core/auth/policy");
 const { hashResetToken, resetUsable, resetLink, RESET_TTL_MIN } = await import("@/core/auth/reset-token");
 const { verifyPassword, hashPassword } = await import("@/core/auth/password");
-const { MANAGEABLE_ROLES, createStaff, isBackupAccount, manageRefusal, resetStaffPassword, setStaffActive } = await import("@/core/staff/manage");
+const { MANAGEABLE_ROLES, createStaff, forceLogout, isBackupAccount, manageRefusal, resetStaffPassword, setStaffActive, updateStaff } = await import("@/core/staff/manage");
+const { sessionEnded } = await import("@/lib/session-cutoff");
+const { filterStaff } = await import("@/components/staff/staff-accounts");
 const { FORGOT_REPLY, changeOwnPassword, requestPasswordReset, resetPassword } = await import("@/core/auth/recovery");
 const { passwordFormErrors } = await import("@/lib/password-form");
 const { can } = await import("@/core/policies/rbac");
@@ -97,11 +108,14 @@ describe("password policy", () => {
 
 describe("who a supervisor may manage", () => {
   it("only counsellors and operators, never themselves, never the seeded backup logins", () => {
-    expect([...MANAGEABLE_ROLES]).toEqual(["COUNSELLOR", "OPERATOR"]);
+    // Supervisor portal part 5: supervisors and police liaison accounts are managed here too.
+    expect([...MANAGEABLE_ROLES]).toEqual(["NHAA_SUPERVISOR", "COUNSELLOR", "OPERATOR", "POLICE_LIAISON"]);
     expect(manageRefusal(SUPERVISOR, { id: "b".repeat(24), role: "COUNSELLOR", email: "x@example.test" })).toBeNull();
     expect(manageRefusal(SUPERVISOR, { id: "b".repeat(24), role: "OPERATOR", email: "x@example.test" })).toBeNull();
-    expect(manageRefusal(SUPERVISOR, { id: "b".repeat(24), role: "NHAA_SUPERVISOR", email: "x@example.test" })).toMatch(/counsellor and operator/);
-    expect(manageRefusal(SUPERVISOR, { id: "b".repeat(24), role: "SYS_ADMIN", email: "x@example.test" })).toMatch(/counsellor and operator/);
+    expect(manageRefusal(SUPERVISOR, { id: "b".repeat(24), role: "NHAA_SUPERVISOR", email: "x@example.test" })).toBeNull();
+    expect(manageRefusal(SUPERVISOR, { id: "b".repeat(24), role: "POLICE_LIAISON", email: "x@example.test" })).toBeNull();
+    expect(manageRefusal(SUPERVISOR, { id: "b".repeat(24), role: "SYS_ADMIN", email: "x@example.test" })).toMatch(/police accounts/);
+    expect(manageRefusal(SUPERVISOR, { id: "b".repeat(24), role: "WELFARE_OFFICER", email: "x@example.test" })).toMatch(/police accounts/);
     expect(manageRefusal(SUPERVISOR, { id: SUPERVISOR, role: "COUNSELLOR", email: "x@example.test" })).toMatch(/own account/);
     expect(manageRefusal(SUPERVISOR, { id: "b".repeat(24), role: "COUNSELLOR", email: "counsellor@staff.nivara.test" })).toMatch(/backup/);
     expect(isBackupAccount("Counsellor-2@STAFF.nivara.test ")).toBe(true);
@@ -131,7 +145,7 @@ describe("supervisor creates and manages accounts", () => {
   it("refuses a duplicate e-mail, other roles, a weak password and the backup domain", async () => {
     await addUser({ email: "dup@example.test" });
     await expect(createStaff(SUPERVISOR, { name: "D", email: "DUP@example.test", role: "COUNSELLOR", password: GOOD })).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
-    await expect(createStaff(SUPERVISOR, { name: "S", email: "s@example.test", role: "NHAA_SUPERVISOR", password: GOOD })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(createStaff(SUPERVISOR, { name: "S", email: "s@example.test", role: "WELFARE_OFFICER", password: GOOD })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(createStaff(SUPERVISOR, { name: "A", email: "a@example.test", role: "SYS_ADMIN", password: GOOD })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(createStaff(SUPERVISOR, { name: "W", email: "w@example.test", role: "OPERATOR", password: "weak" })).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
     await expect(createStaff(SUPERVISOR, { name: "B", email: "new@staff.nivara.test", role: "OPERATOR", password: GOOD })).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
@@ -146,14 +160,16 @@ describe("supervisor creates and manages accounts", () => {
     expect(u.mustChangePassword).toBe(true);
     expect(store.audits.map((a) => a.action)).toEqual(["staff.deactivate", "staff.passwordReset"]);
   });
-  it("cannot touch a supervisor, an admin, the seeded backup logins or themselves", { timeout: 30_000 }, async () => {
-    const sup = await addUser({ role: "NHAA_SUPERVISOR", email: "sup@example.test" });
+  it("cannot touch an admin, a welfare officer, the seeded backup logins or themselves", { timeout: 30_000 }, async () => {
+    const sup = await addUser({ role: "WELFARE_OFFICER", email: "welfare@example.test" });
     const adm = await addUser({ role: "SYS_ADMIN", email: "adm@example.test" });
     const backup = await addUser({ email: "counsellor@staff.nivara.test" });
     const self = await addUser({ _id: SUPERVISOR, email: "me@example.test" });
     for (const t of [sup, adm, backup, self]) {
       await expect(setStaffActive(SUPERVISOR, t._id, false)).rejects.toMatchObject({ code: "FORBIDDEN" });
       await expect(resetStaffPassword(SUPERVISOR, t._id, GOOD)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(updateStaff(SUPERVISOR, t._id, { team: "Team A" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(forceLogout(SUPERVISOR, t._id)).rejects.toMatchObject({ code: "FORBIDDEN" });
     }
   });
 });
@@ -212,5 +228,71 @@ describe("forgot and reset password", () => {
     expect(resetUsable({ expiresAt: new Date(now.getTime() - 1000), usedAt: null }, now)).toBe(false);
     expect(resetUsable({ expiresAt: new Date(now.getTime() + 1000), usedAt: now }, now)).toBe(false);
     expect(resetLink("http://localhost:3000/", "a b")).toBe("http://localhost:3000/reset-password?token=a%20b");
+  });
+});
+
+describe("staff management for all four roles (supervisor portal part 5)", () => {
+  it("adds a supervisor; police need a known district and get its state", { timeout: 30_000 }, async () => {
+    const { id } = await createStaff(SUPERVISOR, { name: "New Sup", email: "newsup@example.test", role: "NHAA_SUPERVISOR", phone: "+91 98765 43210", team: "Delhi centre", password: GOOD });
+    expect(store.users.find((x) => x._id === id)).toMatchObject({ role: "NHAA_SUPERVISOR", phone: "+91 98765 43210", team: "Delhi centre" });
+    await expect(createStaff(SUPERVISOR, { name: "P", email: "p1@example.test", role: "POLICE_LIAISON", password: GOOD })).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
+    const p = await createStaff(SUPERVISOR, { name: "P", email: "p2@example.test", role: "POLICE_LIAISON", districtId: DISTRICT, password: GOOD });
+    const police = store.users.find((x) => x._id === p.id)!;
+    expect(String(police.districtId)).toBe(DISTRICT);
+    expect(String(police.stateId)).toBe("e".repeat(24));
+  });
+  it("edits details; clearing the phone removes it; the audit has field names only", async () => {
+    const u = await addUser({ phone: "011 2345 6789" });
+    await updateStaff(SUPERVISOR, u._id, { name: "Asha T", phone: "", team: "Team A", languages: ["en", "ta"] });
+    expect(u).toMatchObject({ name: "Asha T", team: "Team A", languages: ["en", "ta"] });
+    expect(u.phone).toBeUndefined();
+    expect(store.audits.at(-1)).toMatchObject({ action: "staff.update", metadata: { fields: ["name", "phone", "team", "languages"] } });
+    expect(JSON.stringify(store.audits)).not.toContain("Team A");
+  });
+  it("never leaves the system without an active supervisor", async () => {
+    const only = await addUser({ role: "NHAA_SUPERVISOR", email: "only@example.test" });
+    await expect(setStaffActive(SUPERVISOR, only._id, false)).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
+    await expect(updateStaff(SUPERVISOR, only._id, { role: "COUNSELLOR" })).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
+    await addUser({ role: "NHAA_SUPERVISOR", email: "second@example.test" });
+    await setStaffActive(SUPERVISOR, only._id, false);
+    expect(only.isActive).toBe(false);
+  });
+  it("a role change ends their sessions and takes them off duty", async () => {
+    const u = await addUser({ isOnDuty: true });
+    const r = await updateStaff(SUPERVISOR, u._id, { role: "OPERATOR" });
+    expect(u).toMatchObject({ role: "OPERATOR", isOnDuty: false });
+    expect(u.sessionsValidAfter).toBeInstanceOf(Date);
+    expect(r).toEqual({ wentOffDuty: true, role: "COUNSELLOR" });
+  });
+  it("force logout ends every earlier session and takes them off duty; audited", async () => {
+    const u = await addUser({ isOnDuty: true });
+    const before = Date.now() - 1000;
+    const r = await forceLogout(SUPERVISOR, u._id);
+    expect(r).toEqual({ wentOffDuty: true, role: "COUNSELLOR" });
+    expect(u.isOnDuty).toBe(false);
+    const after = u.sessionsValidAfter as Date;
+    expect(sessionEnded(after, before)).toBe(true);
+    expect(sessionEnded(after, after.getTime() + 1000)).toBe(false);
+    expect(sessionEnded(null, 0)).toBe(false);
+    expect(store.audits.at(-1)).toMatchObject({ action: "staff.forceLogout", entityId: u._id });
+  });
+  it("a password reset and a deactivation also end their sessions", { timeout: 30_000 }, async () => {
+    const a = await addUser({ email: "a1@example.test" });
+    await resetStaffPassword(SUPERVISOR, a._id, GOOD);
+    expect(a.sessionsValidAfter).toBeInstanceOf(Date);
+    const b = await addUser({ email: "b1@example.test" });
+    await setStaffActive(SUPERVISOR, b._id, false);
+    expect(b.sessionsValidAfter).toBeInstanceOf(Date);
+  });
+  it("search matches name, e-mail, phone or team; filters by role, status and team", () => {
+    const row = (over: Record<string, unknown>) => ({ id: "x", name: "N", email: "n@example.test", role: "COUNSELLOR", languages: [], phone: null, team: null, districtId: null, isActive: true, isOnDuty: false, mustChangePassword: false, lastLoginAt: null, createdAt: null, backup: false, ...over }) as Parameters<typeof filterStaff>[0][number];
+    const items = [row({ id: "1", name: "Asha", team: "Team A" }), row({ id: "2", name: "Ravi", phone: "98765 43210", role: "OPERATOR" }), row({ id: "3", name: "Meena", isActive: false, role: "NHAA_SUPERVISOR", team: "Team B" })];
+    const f = { q: "", role: "", status: "" as const, team: "" };
+    expect(filterStaff(items, { ...f, q: "asha" }).map((x) => x.id)).toEqual(["1"]);
+    expect(filterStaff(items, { ...f, q: "98765" }).map((x) => x.id)).toEqual(["2"]);
+    expect(filterStaff(items, { ...f, q: "team" }).map((x) => x.id)).toEqual(["1", "3"]);
+    expect(filterStaff(items, { ...f, role: "OPERATOR" }).map((x) => x.id)).toEqual(["2"]);
+    expect(filterStaff(items, { ...f, status: "inactive" }).map((x) => x.id)).toEqual(["3"]);
+    expect(filterStaff(items, { ...f, team: "Team A" }).map((x) => x.id)).toEqual(["1"]);
   });
 });

@@ -22,6 +22,10 @@ export const ACTIONS = [
   "shift.self", // own shift, extend (task A.2, AL-D1)
   "shift.manage", // rota, leave, extra shifts, coverage (task A.2, AL-D1)
   "case.assign", // assign, reassign or unassign a case (task A.8, AL-D1(b))
+  "supervisor.dashboard", // on duty, pool, high-risk, workload, gaps (supervisor portal part 4)
+  "case.oversee", // flag high-risk, escalate to police (supervisor portal part 6)
+  "allocation.settings", // max cases, wind-down, grace, open-within (supervisor portal part 7)
+  "supervisor.reports", // per counsellor, coverage, CSV (supervisor portal part 7)
   "staff.manage", // add, deactivate and reset counsellor and operator accounts (staff accounts, 2 Dec 2026)
   "analytics.read",
   "identity.read", // GET /cases/{id}/identity (PII)
@@ -157,6 +161,10 @@ const MATRIX: Record<Action, Partial<Record<Role, Rule>>> = {
   "shift.self": { OPERATOR: full, NHAA_SUPERVISOR: full, COUNSELLOR: full },
   "shift.manage": { NHAA_SUPERVISOR: full },
   "case.assign": { NHAA_SUPERVISOR: full }, // A.8: only a supervisor assigns (AL-D0, AL-D1)
+  "supervisor.dashboard": { NHAA_SUPERVISOR: full },
+  "case.oversee": { NHAA_SUPERVISOR: full },
+  "allocation.settings": { NHAA_SUPERVISOR: full },
+  "supervisor.reports": { NHAA_SUPERVISOR: full },
   "analytics.read": {
     NHAA_SUPERVISOR: full,
     DISTRICT_OFFICER: (u, r) => yes(inDistrict(u, r)),
@@ -167,12 +175,14 @@ const MATRIX: Record<Action, Partial<Record<Role, Rule>>> = {
     NHAA_SUPERVISOR: full,
     COUNSELLOR: (u, r) => yes(!!r && r.assignedCounsellorId === u.id && r.shareWithCounsellor === true),
   },
-  "scoringConfig.read": { SYS_ADMIN: full, AUDITOR: full },
-  "scoringConfig.write": { SYS_ADMIN: full },
-  "admin.users": { SYS_ADMIN: full },
+  // Supervisor portal (3 Dec 2026): there is no separate Admin any more; supervisors hold what System admin
+  // and Auditor do (those roles keep theirs until the team decides about them).
+  "scoringConfig.read": { SYS_ADMIN: full, AUDITOR: full, NHAA_SUPERVISOR: full },
+  "scoringConfig.write": { SYS_ADMIN: full, NHAA_SUPERVISOR: full },
+  "admin.users": { SYS_ADMIN: full, NHAA_SUPERVISOR: full },
   // Supervisors manage counsellor and operator accounts only (the roles are checked again in core/staff/manage.ts).
   "staff.manage": { NHAA_SUPERVISOR: full, SYS_ADMIN: full },
-  "audit.read": { AUDITOR: full },
+  "audit.read": { AUDITOR: full, NHAA_SUPERVISOR: full },
   // Presenters sign in as a supervisor: the results view reads case data through the staff API.
   "portal.takeover": { NHAA_SUPERVISOR: full },
 };

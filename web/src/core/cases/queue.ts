@@ -33,6 +33,9 @@ export async function caseQueue(user: StaffUser, scope: ListScope, q: z.output<t
   // Dockets are stored in upper case: upper-casing the search keeps it case-insensitive and lets the
   // anchored prefix use the unique docketNumber index (a case-insensitive regex cannot).
   if (q.docket) filter.docketNumber = { $regex: `^${q.docket.toUpperCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}` };
+  // Supervisor portal part 6: age (waiting longer than N hours) and flagged-only filters.
+  if (q.waitingOver) filter.waitingSince = { $lte: new Date(Date.now() - q.waitingOver * 3_600_000) };
+  if (q.flagged === "true") filter.flaggedAt = { $exists: true };
   if (q.from || q.to) {
     filter.firstContactAt = { ...(q.from ? { $gte: new Date(q.from) } : {}), ...(q.to ? { $lte: new Date(q.to) } : {}) };
   }
@@ -48,7 +51,7 @@ export async function caseQueue(user: StaffUser, scope: ListScope, q: z.output<t
     .sort(QUEUE_SORT)
     .skip(offset)
     .limit(q.limit + 1)
-    .select("docketNumber currentBand currentSvi status assignedCounsellorId waitingSince limitedConfidence districtId latestAssessmentId isPortal")
+    .select("docketNumber currentBand currentSvi status assignedCounsellorId waitingSince limitedConfidence districtId latestAssessmentId isPortal flaggedAt")
     .lean();
   const page = rows.slice(0, q.limit);
   const ids = page.map((c) => c._id);
@@ -90,6 +93,7 @@ export async function caseQueue(user: StaffUser, scope: ListScope, q: z.output<t
       limitedConfidence: c.limitedConfidence ?? false,
       openAlert: alert ? { id: ID(alert._id), level: alert.level as "CRITICAL" | "HIGH", escalationLevel: alert.escalationLevel ?? 0 } : null,
       isPortal: c.isPortal === true,
+      flagged: !!c.flaggedAt,
     };
     return serializeCaseQueueItem(user, item, { districtId: c.districtId ? ID(c.districtId) : null });
   });

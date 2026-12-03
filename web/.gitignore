@@ -45,6 +45,8 @@ next-env.d.ts
 /.seed-output/
 # Staff e-mails saved in development when SMTP is not set (staff accounts)
 /.mail-output/
+# Backups written by npm run db:close-test-cases
+/.backup/
 
 # playwright
 /test-results/

@@ -1,19 +1,20 @@
 /**
- * When the staff alert banner beeps (task H.6, FR-ALR-01/03; docs/hasini_portals.md §4.9).
- * Pure decision plus a small per-tab memory, so a reload does not beep again.
+ * When the notification bell opens its pop-up by itself (task H.6 memory, FR-ALR-01/03; supervisor portal part 4:
+ * no sound anywhere, the pop-up opens instead). Pure decision plus a small per-tab memory, so a reload does not
+ * open it again.
  *
- * - Only Critical alerts beep; High stays silent (FR-ALR-04).
- * - At most one beep per check, however many new Critical alerts arrive.
- * - An alert beeps again only when it escalates (its escalationLevel goes up).
+ * - Only Critical alerts open it; High only shows on the badge (FR-ALR-04).
+ * - At most once per check, however many new Critical alerts arrive.
+ * - An alert opens it again only when it escalates (its escalationLevel goes up).
  */
 
-export interface SoundAlert {
+export interface AttentionAlert {
   id: string;
   level: "CRITICAL" | "HIGH";
   escalationLevel: number;
 }
 
-/** Alert id → the highest escalation level already beeped for. */
+/** Alert id → the highest escalation level the pop-up already opened for. */
 export type HeardMap = Record<string, number>;
 
 /** Key in sessionStorage (per tab). Holds alert ids and numbers only, never case text. */
@@ -25,18 +26,18 @@ export const HEARD_KEY = "nivara.alerts.heard";
  */
 export const HEARD_MAX = 500;
 
-/** Whether this check should beep, and what to remember afterwards (alerts in this check are kept last, so they survive trimming). */
-export function decideBeep(alerts: readonly SoundAlert[], heard: HeardMap): { beep: boolean; heard: HeardMap } {
-  let beep = false;
+/** Whether this check should open the pop-up, and what to remember afterwards (alerts in this check are kept last, so they survive trimming). */
+export function decideAttention(alerts: readonly AttentionAlert[], heard: HeardMap): { attention: boolean; heard: HeardMap } {
+  let attention = false;
   const seen: HeardMap = {};
   for (const a of alerts) {
     if (a.level !== "CRITICAL") continue;
     const before = heard[a.id];
-    if (before === undefined || a.escalationLevel > before) beep = true;
+    if (before === undefined || a.escalationLevel > before) attention = true;
     seen[a.id] = Math.max(before ?? a.escalationLevel, a.escalationLevel);
   }
   const ordered = [...Object.entries(heard).filter(([id]) => !(id in seen)), ...Object.entries(seen)];
-  return { beep, heard: Object.fromEntries(ordered.slice(-HEARD_MAX)) };
+  return { attention, heard: Object.fromEntries(ordered.slice(-HEARD_MAX)) };
 }
 
 const COUNT_PREFIX = /^\(\d+\) /;
@@ -65,7 +66,7 @@ export function readHeard(storage: Pick<Storage, "getItem"> | null): HeardMap {
   }
 }
 
-/** Saves the memory; a blocked or full storage is ignored (the banner is the alert, sound is a bonus). */
+/** Saves the memory; a blocked or full storage is ignored (the badge and pop-up still work). */
 export function writeHeard(storage: Pick<Storage, "setItem"> | null, heard: HeardMap): void {
   try {
     storage?.setItem(HEARD_KEY, JSON.stringify(heard));

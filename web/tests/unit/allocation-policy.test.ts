@@ -20,7 +20,7 @@ describe("allocationPolicy in the scoring config (AL-D4)", () => {
   it("the built-in config carries today's limits and is valid", () => {
     const r = validateConfig(base());
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.config.allocationPolicy).toEqual({ maxOpenCases: 5, windDownMin: 30, minCounsellorsPerHour: 2, fallbackLanguages: ["hi", "en"], openWithinSec: { CRITICAL: 120, HIGH: 600, MODERATE: 1800, LOW: 3600, NONE: 3600 } });
+    if (r.ok) expect(r.config.allocationPolicy).toEqual({ maxOpenCases: 5, windDownMin: 30, minCounsellorsPerHour: 2, earlyGraceMin: 15, fallbackLanguages: ["hi", "en"], openWithinSec: { CRITICAL: 120, HIGH: 600, MODERATE: 1800, LOW: 3600, NONE: 3600 } });
   });
 
   it("a config saved before the block existed still validates and gets the defaults", () => {
