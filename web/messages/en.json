@@ -427,7 +427,9 @@
       "analytics": "Analytics",
       "admin": "Administration",
       "audit": "Audit log",
-      "staffAccounts": "Staff accounts"
+      "staffAccounts": "Staff accounts",
+      "reports": "Reports",
+      "allocationSettings": "Allocation settings"
     },
     "roles": {
       "OPERATOR": "Operator",
@@ -1317,6 +1319,65 @@
       "over": "Over {h} h",
       "flaggedOnly": "Flagged only",
       "flagged": "Flagged"
+    },
+    "allocationSettings": {
+      "title": "Allocation settings",
+      "lead": "How new cases are shared out among counsellors on duty. Saving keeps the old settings in the history.",
+      "version": "Settings version {version}",
+      "save": "Save settings",
+      "saved": "Saved as version {version}. New cases use these settings within a minute.",
+      "unchanged": "Nothing changed.",
+      "failed": "The settings could not be saved. Please try again.",
+      "loadFailed": "The settings could not be loaded.",
+      "bandOrder": "A higher risk level must not get more time to open a case: Critical ≤ High ≤ Moderate ≤ Low.",
+      "invalid": "Check these values: {fields}.",
+      "notScored": "Not scored yet",
+      "noOneOnDuty": "When no counsellor is on duty, new cases wait in the pool and supervisors are told. Cases only go to counsellors who are on duty and inside their shift (or who have no rota).",
+      "fields": {
+        "maxOpenCases": "Most open cases per counsellor",
+        "minCounsellorsPerHour": "Counsellors wanted each hour",
+        "windDownMin": "Wind-down at shift end (minutes)",
+        "earlyGraceMin": "Early start allowed (minutes)",
+        "openWithin": "Time to open a new case (minutes)",
+        "fallbackLanguages": "Fallback languages"
+      },
+      "hints": {
+        "maxOpenCases": "Automatic allocation passes over a counsellor holding this many (1–50).",
+        "minCounsellorsPerHour": "Fewer shows as a gap on the rota (1–50).",
+        "windDownMin": "In the last minutes of a shift nobody gets a new case (0–120).",
+        "earlyGraceMin": "How early before a shift someone may go on duty (0–60).",
+        "openWithin": "If the counsellor has not opened it by then, the case moves on (1–1440).",
+        "fallbackLanguages": "Tried in order when nobody on duty speaks the case's language."
+      }
+    },
+    "reports": {
+      "title": "Reports",
+      "lead": "Work per counsellor and shift coverage for a date range (India time). Staff names and counts only.",
+      "from": "From",
+      "to": "To",
+      "csv": "Download CSV",
+      "maxDays": "Up to 31 days.",
+      "loadFailed": "The report could not be loaded.",
+      "none": "No counsellors yet.",
+      "counsellorsTitle": "Per counsellor",
+      "counsellorsLead": "Response time runs from the assignment to the counsellor first opening the case. Escalations are referrals from actions they approved.",
+      "name": "Name",
+      "casesAssigned": "Cases assigned",
+      "avgResponse": "Average response",
+      "notOpened": "Not opened",
+      "openNow": "Open now",
+      "closed": "Closed",
+      "escalations": "Escalations",
+      "inactive": "Inactive",
+      "minutes": "{min} min",
+      "coverageTitle": "Shift coverage",
+      "coverageLead": "Hours on the rota against hours actually on duty. Today counts up to now.",
+      "role": "Role",
+      "scheduled": "Scheduled (h)",
+      "actual": "On duty (h)",
+      "inShift": "On duty in shift (h)",
+      "covered": "Shift covered",
+      "noRota": "No rota"
     }
   },
   "account": {

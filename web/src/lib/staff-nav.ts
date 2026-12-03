@@ -20,6 +20,8 @@ export const STAFF_PAGES = {
   rota: { href: "/rota", label: "Rota", roles: rolesFor("shift.manage") }, // task A.4: the supervisor keeps the rota
   myShifts: { href: "/my-shifts", label: "My shifts", roles: ["COUNSELLOR", "OPERATOR"] }, // supervisor portal 3.3
   staffAccounts: { href: "/staff-accounts", label: "Staff accounts", roles: rolesFor("staff.manage") }, // staff accounts (2 Dec 2026)
+  reports: { href: "/supervisor/reports", label: "Reports", roles: rolesFor("supervisor.reports") }, // supervisor portal part 7
+  allocationSettings: { href: "/supervisor/settings", label: "Allocation settings", roles: rolesFor("allocation.settings") }, // supervisor portal part 7
   district: { href: "/district", label: "District dashboard", roles: ["DISTRICT_OFFICER"] },
   police: { href: "/police", label: "Action requests", roles: ["POLICE_LIAISON"] },
   welfare: { href: "/welfare", label: "Referrals", roles: ["WELFARE_OFFICER"] },

@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { SHIFT_KEY_PATTERN } from "@/models/enums";
 import { ObjectIdStr, Role } from "./common";
+import { VICTIM_LANGS } from "./interaction";
 
 export const IndiaDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date YYYY-MM-DD");
 /** A shift type key (supervisor portal 3.3: built-in or added by a supervisor; checked against the shift types on write). */
@@ -155,3 +156,16 @@ export const MyShiftsDto = z.object({
   leave: z.array(z.object({ date: IndiaDate, shift: Shift.nullable() })),
 });
 export type MyShiftsDto = z.infer<typeof MyShiftsDto>;
+
+// ---- Supervisor portal part 7: allocation settings and reports ----
+const openWithin = z.number().int().min(30).max(86_400);
+/** The whole allocation policy (same bounds as the scoring config; the band order is checked by validateConfig). */
+export const AllocationSettingsRequest = z.object({
+  maxOpenCases: z.number().int().min(1).max(50),
+  windDownMin: z.number().int().min(0).max(120),
+  minCounsellorsPerHour: z.number().int().min(1).max(50),
+  earlyGraceMin: z.number().int().min(0).max(60),
+  fallbackLanguages: z.array(z.enum(VICTIM_LANGS)).min(1),
+  openWithinSec: z.object({ CRITICAL: openWithin, HIGH: openWithin, MODERATE: openWithin, LOW: openWithin, NONE: openWithin }),
+});
+export const ReportQuery = z.object({ from: IndiaDate.optional(), to: IndiaDate.optional() });
