@@ -22,6 +22,7 @@
     "api:client": "tsx scripts/create-api-client.ts",
     "seed:shifts": "tsx scripts/seed-shifts.ts",
     "db:deactivate-seed-users": "tsx scripts/deactivate-seed-users.ts",
+    "db:close-test-cases": "tsx scripts/close-test-cases.ts",
     "api:example": "tsx scripts/api-example.ts",
     "measure:latency": "tsx scripts/measure-latency.ts",
     "eval:outcomes": "tsx scripts/outcomes.ts",

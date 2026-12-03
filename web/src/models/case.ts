@@ -61,6 +61,7 @@ const CaseSchema = new Schema(
     firstContactAt: { type: Date, default: Date.now },
     lastActivityAt: { type: Date, default: Date.now },
     closedAt: Date,
+    closedAsTestData: Boolean, // set only by npm run db:close-test-cases (leftover test cases, 3 Dec 2026)
   },
   base,
 );
