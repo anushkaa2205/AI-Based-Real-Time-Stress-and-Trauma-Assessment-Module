@@ -141,3 +141,6 @@ export const ShiftTypePatch = z
 
 /** POST /shifts/swap (supervisor portal 3.3): two people with the same role swap their shifts for one date. */
 export const SwapRequest = z.object({ userA: ObjectIdStr, userB: ObjectIdStr, date: IndiaDate, reason: Reason });
+
+/** POST /shifts/exceptions/copy-week (supervisor portal 3.3): copy the week before `weekStart` into it. */
+export const CopyWeekRequest = z.object({ weekStart: IndiaDate });

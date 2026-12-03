@@ -250,6 +250,71 @@ export async function putPatterns(supervisorId: string, userId: string, patterns
   return listPatterns(userId);
 }
 
+// ---- Supervisor portal 3.3: copy last week ----------------------------------------------------------
+
+interface CopyRow extends ExistingException {
+  userId: string;
+  kind: "LEAVE" | "CHANGE" | "EXTRA";
+  reason?: string | null;
+}
+
+/**
+ * Pure: the week before `weekStart` moved forward 7 days. Extensions are left out (staff add those themselves);
+ * anything that would clash with what is already planned for that person, or with another copied row, is skipped.
+ */
+export function copyWeekPlan(
+  source: readonly (ExistingException & { userId: string; reason?: string | null })[],
+  existing: readonly (ExistingException & { userId: string })[],
+  weekStart: string,
+): { copy: CopyRow[]; skipped: number } {
+  const from = addDays(weekStart, -7);
+  const week = source.filter((r) => r.date >= from && r.date < weekStart && r.kind !== "EXTENSION");
+  const copy: CopyRow[] = [];
+  let skipped = 0;
+  for (const r of week) {
+    const moved: CopyRow = {
+      userId: r.userId,
+      kind: r.kind as CopyRow["kind"],
+      date: addDays(r.date, 7),
+      shift: r.shift ?? null,
+      start: r.start ? new Date(r.start.getTime() + 7 * 86_400_000) : null,
+      end: r.end ? new Date(r.end.getTime() + 7 * 86_400_000) : null,
+      reason: r.reason ?? null,
+    };
+    const theirs = [...existing.filter((e) => e.userId === r.userId), ...copy.filter((c) => c.userId === r.userId)];
+    if (checkNewException(moved, theirs).ok) copy.push(moved);
+    else skipped++;
+  }
+  return { copy, skipped };
+}
+
+export async function copyLastWeek(supervisorId: string, weekStart: string): Promise<{ copied: number; skipped: number }> {
+  const rows = await ShiftException.find({ date: { $gte: addDays(weekStart, -8), $lte: addDays(weekStart, 7) } }).lean();
+  const plain = rows.map((r) => ({ userId: String(r.userId), kind: r.kind as ShiftExceptionKind, date: r.date, shift: r.shift ?? null, start: r.start ?? null, end: r.end ?? null, reason: r.reason ?? null }));
+  // Only people who still work shifts.
+  const workers = new Set((await User.find({ _id: { $in: [...new Set(plain.map((p) => p.userId))] }, role: { $in: SHIFT_ROLES }, isActive: true }).select("_id").lean()).map((u) => String(u._id)));
+  const { copy, skipped } = copyWeekPlan(
+    plain.filter((p) => p.date < weekStart && workers.has(p.userId)),
+    plain.filter((p) => p.date >= addDays(weekStart, -1)),
+    weekStart,
+  );
+  if (copy.length) {
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await ShiftException.insertMany(
+          copy.map((c) => ({ userId: c.userId, date: c.date, kind: c.kind, shift: c.shift ?? undefined, start: c.start ?? undefined, end: c.end ?? undefined, reason: c.reason ?? undefined, createdById: supervisorId })),
+          { session },
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+  }
+  await record({ actorType: "USER", actorId: supervisorId, action: "shift.copyWeek", entityType: "rota", entityId: weekStart, metadata: { copied: copy.length, skipped } });
+  return { copied: copy.length, skipped };
+}
+
 export async function listExceptions(q: { from: string; to: string; userId?: string }) {
   const rows = await ShiftException.find({ date: { $gte: q.from, $lte: q.to }, ...(q.userId ? { userId: q.userId } : {}) }).sort({ date: 1 }).lean();
   return {

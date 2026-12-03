@@ -581,7 +581,10 @@
       "bulkApply": "Set for {count} selected",
       "bulkNone": "Select people and at least one day first.",
       "bulkDone": "Saved the rota for {count} people.",
-      "bulkPartial": "Saved {ok} of {count}. Please check the others and try again."
+      "bulkPartial": "Saved {ok} of {count}. Please check the others and try again.",
+      "copyWeekStart": "Copy into the week starting",
+      "copyWeek": "Copy last week's changes",
+      "copyDone": "Copied {copied} changes from the week before; {skipped} skipped because they clash."
     },
     "assign": {
       "rules": {

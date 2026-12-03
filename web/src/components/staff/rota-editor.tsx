@@ -48,6 +48,12 @@ export function patternsFromGrid(grid: WeekGrid, validFrom: string): { shift: Sh
 }
 
 /** Pure: an extra shift given as India date + "HH:MM" times; an end at or before the start is the next day. */
+/** Pure: the next Monday after an India date (the default week to copy into). */
+export function nextMonday(date: string): string {
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return addDays(date, ((8 - day) % 7) || 7);
+}
+
 /** Pure (supervisor portal 3.3, bulk assign): set one shift (or Off) on the chosen weekdays, keeping the other days. */
 export function applyBulk(grid: WeekGrid, shift: Shift | "", days: readonly number[]): WeekGrid {
   const next = { ...grid };
@@ -180,6 +186,16 @@ export function RotaEditor() {
       window.dispatchEvent(new Event(ROTA_CHANGED));
       void load();
     }
+  }
+
+  async function copyWeek(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const weekStart = String(new FormData(e.currentTarget).get("weekStart") ?? "");
+    const res = await fetch("/api/v1/staff/shifts/exceptions/copy-week", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ weekStart }) }).catch(() => null);
+    if (res?.ok) {
+      const r = (await res.json()) as { copied: number; skipped: number };
+      changed(t("copyDone", { copied: r.copied, skipped: r.skipped }));
+    } else setMsg(t("failed"));
   }
 
   async function addException(e: FormEvent<HTMLFormElement>) {
@@ -391,6 +407,15 @@ export function RotaEditor() {
 
       <section className="flex flex-col gap-3">
         <h2 className="section-title">{t("exceptionsTitle")}</h2>
+        <form onSubmit={copyWeek} className="flex flex-wrap items-end gap-3 text-sm" data-testid="copy-week">
+          <label className="flex flex-col gap-1">
+            {t("copyWeekStart")}
+            <input type="date" name="weekStart" required min={today} defaultValue={nextMonday(today)} className="field min-h-9 w-auto" />
+          </label>
+          <button type="submit" className="btn btn-sm">
+            {t("copyWeek")}
+          </button>
+        </form>
         {people && people.length > 0 && (
           <form onSubmit={addException} className="card card-pad flex flex-wrap items-end gap-3 text-sm" aria-label={t("addTitle")} data-testid="exception-form">
             <label className="flex flex-col gap-1">

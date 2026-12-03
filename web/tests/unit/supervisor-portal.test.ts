@@ -50,7 +50,8 @@ describe("test database setting", () => {
 
 // ---- Section 5 of the supervisor-portal prompt: the duty check and allocation --------------------
 import { chooseCounsellor, type Candidate } from "@/core/allocation/choose";
-import { checkGoOnDuty, overrideWindow, shiftsOn, swapPlan } from "@/core/shifts/service";
+import { checkGoOnDuty, copyWeekPlan, overrideWindow, shiftsOn, swapPlan } from "@/core/shifts/service";
+import { nextMonday } from "@/components/staff/rota-editor";
 import { indiaMidnight, rotaWarnings, SHIFT_TIMES, windowsFor } from "@/core/shifts/times";
 
 const at = (date: string, hhmm: string) => {
@@ -188,5 +189,37 @@ describe("rota warnings (supervisor portal 3.3)", () => {
     const planned = plan([{ shift: "MORNING", weekdays: [1] }]);
     const extra = { shift: "EXTRA" as const, date: "2026-12-07", start: new Date("2026-12-07T03:30:00Z"), end: new Date("2026-12-07T06:30:00Z"), extendedBy: 0 };
     expect(rotaWarnings([...planned, extra], from, to)).toEqual([{ kind: "OVERLAP", date: "2026-12-07" }]);
+  });
+});
+
+describe("copy last week (supervisor portal 3.3)", () => {
+  const week = "2026-12-14"; // Monday
+  it("moves leave, changes and extra shifts forward 7 days and leaves extensions out", () => {
+    const { copy, skipped } = copyWeekPlan(
+      [
+        { userId: "a", kind: "LEAVE", date: "2026-12-08", shift: null },
+        { userId: "a", kind: "CHANGE", date: "2026-12-09", shift: "NIGHT" },
+        { userId: "b", kind: "EXTRA", date: "2026-12-10", start: new Date("2026-12-10T04:30:00Z"), end: new Date("2026-12-10T08:30:00Z"), reason: "Cover a gap" },
+        { userId: "b", kind: "EXTENSION", date: "2026-12-11", shift: "MORNING" },
+      ],
+      [],
+      week,
+    );
+    expect(skipped).toBe(0);
+    expect(copy.map((c) => [c.userId, c.kind, c.date])).toEqual([["a", "LEAVE", "2026-12-15"], ["a", "CHANGE", "2026-12-16"], ["b", "EXTRA", "2026-12-17"]]);
+    expect(copy[2]!.start!.toISOString()).toBe("2026-12-17T04:30:00.000Z");
+  });
+  it("skips what clashes with what is already planned, and only for the same person", () => {
+    const { copy, skipped } = copyWeekPlan(
+      [{ userId: "a", kind: "LEAVE", date: "2026-12-08", shift: null }, { userId: "b", kind: "LEAVE", date: "2026-12-08", shift: null }],
+      [{ userId: "a", kind: "LEAVE", date: "2026-12-15", shift: null }],
+      week,
+    );
+    expect(skipped).toBe(1);
+    expect(copy.map((c) => c.userId)).toEqual(["b"]);
+  });
+  it("the default week is the next Monday", () => {
+    expect(nextMonday("2026-12-03")).toBe("2026-12-07");
+    expect(nextMonday("2026-12-07")).toBe("2026-12-14");
   });
 });
