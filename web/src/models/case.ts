@@ -49,6 +49,9 @@ const CaseSchema = new Schema(
     latestAssessmentId: { type: ObjectId, ref: "Assessment" },
     overrideLockedBand: { type: String, enum: RISK_BANDS }, // FR-RISK-03: AI cannot go below this
     waitingSince: { type: Date, default: Date.now }, // reset when a responder acts
+    // Supervisor portal part 6: flagged as high-risk for attention (never changes the SVI or band). Absent = not flagged.
+    flaggedAt: Date,
+    flaggedById: { type: ObjectId, ref: "User" },
     limitedConfidence: { type: Boolean, default: false },
     isPortal: { type: Boolean, default: false }, // M.7: created by the portal's key (server-side only)
 
@@ -67,6 +70,7 @@ const CaseSchema = new Schema(
     firstContactAt: { type: Date, default: Date.now },
     lastActivityAt: { type: Date, default: Date.now },
     closedAt: Date,
+    closedAsTestData: Boolean, // set only by npm run db:close-test-cases (leftover test cases, 3 Dec 2026)
   },
   base,
 );

@@ -9,6 +9,7 @@ export const DEFAULT_ALLOCATION_POLICY_CONFIG: AllocationPolicyConfig = {
   maxOpenCases: 5,
   windDownMin: 30,
   minCounsellorsPerHour: 2,
+  earlyGraceMin: 15,
   fallbackLanguages: ["hi", "en"],
   // AL-D2: Critical matches the alert escalation time.
   openWithinSec: { CRITICAL: 120, HIGH: 600, MODERATE: 1800, LOW: 3600, NONE: 3600 },

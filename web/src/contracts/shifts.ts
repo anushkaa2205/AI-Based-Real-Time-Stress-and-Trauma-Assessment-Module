@@ -3,11 +3,13 @@
  * Times are ISO instants; dates are India dates "YYYY-MM-DD"; reasons are staff wording, never case text.
  */
 import { z } from "zod";
-import { SHIFTS } from "@/models/enums";
+import { SHIFT_KEY_PATTERN } from "@/models/enums";
 import { ObjectIdStr, Role } from "./common";
+import { VICTIM_LANGS } from "./interaction";
 
 export const IndiaDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date YYYY-MM-DD");
-export const Shift = z.enum(SHIFTS);
+/** A shift type key (supervisor portal 3.3: built-in or added by a supervisor; checked against the shift types on write). */
+export const Shift = z.string().regex(SHIFT_KEY_PATTERN, "unknown shift");
 const Reason = z.string().trim().min(5, "give a reason of at least 5 characters").max(200);
 
 export const ShiftWindowDto = z.object({
@@ -68,16 +70,21 @@ export const ShiftStaffItem = z.object({
   name: z.string(),
   role: Role,
   languages: z.array(z.string()),
+  /** supervisor portal part 5 */
+  team: z.string().nullable(),
   isOnDuty: z.boolean(),
   current: ShiftWindowDto.nullable(),
   hasPattern: z.boolean(),
+  /** supervisor portal 3.3: overlapping shifts or too little rest in the next two weeks */
+  warnings: z.array(z.object({ kind: z.enum(["OVERLAP", "SHORT_REST"]), date: IndiaDate })),
 });
 export type ShiftStaffItem = z.infer<typeof ShiftStaffItem>;
 
 // ---- Task A.8: assignment (hasini_allocation.md §3.5, §5.2) ----
 
 /** POST /cases/{id}/assign: a supervisor assigns (an id) or unassigns (null). */
-export const AssignRequest = z.object({ counsellorId: ObjectIdStr.nullable() });
+/** Supervisor portal part 6: a manual (re)assignment needs a reason (saved as an encrypted case note). */
+export const AssignRequest = z.object({ counsellorId: ObjectIdStr.nullable(), reason: z.string().trim().min(5, "give a reason of at least 5 characters").max(500) });
 
 /** GET /cases/{id}/assignment: who holds the case and why; the options only for a supervisor. */
 export const AssignmentViewDto = z.object({
@@ -121,3 +128,44 @@ export const UnassignedListDto = z.object({
   counsellors: z.array(z.object({ id: z.string(), name: z.string(), isOnDuty: z.boolean(), languages: z.array(z.string()), openCases: z.number() })),
 });
 export type UnassignedListDto = z.infer<typeof UnassignedListDto>;
+
+/** POST /shifts/duty-override (supervisor portal 3.5): let this person go on duty now, for this long. */
+export const DutyOverrideRequest = z.object({
+  userId: ObjectIdStr,
+  minutes: z.number().int().min(15).max(720).default(240),
+  reason: Reason,
+});
+
+/** Shift types (supervisor portal 3.3). Times are "HH:MM" India time; an end at or before the start is the next day. */
+const HHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "use HH:MM (24-hour)");
+export const ShiftTypeCreate = z.object({ name: z.string().trim().min(2).max(40), start: HHMM, end: HHMM });
+export const ShiftTypePatch = z
+  .object({ name: z.string().trim().min(2).max(40).optional(), start: HHMM.optional(), end: HHMM.optional(), isArchived: z.boolean().optional() })
+  .refine((b) => Object.keys(b).length > 0, { message: "nothing to change" });
+
+/** POST /shifts/swap (supervisor portal 3.3): two people with the same role swap their shifts for one date. */
+export const SwapRequest = z.object({ userA: ObjectIdStr, userB: ObjectIdStr, date: IndiaDate, reason: Reason });
+
+/** POST /shifts/exceptions/copy-week (supervisor portal 3.3): copy the week before `weekStart` into it. */
+export const CopyWeekRequest = z.object({ weekStart: IndiaDate });
+
+/** GET /me/shifts (supervisor portal 3.3): my shifts and leave for the next two weeks. */
+export const MyShiftsDto = z.object({
+  hasPattern: z.boolean(),
+  items: z.array(ShiftWindowDto),
+  leave: z.array(z.object({ date: IndiaDate, shift: Shift.nullable() })),
+});
+export type MyShiftsDto = z.infer<typeof MyShiftsDto>;
+
+// ---- Supervisor portal part 7: allocation settings and reports ----
+const openWithin = z.number().int().min(30).max(86_400);
+/** The whole allocation policy (same bounds as the scoring config; the band order is checked by validateConfig). */
+export const AllocationSettingsRequest = z.object({
+  maxOpenCases: z.number().int().min(1).max(50),
+  windDownMin: z.number().int().min(0).max(120),
+  minCounsellorsPerHour: z.number().int().min(1).max(50),
+  earlyGraceMin: z.number().int().min(0).max(60),
+  fallbackLanguages: z.array(z.enum(VICTIM_LANGS)).min(1),
+  openWithinSec: z.object({ CRITICAL: openWithin, HIGH: openWithin, MODERATE: openWithin, LOW: openWithin, NONE: openWithin }),
+});
+export const ReportQuery = z.object({ from: IndiaDate.optional(), to: IndiaDate.optional() });

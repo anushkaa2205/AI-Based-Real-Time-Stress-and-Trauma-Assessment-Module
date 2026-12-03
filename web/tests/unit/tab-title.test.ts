@@ -1,6 +1,6 @@
 /** Open Critical alert count in the tab title (task H.7; staff alert banner). */
 import { describe, expect, it } from "vitest";
-import { titleWithCount } from "@/components/staff/alert-sound";
+import { titleWithCount } from "@/components/staff/alert-attention";
 
 describe("titleWithCount", () => {
   it("puts the count in front when Critical alerts are open", () => {

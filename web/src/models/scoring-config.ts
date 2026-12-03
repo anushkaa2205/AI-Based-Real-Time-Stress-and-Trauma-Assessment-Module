@@ -25,6 +25,7 @@ const ScoringConfigSchema = new Schema(
       maxOpenCases: { type: Number, default: 5 },
       windDownMin: { type: Number, default: 30 },
       minCounsellorsPerHour: { type: Number, default: 2 },
+      earlyGraceMin: { type: Number, default: 15 },
       fallbackLanguages: { type: [String], default: ["hi", "en"] },
       openWithinSec: {
         CRITICAL: { type: Number, default: 120 },

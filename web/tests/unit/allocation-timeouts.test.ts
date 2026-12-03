@@ -1,6 +1,6 @@
 /** Not opened in time, and end of shift (task A.7, FR-CASE-02; docs/hasini_allocation.md §2.3, §3.3). */
 import { describe, expect, it } from "vitest";
-import { HARD_STOP_MIN, OPEN_WITHIN_SEC, openCheckAt, shiftEndDecision, shouldReassignUnopened } from "@/core/allocation/timeouts";
+import { OPEN_WITHIN_SEC, openCheckAt, shiftEndedAt, shouldReassignUnopened } from "@/core/allocation/timeouts";
 import { indiaMidnight, windowsFor } from "@/core/shifts/times";
 
 const at = (date: string, hhmm: string) => {
@@ -32,33 +32,24 @@ describe("not opened in time (AL-D2)", () => {
   });
 });
 
-describe("end of shift (AL-D8)", () => {
-  const person = { role: "COUNSELLOR" as const, isOnDuty: true, hasPattern: true, windows: morning, busy: false };
+describe("end of shift: nobody is switched off (supervisor portal 3.5)", () => {
+  const person = { isOnDuty: true, hasPattern: true, windows: morning };
+  const END = at(MON, "14:30");
 
-  it("inside the shift: keep", () => {
-    expect(shiftEndDecision(person, at(MON, "14:20"))).toBe("KEEP");
+  it("inside the shift: not ended", () => {
+    expect(shiftEndedAt(person, at(MON, "14:20"))).toBeNull();
   });
-  it("after the shift with nothing in hand: switch off", () => {
-    expect(shiftEndDecision(person, at(MON, "14:30"))).toBe("OFF");
-    expect(shiftEndDecision(person, at(MON, "15:00"))).toBe("OFF");
+  it("after the shift: 'shift ended' from the end of the shift, however long ago (they stay on duty)", () => {
+    expect(shiftEndedAt(person, at(MON, "14:30"))).toEqual(END);
+    expect(shiftEndedAt(person, at(MON, "18:00"))).toEqual(END);
   });
-  it("after the shift but mid-case or mid-call: keep until done, at most two hours", () => {
-    const busy = { ...person, busy: true };
-    expect(shiftEndDecision(busy, at(MON, "15:00"))).toBe("KEEP");
-    expect(shiftEndDecision(busy, at(MON, "16:29"))).toBe("KEEP");
-    expect(HARD_STOP_MIN).toBe(120);
-    expect(shiftEndDecision(busy, at(MON, "16:30"))).toBe("OFF");
-  });
-  it("busy, but no shift ended in view: switch off (nothing to measure the grace from)", () => {
-    expect(shiftEndDecision({ ...person, busy: true, windows: [] }, at(MON, "15:00"))).toBe("OFF");
-  });
-  it("an extension keeps them on until its end", () => {
+  it("an extension moves the end", () => {
     const ext = windowsFor([{ shift: "MORNING", weekdays: [1], validFrom: "2026-01-01" }], [{ date: MON, kind: "EXTENSION", shift: "MORNING", minutes: 60 }], at(MON, "15:00"));
-    expect(shiftEndDecision({ ...person, windows: ext }, at(MON, "15:15"))).toBe("KEEP");
-    expect(shiftEndDecision({ ...person, windows: ext }, at(MON, "15:30"))).toBe("OFF");
+    expect(shiftEndedAt({ ...person, windows: ext }, at(MON, "15:15"))).toBeNull();
+    expect(shiftEndedAt({ ...person, windows: ext }, at(MON, "15:30"))).toEqual(at(MON, "15:30"));
   });
-  it("never touches people off duty or with no schedule (AL-D21)", () => {
-    expect(shiftEndDecision({ ...person, isOnDuty: false }, at(MON, "20:00"))).toBe("KEEP");
-    expect(shiftEndDecision({ ...person, hasPattern: false, windows: [] }, at(MON, "20:00"))).toBe("KEEP");
+  it("never applies to people off duty or with no schedule (AL-D21)", () => {
+    expect(shiftEndedAt({ ...person, isOnDuty: false }, at(MON, "20:00"))).toBeNull();
+    expect(shiftEndedAt({ ...person, hasPattern: false, windows: [] }, at(MON, "20:00"))).toBeNull();
   });
 });

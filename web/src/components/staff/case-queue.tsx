@@ -16,10 +16,16 @@ import { CASE_STATUSES, CHANNELS, RISK_BANDS, type RiskBand } from "@/models/enu
 /** Band filter buttons, most urgent first; "" is All (H.7). */
 export const BAND_FILTERS: readonly ("" | RiskBand)[] = ["", ...[...RISK_BANDS].reverse()];
 
-/** Query string for one queue page (H.7 adds the band filter to the existing options). */
-export function queueQuery(o: { mine: boolean; docket: string; band: "" | RiskBand; cursor: string | null }): string {
+/** Supervisor portal part 6: the "waiting longer than" choices, in hours. */
+export const AGE_FILTERS = [4, 24, 72] as const;
+
+/** Query string for one queue page (H.7 adds the band filter; supervisor portal part 6 adds counsellor, age and flagged). */
+export function queueQuery(o: { mine: boolean; docket: string; band: "" | RiskBand; cursor: string | null; counsellor?: string; waitingOver?: number; flagged?: boolean }): string {
   const qs = new URLSearchParams({ limit: "100" });
   if (o.mine) qs.set("assignedTo", "me");
+  else if (o.counsellor) qs.set("assignedTo", o.counsellor);
+  if (o.waitingOver) qs.set("waitingOver", String(o.waitingOver));
+  if (o.flagged) qs.set("flagged", "true");
   if (o.docket.trim()) qs.set("docket", o.docket.trim());
   if (o.band) qs.set("band", o.band);
   if (o.cursor) qs.set("cursor", o.cursor);
@@ -41,6 +47,7 @@ interface Item {
   topReason?: string;
   limitedConfidence: boolean;
   openAlert: { id: string; level: string; escalationLevel: number } | null;
+  flagged?: boolean;
 }
 
 /** `showMine`: the "Only my cases" filter, for supervisors only; a counsellor's queue is already only theirs (A.6b). */
@@ -49,6 +56,11 @@ export function CaseQueue({ channels, caseHref, showMine = true }: { channels: s
   const [mine, setMine] = useState(false);
   const [docket, setDocket] = useState("");
   const [band, setBand] = useState<"" | RiskBand>("");
+  // Supervisor portal part 6: supervisor filters (counsellor, waiting time, flagged).
+  const [counsellor, setCounsellor] = useState("");
+  const [waitingOver, setWaitingOver] = useState(0);
+  const [flagged, setFlagged] = useState(false);
+  const [counsellors, setCounsellors] = useState<{ id: string; name: string }[]>([]);
   const [pages, setPages] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -67,7 +79,7 @@ export function CaseQueue({ channels, caseHref, showMine = true }: { channels: s
       const all: Item[] = [];
       let cursor: string | null = null;
       for (let page = 0; page < pages; page++) {
-        const qs = queueQuery({ mine, docket, band, cursor });
+        const qs = queueQuery({ mine, docket, band, cursor, counsellor, waitingOver, flagged });
         const res = await fetch(`/api/v1/staff/cases?${qs}`, { cache: "no-store" });
         if (!res.ok) throw new Error(String(res.status));
         const body = (await res.json()) as { items: Item[]; nextCursor: string | null };
@@ -83,7 +95,22 @@ export function CaseQueue({ channels, caseHref, showMine = true }: { channels: s
     } catch {
       if (run === latest.current) setError(true);
     }
-  }, [mine, docket, band, pages]);
+  }, [mine, docket, band, pages, counsellor, waitingOver, flagged]);
+
+  // The counsellor list for the filter: supervisors only (the endpoint refuses everyone else).
+  useEffect(() => {
+    if (!showMine) return;
+    let live = true;
+    void fetch("/api/v1/staff/supervisor/users", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ items: { id: string; name: string; role: string; isActive: boolean }[] }>) : null))
+      .then((b) => {
+        if (live && b) setCounsellors(b.items.filter((u) => u.role === "COUNSELLOR" && u.isActive).map((u) => ({ id: u.id, name: u.name })));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [showMine]);
 
   // While a docket is being typed, wait for a pause before asking the server.
   const delay = docket.trim() ? 300 : 0;
@@ -131,6 +158,64 @@ export function CaseQueue({ channels, caseHref, showMine = true }: { channels: s
               />
               {t("queue.mine")}
             </label>
+          )}
+          {showMine && counsellors.length > 0 && (
+            <label className="flex items-center gap-2 text-sm text-ink-2">
+              <span>{t("queueFilters.counsellor")}</span>
+              <select
+                value={counsellor}
+                disabled={mine}
+                onChange={(e) => {
+                  setCounsellor(e.target.value);
+                  setPages(1);
+                }}
+                className="field min-h-9 w-auto"
+                data-testid="queue-counsellor"
+              >
+                <option value="">{t("queueFilters.anyCounsellor")}</option>
+                {counsellors.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {showMine && (
+            <>
+              <label className="flex items-center gap-2 text-sm text-ink-2">
+                <span>{t("queueFilters.age")}</span>
+                <select
+                  value={waitingOver}
+                  onChange={(e) => {
+                    setWaitingOver(Number(e.target.value));
+                    setPages(1);
+                  }}
+                  className="field min-h-9 w-auto"
+                  data-testid="queue-age"
+                >
+                  <option value={0}>{t("queueFilters.anyAge")}</option>
+                  {AGE_FILTERS.map((h) => (
+                    <option key={h} value={h}>
+                      {t("queueFilters.over", { h })}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-2 text-sm text-ink-2">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-brand"
+                  checked={flagged}
+                  onChange={(e) => {
+                    setFlagged(e.target.checked);
+                    setPages(1);
+                  }}
+                  data-testid="queue-flagged"
+                />
+                {t("queueFilters.flaggedOnly")}
+              </label>
+            </>
           )}
         </div>
       </PageHeader>
@@ -185,6 +270,11 @@ export function CaseQueue({ channels, caseHref, showMine = true }: { channels: s
                   <td>
                     <div className="flex flex-col items-start gap-1">
                       <BandBadge band={c.band} />
+                      {c.flagged && (
+                        <span className="tag tag-warn" data-testid="queue-flag">
+                          {t("queueFilters.flagged")}
+                        </span>
+                      )}
                       {c.openAlert && <span className="text-xs font-semibold text-danger">{t("queue.openAlert", { level: t(`bands.${c.openAlert.level}`).toLowerCase() })}</span>}
                     </div>
                   </td>

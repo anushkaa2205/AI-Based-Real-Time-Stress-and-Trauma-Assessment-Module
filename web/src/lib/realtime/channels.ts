@@ -76,6 +76,9 @@ export interface EventMap {
    * only; sent when the waiting reason changes, not on every sweep. Docket, band and reason code only.
    */
   "allocation.unassigned": { caseId: string; docketNumber: string; band: RiskBand | null; reason: string; at: string };
+  /** Supervisor portal 3.1/3.5: a counsellor whose shift ended, or who went off duty, still holds open cases. Supervisors only. */
+  "staff.shiftEnded": { userId: string; name: string; role: string; openCases: number; at: string };
+  "staff.offDutyWithCases": { userId: string; name: string; role: string; openCases: number; at: string };
   /** Follow-up reminder (FR-REC-09); ids and time only. */
   "followup.due": { followUpId: string; caseId: string; docketNumber: string; dueAt: string };
   /** Staff-only (interaction channel): one voice window's features for the operator console (task 7.5). */

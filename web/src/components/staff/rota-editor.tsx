@@ -11,6 +11,8 @@ import type { ShiftStaffItem } from "@/contracts/shifts";
 import { addDays, indiaDate, indiaMidnight } from "@/core/shifts/times";
 import { SHIFTS, type Shift } from "@/models/enums";
 import { ROTA_CHANGED } from "./coverage-strip";
+import { forgetShiftTypes, shiftLabel, useShiftTypes } from "./shift-label";
+import { SHIFT_TYPES_CHANGED } from "./shift-types-editor";
 import { EmptyState, TableSkeleton } from "./page-header";
 
 /** Monday first, as staff read a week; values are JS weekdays (0 = Sunday). */
@@ -35,10 +37,30 @@ export function gridFromPatterns(patterns: readonly PatternRow[], today: string)
 
 /** Pure: the grid as patterns, one per shift used, starting `validFrom`. An empty grid = no schedule. */
 export function patternsFromGrid(grid: WeekGrid, validFrom: string): { shift: Shift; weekdays: number[]; validFrom: string }[] {
-  return SHIFTS.map((shift) => ({ shift, weekdays: WEEK.filter((d) => grid[d] === shift).sort(), validFrom })).filter((p) => p.weekdays.length > 0);
+  // Built-in types first (in their usual order), then added ones by key (supervisor portal 3.3).
+  const used = [...new Set(WEEK.map((d) => grid[d]).filter((s): s is Shift => !!s))];
+  const order = (s: Shift) => {
+    const i = (SHIFTS as readonly string[]).indexOf(s);
+    return i < 0 ? SHIFTS.length : i;
+  };
+  used.sort((a, b) => order(a) - order(b) || (a < b ? -1 : 1));
+  return used.map((shift) => ({ shift, weekdays: WEEK.filter((d) => grid[d] === shift).sort(), validFrom }));
 }
 
 /** Pure: an extra shift given as India date + "HH:MM" times; an end at or before the start is the next day. */
+/** Pure: the next Monday after an India date (the default week to copy into). */
+export function nextMonday(date: string): string {
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return addDays(date, ((8 - day) % 7) || 7);
+}
+
+/** Pure (supervisor portal 3.3, bulk assign): set one shift (or Off) on the chosen weekdays, keeping the other days. */
+export function applyBulk(grid: WeekGrid, shift: Shift | "", days: readonly number[]): WeekGrid {
+  const next = { ...grid };
+  for (const d of days) next[d] = shift;
+  return next;
+}
+
 export function extraWindow(date: string, start: string, end: string): { start: string; end: string } {
   const toMin = (hhmm: string) => {
     const [h, m] = hhmm.split(":").map(Number);
@@ -72,7 +94,31 @@ export function RotaEditor() {
   const [grids, setGrids] = useState<Record<string, WeekGrid>>({});
   const [exceptions, setExceptions] = useState<ExceptionRow[] | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const [kind, setKind] = useState<"LEAVE" | "CHANGE" | "EXTRA">("LEAVE");
+  const [kind, setKind] = useState<"LEAVE" | "CHANGE" | "EXTRA" | "SWAP">("LEAVE");
+  // Supervisor portal 3.5: a one-off "let this person go on duty now" (logged).
+  const [overrideFor, setOverrideFor] = useState<string | null>(null);
+  // Supervisor portal 3.3: filter by role; select several people and set a shift for them at once.
+  const [roleFilter, setRoleFilter] = useState<string>("");
+  // Supervisor portal part 5: filter by team as well.
+  const [teamFilter, setTeamFilter] = useState<string>("");
+  const shownPerson = (p: ShiftStaffItem) => (!roleFilter || p.role === roleFilter) && (!teamFilter || p.team === teamFilter);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkDays, setBulkDays] = useState<Set<number>>(new Set());
+  const [bulkShift, setBulkShift] = useState<string>("");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  // Supervisor portal 3.3: shift types come from the server (built-in names while loading).
+  const [typesVersion, setTypesVersion] = useState(0);
+  const types = useShiftTypes(true, typesVersion);
+  const label = (k: string) => shiftLabel(k, types, (key) => sh(`names.${key}`));
+  const usable: Shift[] = types ? types.filter((x) => !x.isArchived).map((x) => x.key) : [...SHIFTS];
+  useEffect(() => {
+    const reload = () => {
+      forgetShiftTypes();
+      setTypesVersion((v) => v + 1);
+    };
+    window.addEventListener(SHIFT_TYPES_CHANGED, reload);
+    return () => window.removeEventListener(SHIFT_TYPES_CHANGED, reload);
+  }, []);
   const today = indiaDate(new Date());
 
   const load = useCallback(async () => {
@@ -100,14 +146,59 @@ export function RotaEditor() {
     void load();
   };
 
-  async function save(person: ShiftStaffItem) {
-    const res = await fetch(`/api/v1/staff/shifts/patterns/${person.id}`, {
+  async function grantOverride(e: FormEvent<HTMLFormElement>, person: ShiftStaffItem) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const res = await fetch("/api/v1/staff/shifts/duty-override", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: person.id, minutes: Number(f.get("minutes") ?? 240), reason: String(f.get("reason") ?? "").trim() }),
+    }).catch(() => null);
+    if (res?.ok) {
+      setOverrideFor(null);
+      setMsg(t("overrideDone", { name: person.name }));
+      void load();
+    } else setMsg(res?.status === 400 ? t("overrideReason") : t("failed"));
+  }
+
+  async function putGrid(personId: string, grid: WeekGrid): Promise<boolean> {
+    const res = await fetch(`/api/v1/staff/shifts/patterns/${personId}`, {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ patterns: patternsFromGrid(grids[person.id]!, today) }),
+      body: JSON.stringify({ patterns: patternsFromGrid(grid, today) }),
     }).catch(() => null);
-    if (res?.ok) changed(t("saved", { name: person.name }));
+    return res?.ok === true;
+  }
+
+  async function save(person: ShiftStaffItem) {
+    if (await putGrid(person.id, grids[person.id]!)) changed(t("saved", { name: person.name }));
     else setMsg(t("failed"));
+  }
+
+  async function applyToPicked() {
+    const ids = (people ?? []).filter((p) => picked.has(p.id) && shownPerson(p)).map((p) => p.id);
+    if (!ids.length || !bulkDays.size) return setMsg(t("bulkNone"));
+    setBulkBusy(true);
+    let ok = 0;
+    for (const id of ids) if (await putGrid(id, applyBulk(grids[id]!, bulkShift as Shift | "", [...bulkDays]))) ok++;
+    setBulkBusy(false);
+    setPicked(new Set());
+    if (ok === ids.length) changed(t("bulkDone", { count: ok }));
+    else {
+      setMsg(t("bulkPartial", { ok, count: ids.length }));
+      window.dispatchEvent(new Event(ROTA_CHANGED));
+      void load();
+    }
+  }
+
+  async function copyWeek(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const weekStart = String(new FormData(e.currentTarget).get("weekStart") ?? "");
+    const res = await fetch("/api/v1/staff/shifts/exceptions/copy-week", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ weekStart }) }).catch(() => null);
+    if (res?.ok) {
+      const r = (await res.json()) as { copied: number; skipped: number };
+      changed(t("copyDone", { copied: r.copied, skipped: r.skipped }));
+    } else setMsg(t("failed"));
   }
 
   async function addException(e: FormEvent<HTMLFormElement>) {
@@ -116,6 +207,16 @@ export function RotaEditor() {
     const userId = String(f.get("userId") ?? "");
     const date = String(f.get("date") ?? "");
     const shift = String(f.get("shift") ?? "");
+    if (kind === "SWAP") {
+      const form = e.currentTarget;
+      const swap = { userA: userId, userB: String(f.get("otherId") ?? ""), date, reason: String(f.get("reason") ?? "") };
+      const r = await fetch("/api/v1/staff/shifts/swap", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(swap) }).catch(() => null);
+      if (r?.ok) {
+        form.reset();
+        changed(t("swapped", { date }));
+      } else setMsg(r && r.status < 500 ? t("swapFailed") : t("failed"));
+      return;
+    }
     const body =
       kind === "EXTRA"
         ? { kind, userId, date, ...extraWindow(date, String(f.get("start") ?? ""), String(f.get("end") ?? "")), reason: String(f.get("reason") ?? "") }
@@ -136,14 +237,15 @@ export function RotaEditor() {
   }
 
   const name = (id: string) => people?.find((p) => p.id === id)?.name ?? "–";
+  const dayLabel = (date: string) => indiaMidnight(date).toLocaleDateString(`${locale}-IN`, { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
   const time = (iso: string) => new Date(iso).toLocaleTimeString(`${locale}-IN`, { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
   const describe = (x: ExceptionRow) =>
     x.kind === "EXTRA" && x.start && x.end
       ? `${time(x.start)}–${time(x.end)}`
       : x.kind === "EXTENSION"
-        ? `${x.shift ? sh(`names.${x.shift}`) : ""} ${t("extendedBy", { minutes: x.minutes ?? 0 })}`
+        ? `${x.shift ? label(x.shift) : ""} ${t("extendedBy", { minutes: x.minutes ?? 0 })}`
         : x.shift
-          ? sh(`names.${x.shift}`)
+          ? label(x.shift)
           : t("wholeDay");
 
   return (
@@ -162,6 +264,62 @@ export function RotaEditor() {
         ) : people.length === 0 ? (
           <EmptyState>{t("emptyPeople")}</EmptyState>
         ) : (
+          <>
+          <div className="card card-pad flex flex-wrap items-end gap-3 text-sm" data-testid="rota-bulk">
+            <label className="flex flex-col gap-1">
+              {t("filterRole")}
+              <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="field min-h-9 w-auto" data-testid="rota-role-filter">
+                <option value="">{t("allRoles")}</option>
+                {[...new Set(people.map((p) => p.role))].map((r) => (
+                  <option key={r} value={r}>
+                    {roles(r)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {people.some((p) => p.team) && (
+              <label className="flex flex-col gap-1">
+                {t("filterTeam")}
+                <select value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)} className="field min-h-9 w-auto" data-testid="rota-team-filter">
+                  <option value="">{t("allTeams")}</option>
+                  {[...new Set(people.map((p) => p.team).filter((x): x is string => !!x))].sort().map((x) => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <fieldset className="flex flex-col gap-1">
+              <legend className="mb-1">{t("bulkDays")}</legend>
+              <span className="flex flex-wrap gap-2">
+                {WEEK.map((d) => (
+                  <label key={d} className="flex items-center gap-1 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={bulkDays.has(d)}
+                      onChange={(e) => setBulkDays((s) => { const n = new Set(s); if (e.target.checked) n.add(d); else n.delete(d); return n; })}
+                    />
+                    {t(`days.${d}`)}
+                  </label>
+                ))}
+              </span>
+            </fieldset>
+            <label className="flex flex-col gap-1">
+              {t("shift")}
+              <select value={bulkShift} onChange={(e) => setBulkShift(e.target.value)} className="field min-h-9 w-auto">
+                <option value="">{t("off")}</option>
+                {usable.map((s) => (
+                  <option key={s} value={s}>
+                    {label(s)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" disabled={bulkBusy} onClick={() => void applyToPicked()} className="btn btn-sm btn-primary" data-testid="rota-bulk-apply">
+              {t("bulkApply", { count: (people ?? []).filter((p) => picked.has(p.id) && shownPerson(p)).length })}
+            </button>
+          </div>
           <div className="card overflow-x-auto">
             <table className="data-table text-sm" data-testid="rota-table">
               <thead>
@@ -178,14 +336,59 @@ export function RotaEditor() {
                 </tr>
               </thead>
               <tbody>
-                {people.map((p) => (
+                {people.filter(shownPerson).map((p) => (
                   <tr key={p.id} data-testid="rota-row">
                     <th scope="row" className="min-w-44 text-left font-normal">
-                      <span className="block font-medium text-ink">{p.name}</span>
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          aria-label={t("bulkSelect", { name: p.name })}
+                          checked={picked.has(p.id)}
+                          onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(p.id); else n.delete(p.id); return n; })}
+                        />
+                        <span className="block font-medium text-ink">{p.name}</span>
+                      </label>
                       <span className="block text-xs text-ink-3">
                         {roles(p.role)} · {p.languages.join(", ").toUpperCase() || "–"}
+                        {p.team ? ` · ${p.team}` : ""}
                       </span>
                       <span className="block text-xs text-ink-3">{p.hasPattern ? (p.current ? t("onShift") : t("offShift")) : t("noPattern")}</span>
+                      {p.warnings.map((w) => (
+                        <span key={w.kind + w.date} className="mt-1 block text-xs font-medium text-danger" data-testid="rota-warning">
+                          {t(w.kind === "OVERLAP" ? "warnOverlap" : "warnShortRest", { date: dayLabel(w.date) })}
+                        </span>
+                      ))}
+                      {p.hasPattern && !p.current && overrideFor !== p.id && (
+                        <button type="button" className="mt-1 text-xs underline" onClick={() => setOverrideFor(p.id)} data-testid="override-open">
+                          {t("overrideOpen")}
+                        </button>
+                      )}
+                      {overrideFor === p.id && (
+                        <form onSubmit={(e) => void grantOverride(e, p)} className="mt-2 flex flex-col gap-1.5" data-testid="override-form">
+                          <label className="flex flex-col text-xs">
+                            <span>{t("overrideFor")}</span>
+                            <select name="minutes" defaultValue="240" className="field min-h-8 w-auto text-xs">
+                              {[60, 120, 240, 480].map((m) => (
+                                <option key={m} value={m}>
+                                  {t("overrideHours", { h: m / 60 })}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="flex flex-col text-xs">
+                            <span>{t("overrideReasonLabel")}</span>
+                            <input name="reason" required minLength={5} maxLength={200} className="field min-h-8 text-xs" />
+                          </label>
+                          <div className="flex gap-2">
+                            <button type="submit" className="btn btn-sm btn-primary">
+                              {t("overrideGrant")}
+                            </button>
+                            <button type="button" className="btn btn-sm" onClick={() => setOverrideFor(null)}>
+                              {t("cancel")}
+                            </button>
+                          </div>
+                        </form>
+                      )}
                     </th>
                     {WEEK.map((d) => (
                       <td key={d}>
@@ -196,9 +399,10 @@ export function RotaEditor() {
                           className="field min-h-9 w-auto text-xs"
                         >
                           <option value="">{t("off")}</option>
-                          {SHIFTS.map((s) => (
+                          {/* an archived type stays listed where it is already used */}
+                          {[...usable, ...(grids[p.id]?.[d] && !usable.includes(grids[p.id]![d] as Shift) ? [grids[p.id]![d] as Shift] : [])].map((s) => (
                             <option key={s} value={s}>
-                              {sh(`names.${s}`)}
+                              {label(s)}
                             </option>
                           ))}
                         </select>
@@ -214,11 +418,21 @@ export function RotaEditor() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 
       <section className="flex flex-col gap-3">
         <h2 className="section-title">{t("exceptionsTitle")}</h2>
+        <form onSubmit={copyWeek} className="flex flex-wrap items-end gap-3 text-sm" data-testid="copy-week">
+          <label className="flex flex-col gap-1">
+            {t("copyWeekStart")}
+            <input type="date" name="weekStart" required min={today} defaultValue={nextMonday(today)} className="field min-h-9 w-auto" />
+          </label>
+          <button type="submit" className="btn btn-sm">
+            {t("copyWeek")}
+          </button>
+        </form>
         {people && people.length > 0 && (
           <form onSubmit={addException} className="card card-pad flex flex-wrap items-end gap-3 text-sm" aria-label={t("addTitle")} data-testid="exception-form">
             <label className="flex flex-col gap-1">
@@ -234,7 +448,7 @@ export function RotaEditor() {
             <label className="flex flex-col gap-1">
               {t("kind")}
               <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="field min-h-9 w-auto">
-                {(["LEAVE", "CHANGE", "EXTRA"] as const).map((k) => (
+                {(["LEAVE", "CHANGE", "EXTRA", "SWAP"] as const).map((k) => (
                   <option key={k} value={k}>
                     {t(`kinds.${k}`)}
                   </option>
@@ -245,14 +459,31 @@ export function RotaEditor() {
               {t("date")}
               <input type="date" name="date" required min={today} defaultValue={today} className="field min-h-9 w-auto" />
             </label>
-            {kind !== "EXTRA" ? (
+            {kind === "SWAP" ? (
+              <>
+                <label className="flex flex-col gap-1">
+                  {t("swapWith")}
+                  <select name="otherId" required className="field min-h-9 w-auto" data-testid="swap-with">
+                    {people.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({roles(p.role)})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex min-w-48 flex-1 flex-col gap-1">
+                  {t("reason")}
+                  <input name="reason" required minLength={5} maxLength={200} className="field min-h-9" />
+                </label>
+              </>
+            ) : kind !== "EXTRA" ? (
               <label className="flex flex-col gap-1">
                 {t("shift")}
                 <select name="shift" required={kind === "CHANGE"} className="field min-h-9 w-auto">
                   {kind === "LEAVE" && <option value="">{t("wholeDay")}</option>}
-                  {SHIFTS.map((s) => (
+                  {usable.map((s) => (
                     <option key={s} value={s}>
-                      {sh(`names.${s}`)}
+                      {label(s)}
                     </option>
                   ))}
                 </select>

@@ -32,6 +32,8 @@ export function AssignmentPanel({ caseId, onChanged, liveChannels = [] }: { case
   const [view, setView] = useState<AssignmentViewDto | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Supervisor portal part 6: every manual (re)assignment needs a reason (an encrypted case note).
+  const [why, setWhy] = useState("");
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/v1/staff/cases/${caseId}/assignment`, { cache: "no-store" }).catch(() => null);
@@ -49,15 +51,17 @@ export function AssignmentPanel({ caseId, onChanged, liveChannels = [] }: { case
   });
 
   async function assign(counsellorId: string | null) {
+    if (why.trim().length < 5) return setMsg(t("reasonNeeded"));
     setBusy(true);
     const res = await fetch(`/api/v1/staff/cases/${caseId}/assign`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ counsellorId }),
+      body: JSON.stringify({ counsellorId, reason: why.trim() }),
     }).catch(() => null);
     if (res?.ok) {
       const next = (await res.json()) as AssignmentViewDto;
       setView(next);
+      setWhy("");
       setMsg(next.assignedTo ? t("assigned", { name: next.assignedTo.name }) : t("backInPool"));
       onChanged();
     } else setMsg(t("failed"));
@@ -112,6 +116,10 @@ export function AssignmentPanel({ caseId, onChanged, liveChannels = [] }: { case
                 </optgroup>
               )}
             </select>
+          </label>
+          <label className="flex items-center gap-2">
+            <span className="text-ink-2">{t("reason")}</span>
+            <input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={500} placeholder={t("reasonHint")} className="field min-h-9 w-64" data-testid="assign-reason" />
           </label>
           <button type="submit" disabled={busy} className="btn btn-sm btn-primary" data-testid="assign-submit">
             {t("assign")}

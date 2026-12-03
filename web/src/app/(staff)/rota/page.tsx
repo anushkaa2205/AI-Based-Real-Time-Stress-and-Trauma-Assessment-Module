@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { CoverageStrip } from "@/components/staff/coverage-strip";
 import { PageHeader } from "@/components/staff/page-header";
 import { RotaEditor } from "@/components/staff/rota-editor";
+import { ShiftTypesEditor } from "@/components/staff/shift-types-editor";
 import { requirePage } from "@/lib/staff-session";
 
 export default async function Page() {
@@ -13,6 +14,7 @@ export default async function Page() {
       <PageHeader title={t("title")} lead={t("lead")} />
       <CoverageStrip />
       <RotaEditor />
+      <ShiftTypesEditor />
     </section>
   );
 }

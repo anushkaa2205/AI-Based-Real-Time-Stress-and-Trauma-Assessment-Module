@@ -93,6 +93,8 @@ export function useRealtime(channels: string[], onEvent: (env: Envelope) => void
       "alert.escalated",
       "recommendation.created",
       "allocation.unassigned", // AL-D9
+      "staff.shiftEnded",
+      "staff.offDutyWithCases",
     ];
     for (const ev of events) es.addEventListener(ev, onAny);
     return () => es.close();

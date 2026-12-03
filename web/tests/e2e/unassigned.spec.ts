@@ -65,12 +65,13 @@ test("no counsellor on duty: the case waits, shows in the supervisor's list, and
   const row = page.getByTestId("unassigned-row").filter({ hasText: v.docketNumber });
   if (await row.count()) {
     await row.getByTestId("unassigned-select").selectOption(String(counsellorId));
+    await row.getByTestId("unassigned-reason").fill("Test: assigned from the list");
     await row.getByTestId("unassigned-assign").click();
     await expect(page.getByTestId("unassigned-message")).toContainText(v.docketNumber);
     await expect(row).toHaveCount(0);
   } else {
     const id = String(saved!._id);
-    expect((await page.request.post(`/api/v1/staff/cases/${id}/assign`, { data: { counsellorId: String(counsellorId) } })).status()).toBe(200);
+    expect((await page.request.post(`/api/v1/staff/cases/${id}/assign`, { data: { counsellorId: String(counsellorId), reason: "Test: assigned through the API" } })).status()).toBe(200);
   }
   const after = await (await page.request.get("/api/v1/staff/cases/unassigned")).json();
   expect((after.items as { docketNumber: string }[]).some((i) => i.docketNumber === v.docketNumber)).toBe(false);
@@ -123,5 +124,5 @@ test("a counsellor cannot see the unassigned list or assign (403)", async ({ pag
   expect((await page.request.get("/api/v1/staff/cases/unassigned?limit=0")).status()).toBe(403);
   const any = await withDb((db) => db.collection("cases").findOne({ assignedCounsellorId: null, status: { $ne: "CLOSED" } }, { projection: { _id: 1 } }));
   test.skip(!any, "no unassigned case on this database");
-  expect((await page.request.post(`/api/v1/staff/cases/${String(any!._id)}/assign`, { data: { counsellorId: String(counsellorId) } })).status()).toBe(403);
+  expect((await page.request.post(`/api/v1/staff/cases/${String(any!._id)}/assign`, { data: { counsellorId: String(counsellorId), reason: "Test: assigned through the API" } })).status()).toBe(403);
 });

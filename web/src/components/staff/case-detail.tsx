@@ -14,6 +14,7 @@ import { RecommendationActions } from "./recommendation-actions";
 import { useEnumLabel } from "./use-labels";
 import { AssignmentPanel } from "./assignment-panel";
 import { ComplaintPanel } from "./complaint-panel";
+import { OversightPanel } from "./oversight-panel";
 
 /** Appendix A, step 3: 0–29 Low · 30–54 Moderate · 55–74 High · 75–100 Critical */
 const THRESHOLDS = [30, 55, 75];
@@ -187,7 +188,7 @@ export function CaseDetailView({ caseId, assignmentChannels }: { caseId: string;
   const [indicators, setIndicators] = useState<Indicator[]>([]);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [noShare, setNoShare] = useState(false);
-  const [notes, setNotes] = useState<{ id: string; body: string; author: { name: string } | null; createdAt: string }[]>([]);
+  const [notes, setNotes] = useState<{ id: string; body: string; author: { name: string } | null; createdAt: string; kind?: string | null }[]>([]);
   const [followUps, setFollowUps] = useState<FollowUp[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [review, setReview] = useState<{ id: string; action: string } | null>(null);
@@ -322,6 +323,8 @@ export function CaseDetailView({ caseId, assignmentChannels }: { caseId: string;
       </PageHeader>
       {/* A.8: who holds the case and why; the supervisor's "Assign to" menu. */}
       <AssignmentPanel caseId={caseId} onChanged={() => void load()} liveChannels={assignmentChannels} />
+      {/* Supervisor portal part 6: flag high-risk, escalate to police (shown to supervisors only). */}
+      <OversightPanel caseId={caseId} onChanged={() => void load()} />
       {msg && (
         <p role="status" data-testid="case-message" className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink-2">
           {msg}
@@ -606,6 +609,11 @@ export function CaseDetailView({ caseId, assignmentChannels }: { caseId: string;
                 <span className="text-xs text-ink-3">
                   {n.author?.name} · {new Date(n.createdAt).toLocaleString()}
                 </span>
+                {n.kind && (
+                  <span className="tag ml-2" data-testid="note-kind">
+                    {t(`noteKinds.${n.kind}`)}
+                  </span>
+                )}
                 <p className="text-ink">{n.body}</p>
               </li>
             ))}

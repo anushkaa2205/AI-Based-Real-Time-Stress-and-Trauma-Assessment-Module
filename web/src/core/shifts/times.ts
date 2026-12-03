@@ -5,17 +5,21 @@
  * India has no daylight saving, so India time is always UTC+05:30. A fixed offset is exact here, and
  * no timezone library is needed. Dates are India dates written "YYYY-MM-DD".
  *
- * Shifts (minutes after India midnight of the date the shift STARTS):
- *   MORNING 06:00–14:30, EVENING 14:00–22:30, NIGHT 22:00–06:30 next day.
- * The 30-minute overlaps are the handover.
+ * Shifts (minutes after India midnight of the date the shift STARTS). Built-in defaults:
+ *   MORNING 06:00–14:30, EVENING 14:00–22:30, NIGHT 22:00–06:30 next day (the 30-minute overlaps are the handover).
+ * Supervisor portal 3.3: a supervisor can retime, rename, archive and add shift types; the functions below take the
+ * current times as `times` (built-in defaults when left out). An end after midnight is stored as endMin > 1440.
  */
-import { SHIFTS, type Role, type Shift, type ShiftExceptionKind } from "@/models/enums";
+import type { Role, Shift, ShiftExceptionKind } from "@/models/enums";
 
 export const INDIA_OFFSET_MIN = 330;
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
 
-export const SHIFT_TIMES: Record<Shift, { startMin: number; endMin: number }> = {
+/** Shift type key → start and end, in minutes after India midnight of the start date (end > 1440: the next day). */
+export type ShiftTimes = Record<Shift, { startMin: number; endMin: number }>;
+
+export const SHIFT_TIMES: ShiftTimes = {
   MORNING: { startMin: 6 * 60, endMin: 14 * 60 + 30 },
   EVENING: { startMin: 14 * 60, endMin: 22 * 60 + 30 },
   NIGHT: { startMin: 22 * 60, endMin: 30 * 60 + 30 }, // 06:30 the next day
@@ -78,14 +82,21 @@ export function weekdayOf(date: string): number {
 }
 
 /** The start and end of one shift on a date. */
-export function shiftWindow(shift: Shift, date: string): { start: Date; end: Date } {
+export function shiftWindow(shift: Shift, date: string, times: ShiftTimes = SHIFT_TIMES): { start: Date; end: Date } {
   const midnight = indiaMidnight(date).getTime();
-  return { start: new Date(midnight + SHIFT_TIMES[shift].startMin * MIN), end: new Date(midnight + SHIFT_TIMES[shift].endMin * MIN) };
+  const t = times[shift] ?? SHIFT_TIMES[shift];
+  if (!t) throw new Error(`unknown shift type ${shift}`);
+  return { start: new Date(midnight + t.startMin * MIN), end: new Date(midnight + t.endMin * MIN) };
 }
 
 // ---- Effective windows -------------------------------------------------------------------------
 
-function plannedShifts(patterns: readonly ShiftPatternInput[], date: string): Shift[] {
+/** Shift keys in start-time order (unknown keys last, so a removed type never breaks a rota). */
+function ordered(keys: Iterable<Shift>, times: ShiftTimes): Shift[] {
+  return [...new Set(keys)].filter((k) => times[k] ?? SHIFT_TIMES[k]).sort((a, b) => (times[a] ?? SHIFT_TIMES[a])!.startMin - (times[b] ?? SHIFT_TIMES[b])!.startMin || (a < b ? -1 : 1));
+}
+
+function plannedShifts(patterns: readonly ShiftPatternInput[], date: string, times: ShiftTimes): Shift[] {
   const day = weekdayOf(date);
   const found = new Set<Shift>();
   for (const p of patterns) {
@@ -93,7 +104,7 @@ function plannedShifts(patterns: readonly ShiftPatternInput[], date: string): Sh
     if (p.validTo && p.validTo < date) continue;
     if (p.weekdays.includes(day)) found.add(p.shift);
   }
-  return SHIFTS.filter((s) => found.has(s));
+  return ordered(found, times);
 }
 
 /**
@@ -101,18 +112,18 @@ function plannedShifts(patterns: readonly ShiftPatternInput[], date: string): Sh
  * changes, extra shifts and extensions. Sorted by start. Overlapping windows are kept separate
  * (each keeps its shift and date, which an extension needs); `coverageEnd` treats them as one.
  */
-export function windowsFor(patterns: readonly ShiftPatternInput[], exceptions: readonly ShiftExceptionInput[], around: Date, days = 2): ShiftWindow[] {
+export function windowsFor(patterns: readonly ShiftPatternInput[], exceptions: readonly ShiftExceptionInput[], around: Date, days = 2, times: ShiftTimes = SHIFT_TIMES): ShiftWindow[] {
   const first = addDays(indiaDate(around), -1);
   const out: ShiftWindow[] = [];
   for (let i = 0; i <= days + 1; i++) {
     const date = addDays(first, i);
     const ex = exceptions.filter((e) => e.date === date);
-    let shifts = plannedShifts(patterns, date);
+    let shifts = plannedShifts(patterns, date, times);
     const changes = ex.filter((e) => e.kind === "CHANGE" && e.shift);
-    if (changes.length) shifts = SHIFTS.filter((s) => changes.some((c) => c.shift === s));
+    if (changes.length) shifts = ordered(changes.map((c) => c.shift!), times);
     for (const leave of ex.filter((e) => e.kind === "LEAVE")) shifts = leave.shift ? shifts.filter((s) => s !== leave.shift) : [];
     for (const shift of shifts) {
-      const w = shiftWindow(shift, date);
+      const w = shiftWindow(shift, date, times);
       const ext = ex.find((e) => e.kind === "EXTENSION" && e.shift === shift);
       const extendedBy = ext?.minutes && (EXTENSION_MINUTES as readonly number[]).includes(ext.minutes) ? ext.minutes : 0;
       out.push({ shift, date, start: w.start, end: new Date(w.end.getTime() + extendedBy * MIN), extendedBy });
@@ -225,4 +236,40 @@ export function coverageFor(people: readonly CoveragePerson[], date: string, opt
     if (supervisors === 0) gaps.push({ kind: "NO_SUPERVISOR" });
     return { hour, counsellors: counsellors.length, operators: present.filter((p) => p.role === "OPERATOR").length, supervisors, languages, gaps };
   });
+}
+
+// ---- Supervisor portal 3.3: rota warnings ---------------------------------------------------------
+
+/** Shifts may overlap by the handover; more than that is two shifts at once. */
+export const HANDOVER_MIN = 30;
+/** Less rest than this between two shifts (e.g. night then morning, or two shifts back to back) is flagged. */
+export const MIN_REST_MIN = 8 * 60;
+
+export type RotaWarningKind = "OVERLAP" | "SHORT_REST";
+export interface RotaWarning {
+  kind: RotaWarningKind;
+  /** India date of the later shift */
+  date: string;
+}
+
+/**
+ * Pure: warnings for one person's planned windows, for shifts starting in [from, to). Warnings only: the supervisor
+ * may still save the rota (an agreed double shift is allowed).
+ */
+export function rotaWarnings(windows: readonly ShiftWindow[], from: Date, to: Date): RotaWarning[] {
+  const sorted = [...windows].sort((a, b) => a.start.getTime() - b.start.getTime());
+  const out: RotaWarning[] = [];
+  const seen = new Set<string>();
+  for (let i = 1; i < sorted.length; i++) {
+    const next = sorted[i]!;
+    if (next.start < from || next.start >= to) continue;
+    // Compare with the latest end so far, so a long shift that covers a short one is still seen.
+    const end = Math.max(...sorted.slice(0, i).map((w) => w.end.getTime()));
+    const gapMin = (next.start.getTime() - end) / MIN;
+    const kind: RotaWarningKind | null = gapMin < -HANDOVER_MIN ? "OVERLAP" : gapMin < MIN_REST_MIN ? "SHORT_REST" : null;
+    if (!kind || seen.has(kind + next.date)) continue;
+    seen.add(kind + next.date);
+    out.push({ kind, date: next.date });
+  }
+  return out;
 }

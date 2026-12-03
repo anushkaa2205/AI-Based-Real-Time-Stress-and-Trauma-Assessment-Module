@@ -122,7 +122,7 @@ export async function integrationSession(
 }
 
 export async function withDb<T>(fn: (db: mongoose.mongo.Db) => Promise<T>): Promise<T> {
-  const conn = await mongoose.createConnection(process.env.MONGODB_URI!, { dbName: "nhaa_assess" }).asPromise();
+  const conn = await mongoose.createConnection(process.env.MONGODB_URI!, { dbName: process.env.MONGODB_DB ?? "nhaa_assess" }).asPromise();
   try {
     return await fn(conn.db!);
   } finally {
