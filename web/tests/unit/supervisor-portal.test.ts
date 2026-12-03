@@ -50,7 +50,7 @@ describe("test database setting", () => {
 
 // ---- Section 5 of the supervisor-portal prompt: the duty check and allocation --------------------
 import { chooseCounsellor, type Candidate } from "@/core/allocation/choose";
-import { checkGoOnDuty, copyWeekPlan, overrideWindow, shiftsOn, swapPlan } from "@/core/shifts/service";
+import { checkGoOnDuty, copyWeekPlan, overrideWindow, shiftsOn, swapPlan, upcomingShifts } from "@/core/shifts/service";
 import { nextMonday } from "@/components/staff/rota-editor";
 import { indiaMidnight, rotaWarnings, SHIFT_TIMES, windowsFor } from "@/core/shifts/times";
 
@@ -221,5 +221,19 @@ describe("copy last week (supervisor portal 3.3)", () => {
   it("the default week is the next Monday", () => {
     expect(nextMonday("2026-12-03")).toBe("2026-12-07");
     expect(nextMonday("2026-12-07")).toBe("2026-12-14");
+  });
+});
+
+describe("My shifts (supervisor portal 3.3)", () => {
+  it("counsellors and operators get the page; supervisors use the rota instead", () => {
+    expect(navFor("COUNSELLOR").map((p) => p.href)).toContain("/my-shifts");
+    expect(navFor("OPERATOR").map((p) => p.href)).toContain("/my-shifts");
+    expect(navFor("POLICE_LIAISON").map((p) => p.href)).not.toContain("/my-shifts");
+  });
+  it("lists shifts that have not ended, up to the limit, oldest first", () => {
+    const now = new Date("2026-12-07T05:00:00Z"); // Monday 10:30 India time
+    const w = windowsFor([{ shift: "MORNING", weekdays: [1, 3], validFrom: "2026-11-30" }], [], now, 7);
+    const list = upcomingShifts(w, now, new Date(now.getTime() + 6 * 86_400_000));
+    expect(list.map((x) => x.date)).toEqual(["2026-12-07", "2026-12-09"]);
   });
 });

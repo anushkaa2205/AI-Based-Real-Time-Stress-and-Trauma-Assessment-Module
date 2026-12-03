@@ -144,3 +144,11 @@ export const SwapRequest = z.object({ userA: ObjectIdStr, userB: ObjectIdStr, da
 
 /** POST /shifts/exceptions/copy-week (supervisor portal 3.3): copy the week before `weekStart` into it. */
 export const CopyWeekRequest = z.object({ weekStart: IndiaDate });
+
+/** GET /me/shifts (supervisor portal 3.3): my shifts and leave for the next two weeks. */
+export const MyShiftsDto = z.object({
+  hasPattern: z.boolean(),
+  items: z.array(ShiftWindowDto),
+  leave: z.array(z.object({ date: IndiaDate, shift: Shift.nullable() })),
+});
+export type MyShiftsDto = z.infer<typeof MyShiftsDto>;

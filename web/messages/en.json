@@ -419,6 +419,7 @@
       "counsellor": "Case queue",
       "approvals": "Approvals",
       "rota": "Rota",
+      "myShifts": "My shifts",
       "district": "District dashboard",
       "police": "Action requests",
       "welfare": "Referrals",
@@ -1167,6 +1168,19 @@
         "notEmail": "Not the same as the e-mail address.",
         "mismatch": "The two passwords are not the same."
       }
+    },
+    "myShifts": {
+      "title": "My shifts",
+      "lead": "Your shifts and leave for the next two weeks, in India time. Your supervisor plans the rota; ask them about any change.",
+      "day": "Day",
+      "shift": "Shift",
+      "time": "Time",
+      "noPattern": "You have no weekly rota, so going on duty is not limited by shifts.",
+      "empty": "No shifts planned in the next two weeks.",
+      "leaveDay": "Leave (whole day)",
+      "leaveShift": "Leave: {shift}",
+      "extended": "extended by {minutes} min",
+      "failed": "Your shifts could not be loaded. Please try again."
     }
   },
   "account": {

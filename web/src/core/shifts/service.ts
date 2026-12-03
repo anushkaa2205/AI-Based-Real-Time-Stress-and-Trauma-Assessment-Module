@@ -4,7 +4,7 @@
  * Audit entries carry ids, kinds and numbers only: never a reason text, never case text (rule 9).
  */
 import mongoose, { Types } from "mongoose";
-import type { MyShiftDto, ShiftStaffItem, ShiftWindowDto, ExceptionCreate } from "@/contracts/shifts";
+import type { MyShiftDto, MyShiftsDto, ShiftStaffItem, ShiftWindowDto, ExceptionCreate } from "@/contracts/shifts";
 import { VICTIM_LANGS } from "@/contracts/interaction";
 import { record } from "@/core/audit/record";
 import { DutyOverride } from "@/models/duty-override";
@@ -203,6 +203,26 @@ export async function myShift(user: { id: string; isOnDuty?: boolean }, now = ne
 }
 
 /** Extend once, in the last 30 minutes, by 30 or 60 minutes (§2.2). */
+/** Pure (supervisor portal 3.3): my shifts that have not ended, up to `until`, oldest first. */
+export function upcomingShifts(windows: readonly ShiftWindow[], now: Date, until: Date): ShiftWindowDto[] {
+  return windows.filter((w) => w.end > now && w.start < until).sort((a, b) => a.start.getTime() - b.start.getTime()).map(windowDto);
+}
+
+const MY_SHIFTS_DAYS = 14;
+
+/** GET /me/shifts (supervisor portal 3.3): my shifts and leave for the next two weeks. */
+export async function myShifts(user: { id: string }, now = new Date()): Promise<MyShiftsDto> {
+  const id = new Types.ObjectId(user.id);
+  const r = (await rotaFor([id], now, MY_SHIFTS_DAYS)).get(user.id)!;
+  const today = indiaDate(now);
+  const leave = await ShiftException.find({ userId: id, kind: "LEAVE", date: { $gte: today, $lte: addDays(today, MY_SHIFTS_DAYS) } }).sort({ date: 1 }).lean();
+  return {
+    hasPattern: r.hasPattern,
+    items: upcomingShifts(r.windows, now, new Date(now.getTime() + MY_SHIFTS_DAYS * 86_400_000)),
+    leave: leave.map((l) => ({ date: l.date, shift: l.shift ?? null })),
+  };
+}
+
 export async function extendMyShift(user: { id: string; isOnDuty?: boolean }, body: { minutes: 30 | 60; reason: string }, now = new Date()): Promise<MyShiftDto> {
   const id = new Types.ObjectId(user.id);
   const rota = (await rotaFor([id], now)).get(user.id)!;
