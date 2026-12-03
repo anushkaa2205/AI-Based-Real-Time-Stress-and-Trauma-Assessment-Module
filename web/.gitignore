@@ -43,6 +43,8 @@ next-env.d.ts
 
 # seed output (staff passwords, TOTP URIs, API key) - never commit
 /.seed-output/
+# Staff e-mails saved in development when SMTP is not set (staff accounts)
+/.mail-output/
 
 # playwright
 /test-results/
