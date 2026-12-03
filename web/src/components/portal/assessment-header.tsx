@@ -3,8 +3,8 @@
 /**
  * AssessmentHeader (2 Dec 2026, plan §6.3): the journey's only navigation. Nivara and "A space to be
  * heard" on the left; language, Privacy and Exit on the right. No public site links and no Staff
- * login during the journey. Exit asks first once a conversation exists (what was sent has already
- * reached the helpline; no case number without Submit).
+ * login during the journey. Exit asks first once the person has written anything or the case has started
+ * (what was sent has already reached the helpline; no case number without Submit; nothing is saved).
  */
 import { LogOut, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -22,7 +22,7 @@ export function AssessmentHeader() {
   const router = useRouter();
   const [privacy, setPrivacy] = useState(false);
   const [exit, setExit] = useState(false);
-  const started = !!p.interactionId && p.stage !== "registered";
+  const started = (!!p.interactionId || !!p.account.trim()) && p.stage !== "registered";
 
   function leave() {
     setExit(false);

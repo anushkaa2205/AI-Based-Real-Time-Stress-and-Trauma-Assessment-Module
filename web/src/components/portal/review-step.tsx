@@ -1,32 +1,59 @@
 "use client";
 
 /**
- * Step 3, Review (plan §6.3, redesigned 2 Dec 2026; P-D5): "Review your conversation." What will be
- * registered (a complaint, district, language, how it was shared, answers and skipped questions),
- * the conversation in order with skipped questions marked, the choices given on step 1, a note to
- * correct or add, and what happens next. Never a score, band, indicator or interpretation (rules 1
- * and 2): only the person's own words and facts about the case. Answers cannot be edited, because the
- * module analysed each as it arrived; the note is how a correction reaches staff. Submit asks once
- * more, then ends the interaction; it cannot run twice.
+ * Step 5, "Review your complaint." (4 Dec 2026, plan §6.3). A document-style view of everything that
+ * will be registered, in the person's own words: their details, what happened (their account, exactly
+ * as they wrote it), date and place, people involved, other details, and attachments (preview only, not
+ * submitted). Every section can be edited, and the original account is always shown. Never a score,
+ * band, indicator or interpretation (rules 1 and 2).
+ *
+ * Nothing is registered until the person ticks "this is my account" and confirms once more. While the
+ * complaint is being sent the page says so; Registered appears only after the module confirmed it; a
+ * failure says so and Submit can be pressed again (it never registers twice).
  */
-import { ArrowLeft, Check, Keyboard, Mic, Minus, Send } from "lucide-react";
+import { ArrowLeft, Check, Minus, PencilLine, Send } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import type { ComplaintField } from "@/contracts/complaint";
+import { AttachmentTray } from "./attachment-tray";
 import type { DistrictOption } from "./consent-fields";
-import { answerCount, reviewRows, sharedVia, skippedCount } from "./journey-model";
+import { EmergencyPanel } from "./emergency-panel";
+import { formProblems, todayIso } from "./journey-model";
+import { FieldValue } from "./organise-step";
 import { PortalDialog } from "./portal-dialog";
 import { usePortal } from "./portal-provider";
-import { ErrorLine } from "./portal-shell";
+import { ErrorLine, StepHeader } from "./portal-shell";
 
-export function ReviewSection({ title, children, testId, aside }: { title: string; children: React.ReactNode; testId?: string; aside?: React.ReactNode }) {
+export function ReviewSection({ n, title, onEdit, children, testId }: { n: number; title: string; onEdit?: () => void; children: React.ReactNode; testId?: string }) {
+  const t = useTranslations("portal.review");
+  const p = usePortal();
   return (
-    <section className="rounded-2xl border border-line bg-surface p-6 md:p-7" data-testid={testId}>
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="display text-xl text-ink md:text-[1.375rem]">{title}</h2>
-        {aside}
+    <section className="border-t border-line px-6 py-6 first:border-t-0 md:px-8" data-testid={testId}>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="flex items-baseline gap-3 font-display text-xl text-ink">
+          <span className="num text-sm text-brand" aria-hidden>
+            {n}.
+          </span>
+          {title}
+        </h2>
+        {onEdit && (
+          <button type="button" onClick={onEdit} disabled={p.busy} className="btn btn-quiet btn-sm px-2 text-brand" data-testid={`${testId}-edit`}>
+            <PencilLine className="size-4" aria-hidden /> {t("edit")}
+            <span className="sr-only">: {title}</span>
+          </button>
+        )}
       </div>
       {children}
     </section>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-1 py-2 sm:grid-cols-[11rem_1fr] sm:gap-4">
+      <dt className="text-sm text-ink-3">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
   );
 }
 
@@ -35,81 +62,87 @@ export function ReviewStep({ districts }: { districts: DistrictOption[] }) {
   const t = useTranslations("portal");
   const names = useTranslations("languageNames");
   const locale = useLocale();
-  const [note, setNote] = useState("");
+  const [mine, setMine] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const rows = reviewRows(p.turns);
-  const answers = answerCount(p.turns);
-  const skipped = skippedCount(p.turns);
-  const via = sharedVia(p.turns);
+  const [tried, setTried] = useState(false);
+  const problems = formProblems(p.form, todayIso());
   const district = districts.find((d) => d.code === p.district);
-  const canSubmit = answers > 0 || note.trim().length > 0;
+  const field = (k: ComplaintField) => <FieldValue field={k} />;
 
-  const facts: [string, string][] = [
-    [t("review.what"), t("review.whatValue")],
-    [t("review.district"), district ? `${district.name}, ${district.state}` : p.district],
-    [t("review.language"), names(p.language ?? locale)],
-    [t("review.sharedBy"), via ? t(`review.shared.${via}`) : "—"],
-    [t("review.answers"), String(answers)],
-    [t("review.skippedCount"), String(skipped)],
-  ];
+  function trySubmit() {
+    setTried(true);
+    if (problems.length || !mine) return;
+    setConfirm(true);
+  }
 
   return (
-    <div className="flex flex-col gap-8" data-testid="review">
-      <header className="flex flex-col gap-2">
-        <h1 className="display text-[2.5rem] leading-[1.05] text-ink md:text-5xl">{t("review.title")}</h1>
-        <p className="max-w-xl text-[0.9375rem] leading-relaxed text-ink-2">{t("review.lead")}</p>
-      </header>
+    <div className="flex flex-col gap-6" data-testid="review">
+      <StepHeader title={t("review.title")} lead={t("review.lead")} />
 
-      <ReviewSection title={t("review.summaryTitle")} testId="review-summary">
-        <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-          {facts.map(([k, v]) => (
-            <div key={k} className="flex flex-col gap-0.5 border-b border-line/70 pb-3">
-              <dt className="text-xs font-medium text-ink-3">{k}</dt>
-              <dd className="text-[0.9375rem] font-medium text-ink">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </ReviewSection>
+      {p.emergency && <EmergencyPanel panel={p.emergency} />}
 
-      <ReviewSection
-        title={t("review.conversationTitle")}
-        testId="review-conversation"
-        aside={
-          <button type="button" onClick={() => p.goTo("conversation")} disabled={p.busy} className="btn btn-quiet btn-sm" data-testid="review-edit">
-            <ArrowLeft className="size-4" aria-hidden /> {t("review.back")}
-          </button>
-        }
-      >
-        {rows.length === 0 ? (
-          <p className="text-ink-2">{t("review.nothing")}</p>
-        ) : (
-          <ol className="flex flex-col" data-testid="review-list">
-            {rows.map((r) => (
-              <li key={r.key} className="flex flex-col gap-2 border-t border-line/70 py-4 first:border-t-0 first:pt-0 last:pb-0">
-                {r.question && <p className={`font-display text-[1.0625rem] leading-snug ${r.skipped && !r.answers.length ? "text-ink-3" : "text-ink-2"}`}>{r.question}</p>}
-                {r.skipped && !r.answers.length && (
-                  <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-ink-3" data-testid="review-skipped">
-                    <Minus className="size-3" aria-hidden /> {t("review.skipped")}
-                  </p>
-                )}
-                {r.answers.map((a) => (
-                  <div key={a.key} className="rounded-xl bg-sage-soft px-4 py-3">
-                    <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-2">
-                      {a.via === "speak" ? <Mic className="size-3.5" aria-hidden /> : <Keyboard className="size-3.5" aria-hidden />}
-                      {a.via === "speak" ? t("conv.weHeard") : t("conv.youWrote")}
-                    </p>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-[0.9375rem] leading-relaxed text-ink">{a.text || (a.via === "speak" ? t("speak.heardNothing") : "")}</p>
-                  </div>
-                ))}
-              </li>
-            ))}
-          </ol>
-        )}
-        <p className="mt-5 text-sm leading-relaxed text-ink-3">{t("review.editHint")}</p>
-      </ReviewSection>
+      <article className="rounded-3xl border border-line bg-surface shadow-[0_1px_2px_rgb(12_26_31/0.04),0_16px_40px_-24px_rgb(12_26_31/0.18)]" aria-label={t("review.documentLabel")} data-testid="review-document">
+        <header className="flex flex-col gap-1 border-b border-line px-6 py-5 md:px-8">
+          <p className="eyebrow">{t("review.documentEyebrow")}</p>
+          <p className="text-sm text-ink-2">{t("review.documentNote")}</p>
+        </header>
 
-      <ReviewSection title={t("review.consentTitle")} testId="review-consent">
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ReviewSection n={1} title={t("review.s1")} onEdit={() => p.goTo("clarify")} testId="review-you">
+          <dl>
+            <Row label={t("clarify.fullName")}>
+              <p className="font-medium text-ink" data-testid="review-name">{p.form.fullName || "—"}</p>
+            </Row>
+            <Row label={t("clarify.phone")}>
+              <p className="num text-ink">{p.form.phone || "—"}</p>
+            </Row>
+            <Row label={t("clarify.email")}>
+              <p className="text-ink">{p.form.email || t("review.notGiven")}</p>
+            </Row>
+            <Row label={t("begin.district")}>
+              <p className="text-ink">{district ? `${district.name}, ${district.state}` : p.district}</p>
+            </Row>
+            <Row label={t("review.language")}>
+              <p className="text-ink">{names(p.language ?? locale)}</p>
+            </Row>
+          </dl>
+        </ReviewSection>
+
+        <ReviewSection n={2} title={t("review.s2")} onEdit={() => p.goTo("tell")} testId="review-account">
+          <p className="mb-2 text-xs font-medium text-ink-3">{t("review.ownWords")}</p>
+          <p className="whitespace-pre-wrap break-words rounded-2xl bg-paper px-4 py-3.5 text-[0.9375rem] leading-relaxed text-ink" data-testid="review-account-text">
+            {p.sentAccount ?? p.account}
+          </p>
+        </ReviewSection>
+
+        <ReviewSection n={3} title={t("review.s3")} onEdit={() => p.goTo("organise")} testId="review-when-where">
+          <dl>
+            <Row label={t("fields.when")}>{field("when")}</Row>
+            <Row label={t("fields.where")}>{field("where")}</Row>
+          </dl>
+          {tried && (problems.includes("whenRequired") || problems.includes("whenDate")) && <p className="mt-2 text-sm text-danger" role="alert">{t("clarify.err.whenRequired")}</p>}
+        </ReviewSection>
+
+        <ReviewSection n={4} title={t("review.s4")} onEdit={() => p.goTo("organise")} testId="review-who">
+          {field("who")}
+        </ReviewSection>
+
+        <ReviewSection n={5} title={t("review.s5")} onEdit={() => p.goTo("organise")} testId="review-more">
+          <dl>
+            <Row label={t("fields.nature")}>{field("nature")}</Row>
+            <Row label={t("fields.evidence")}>{field("evidence")}</Row>
+            <Row label={t("fields.context")}>{field("context")}</Row>
+          </dl>
+          {p.draft?.organised && <p className="mt-3 text-xs leading-relaxed text-ink-3">{t("review.draftNote")}</p>}
+        </ReviewSection>
+
+        <ReviewSection n={6} title={t("review.s6")} onEdit={() => p.goTo("tell")} testId="review-files">
+          {p.files.length ? <AttachmentTray compact /> : <p className="text-sm text-ink-3">{t("review.noFiles")}</p>}
+        </ReviewSection>
+      </article>
+
+      <section className="rounded-3xl border border-line bg-surface p-6" data-testid="review-consent">
+        <h2 className="font-semibold text-ink">{t("review.consentTitle")}</h2>
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
           {(
             [
               ["core", true],
@@ -130,16 +163,6 @@ export function ReviewStep({ districts }: { districts: DistrictOption[] }) {
           ))}
         </ul>
         <p className="mt-4 text-sm leading-relaxed text-ink-3">{t("review.consentNote")}</p>
-      </ReviewSection>
-
-      <section className="flex flex-col gap-2">
-        <label htmlFor="review-note" className="text-lg font-semibold text-ink">
-          {t("review.noteLabel")}
-        </label>
-        <p id="review-note-hint" className="text-sm text-ink-2">
-          {t("review.noteHint")}
-        </p>
-        <textarea id="review-note" aria-describedby="review-note-hint" value={note} onChange={(e) => setNote(e.target.value)} rows={4} maxLength={2000} className="field mt-1" data-testid="note" />
       </section>
 
       <section className="rounded-2xl bg-sand-soft/80 p-6" data-testid="review-next">
@@ -150,13 +173,28 @@ export function ReviewStep({ districts }: { districts: DistrictOption[] }) {
         </ul>
       </section>
 
-      {p.error && <ErrorLine text={t(`errors.${p.error}`)} />}
+      <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-5 ${mine ? "border-brand bg-brand-soft/30" : tried ? "border-danger/50" : "border-line bg-surface"}`} data-testid="confirm-mine">
+        <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[var(--brand)]" checked={mine} onChange={(e) => setMine(e.target.checked)} data-testid="mine" />
+        <span className="flex flex-col gap-1">
+          <span className="font-medium text-ink">{t("review.mine")}</span>
+          <span className="text-sm text-ink-2">{t("review.mineHint")}</span>
+        </span>
+      </label>
+      {tried && !mine && <p className="-mt-3 text-sm text-danger" role="alert">{t("review.mineNeeded")}</p>}
+      {tried && problems.length > 0 && <ErrorLine text={t("review.fixFirst")} />}
+
+      {p.busy && (
+        <p role="status" className="rounded-xl bg-sage-soft px-4 py-3 text-sm text-ink-2" data-testid="submitting">
+          {t("review.submitting")}
+        </p>
+      )}
+      {p.error && !p.busy && <ErrorLine text={`${t("review.failed")} ${t(`errors.${p.error}`)}`} />}
       <div className="flex flex-col-reverse gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <button type="button" onClick={() => p.goTo("conversation")} disabled={p.busy} className="btn btn-quiet" data-testid="back-to-conversation">
-          <ArrowLeft className="size-4" aria-hidden /> {t("review.back")}
+        <button type="button" onClick={() => p.goTo("clarify")} disabled={p.busy} className="btn btn-quiet" data-testid="back">
+          <ArrowLeft className="size-4" aria-hidden /> {t("nav.back")}
         </button>
-        <button type="button" onClick={() => setConfirm(true)} disabled={p.busy || !canSubmit} className="btn btn-primary btn-lg rounded-xl" data-testid="submit">
-          <Send className="size-4" aria-hidden /> {p.busy ? t("review.submitting") : t("review.submit")}
+        <button type="button" onClick={trySubmit} disabled={p.busy} className="btn btn-primary btn-lg rounded-xl" data-testid="submit">
+          <Send className="size-4" aria-hidden /> {p.busy ? t("review.submittingShort") : p.error ? t("review.retry") : t("review.submit")}
         </button>
       </div>
 
@@ -165,14 +203,14 @@ export function ReviewStep({ districts }: { districts: DistrictOption[] }) {
         onCancel={() => setConfirm(false)}
         onConfirm={async () => {
           setConfirm(false);
-          await p.submit(note);
+          await p.submit();
         }}
       />
     </div>
   );
 }
 
-/** SubmissionConfirmation: one calm check before the case is registered (it cannot be undone here). */
+/** One calm check before the complaint is registered (it cannot be undone here). */
 export function SubmissionConfirmation({ open, onCancel, onConfirm }: { open: boolean; onCancel: () => void; onConfirm: () => Promise<void> }) {
   const t = useTranslations("portal");
   const p = usePortal();

@@ -1,15 +1,15 @@
 "use client";
 
 /**
- * PrivacyExplanation (plan §6.3, 2 Dec 2026): six plain answers on what is collected, how it is
- * processed, who can see it, how long it is kept, changing your mind and what happens if you may be
- * in danger. Every answer restates what the system already does (CLAUDE.md rules 1, 8, 9;
+ * PrivacyExplanation (plan §6.3, 2 Dec 2026; complaint registration 4 Dec 2026): plain answers on what is
+ * collected, how it is processed, how AI helps organise it, who can see it, files, how long it is kept,
+ * what happens after submitting, changing your mind and what happens if you may be in danger. Every answer restates what the system already does (CLAUDE.md rules 1, 8, 9;
  * DATABASE.md §8.3 retention); nothing is promised beyond it. Links to the home page's privacy section.
  */
 import { ChevronDown, ExternalLink } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-const ITEMS = ["collect", "process", "access", "keep", "change", "safety"] as const;
+const ITEMS = ["collect", "process", "ai", "speech", "access", "files", "keep", "after", "change", "safety"] as const;
 
 export function PrivacyExplanation({ open }: { open?: boolean }) {
   const t = useTranslations("portal.privacy");

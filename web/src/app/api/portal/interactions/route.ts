@@ -1,12 +1,13 @@
 /**
  * POST /api/portal/interactions (API_CONTRACTS §6.5, tasks N.4, P.4). Starts a portal case by calling
  * `POST /api/v1/integration/interactions` with the portal key, as an NHAA system would. The module
- * tags it as a portal case from the key (M.7). Phase P: the relay then reads the opening question from the
- * module, records it as an OPERATOR turn and returns its text. Public: the browser is given a
- * signed cookie naming its own cases, and only `{ interactionId, question }` comes back (plan §7).
+ * tags it as a portal case from the key (M.7). Since the complaint registration redesign (4 Dec 2026) the
+ * portal asks no questions: `question` is always null (kept for compatibility). The case is started when
+ * the person first needs it (Speak, or Continue on "Tell us what happened"), not on Before you begin.
+ * Public: the browser is given a signed cookie naming its own cases, and only `{ interactionId, question }`
+ * comes back (plan §7).
  */
 import { PORTAL_CHANNEL, PortalStart, type PortalStarted } from "@/contracts/portal";
-import { askNext } from "@/core/portal/assistant";
 import { callModule } from "@/core/portal/client";
 import { checkDailyCap, lineIsBusy, LIVE_REF, publicPortalRoute, rememberOwned, TEXT_REF } from "@/core/portal/public";
 import { originOf } from "@/core/portal/route";
@@ -42,8 +43,6 @@ export const POST = publicPortalRoute({ body: PortalStart, limit: "start" }, asy
   });
   if (started.status !== 201 || !started.body?.interactionId) throw new ApiError("ANALYSIS_DEGRADED", "The module could not start a case");
   const id = started.body.interactionId;
-  // The case exists now; if the opening question cannot be read, the person can still write or speak.
-  const question = await askNext(originOf(req), id).catch(() => null);
-  const out: PortalStarted = { interactionId: id, question };
+  const out: PortalStarted = { interactionId: id, question: null };
   return rememberOwned(req, Response.json(out, { status: 201 }), id);
 });

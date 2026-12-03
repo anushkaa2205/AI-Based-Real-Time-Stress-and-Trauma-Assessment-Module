@@ -18,5 +18,5 @@ export const GET = route({ auth: "staff", action: "identity.read" }, async ({ us
   await piiDb();
   const id = await SubjectIdentity().findById(loaded.caseDoc.subjectId).lean();
   await record({ actorType: "USER", actorId: user.id, action: "identity.view", entityType: "case", entityId: String(loaded.caseDoc._id) });
-  return { fullName: open(id?.fullNameEnc), phone: open(id?.phoneEnc), address: open(id?.addressEnc) };
+  return { fullName: open(id?.fullNameEnc), phone: open(id?.phoneEnc), address: open(id?.addressEnc), email: open(id?.emailEnc) };
 });

@@ -1,6 +1,6 @@
 """Analysis service (ARCHITECTURE §7, API_CONTRACTS §8). Stateless; the web app is its only client.
 
-Every /v1/analyze/* and /v1/summarize request must carry a valid HMAC signature
+Every /v1/analyze/*, /v1/summarize and /v1/extract/* request must carry a valid HMAC signature
 (task 4.1). The service never writes to the database and never logs message text.
 """
 
@@ -26,6 +26,7 @@ from app.http import close_all, shared_client
 from app.security import verify
 from app.text.analyze import analyze_text, summarize
 from app.text.cache import DiskCache
+from app.text.extract import MAX_ACCOUNT_CHARS, extract_complaint
 from app.text.llm import FallbackLLM, GeminiProvider, GroqProvider, LLMError
 
 
@@ -176,6 +177,30 @@ async def summarize_route(
         return await summarize(llm, cache, data)
     except LLMError as e:
         print(f"[summarize] model unavailable: {e}")
+        return problem(503, "MODEL_UNAVAILABLE", "Model unavailable")
+
+
+@app.post("/v1/extract/complaint")
+async def extract_complaint_route(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+    llm: Annotated[FallbackLLM, Depends(get_llm)],
+    cache: Annotated[DiskCache, Depends(get_cache)],
+):
+    """Complaint organising (4 Dec 2026): verbatim quotes per field, never the model's own words."""
+    data = await signed_json(request, settings)
+    if isinstance(data, JSONResponse):
+        return data
+    text = data.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return problem(400, "VALIDATION_FAILED", "text is required")
+    if len(text) > MAX_ACCOUNT_CHARS:
+        return problem(413, "PAYLOAD_TOO_LARGE", "text too long")
+    try:
+        return await extract_complaint(llm, cache, data)
+    except LLMError as e:
+        # The portal lets the person fill the fields in themselves. No user text in the log.
+        print(f"[extract/complaint] model unavailable: {e}")
         return problem(503, "MODEL_UNAVAILABLE", "Model unavailable")
 
 

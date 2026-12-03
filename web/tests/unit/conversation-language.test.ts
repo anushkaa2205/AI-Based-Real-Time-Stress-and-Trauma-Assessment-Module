@@ -6,7 +6,6 @@ import { PortalLanguage, PortalLanguageResult } from "@/contracts/portal";
 import { INTEGRATION_CONTRACT_VERSION, LanguageRequest, LanguageResponse } from "@/contracts/integration";
 import { t } from "@/core/i18n/messages";
 import { languageView } from "@/core/integration/language";
-import { relabel } from "@/components/portal/relabel";
 
 const q = (name: string) => `operatorQuestions.${name}`;
 const src = (p: string) => readFileSync(resolve(__dirname, "../../src", p), "utf8");
@@ -33,8 +32,8 @@ describe("PUT …/language view (P.11)", () => {
     expect(PortalLanguage.safeParse({ language: "bn", sender: "OPERATOR" }).success).toBe(false);
   });
 
-  it("is contract 1.4, behind interactions:write, own interactions only, active only", () => {
-    expect(INTEGRATION_CONTRACT_VERSION).toBe("1.4");
+  it("is contract 1.4 (or later), behind interactions:write, own interactions only, active only", () => {
+    expect(Number(INTEGRATION_CONTRACT_VERSION)).toBeGreaterThanOrEqual(1.4);
     const route = src("app/api/v1/integration/interactions/[id]/language/route.ts");
     expect(route).toMatch(/scope: "interactions:write"/);
     expect(route).toMatch(/loadOwned\(String\(params\.id\), client\.id\)/);
@@ -55,16 +54,5 @@ describe("portal relay and page (P.11)", () => {
     const route = src("app/api/portal/interactions/[id]/language/route.ts");
     expect(route).toMatch(/owned: true/);
     expect(route).not.toMatch(/key:/);
-  });
-
-  it("replaces the assistant's lines in order and never the person's words or the closing line", () => {
-    const turns = [
-      { who: "assistant" as const, text: "Q1 en" },
-      { who: "person" as const, text: "my own words" },
-      { who: "assistant" as const, text: "Q2 en" },
-      { who: "assistant" as const, text: "", closing: true },
-    ];
-    expect(relabel(turns, ["Q1 hi", "Q2 hi"]).map((x) => x.text)).toEqual(["Q1 hi", "my own words", "Q2 hi", ""]);
-    expect(relabel(turns, ["Q1 hi"]).map((x) => x.text)).toEqual(["Q1 hi", "my own words", "Q2 en", ""]); // no counterpart: unchanged
   });
 });

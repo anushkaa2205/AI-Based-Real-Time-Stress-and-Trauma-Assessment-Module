@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PORTAL_MODES, PortalAudioReceipt, PortalMessage, PortalNextQuestion, PortalReceipt, PortalStart, PortalStarted } from "@/contracts/portal";
-import { PORTAL_LIMITS, caseExpired, decodeOwned, encodeOwned, lineIsBusy, ownKey, sameSite, speechLeft } from "@/core/portal/guard";
+import { PORTAL_LIMITS, caseExpired, decodeOwned, encodeOwned, lineIsBusy, micClaim, ownKey, sameSite, speechLeft } from "@/core/portal/guard";
 import { LIVE_IDLE_MS, MAX_CASE_MS, MAX_LIVE_CALL_MS } from "@/core/portal/limits";
 
 const routeSrc = (p: string) => readFileSync(resolve(__dirname, "../../src/app/api/portal", p), "utf8");
@@ -41,6 +41,16 @@ describe("live microphone line (P.4)", () => {
     expect(lineIsBusy({ updatedAt: new Date(now - 61_000) }, now)).toBe(false);
     expect(lineIsBusy(null, now)).toBe(false);
   });
+  it("a browser's own earlier case never blocks its microphone (reload, second tab); someone else's recent case does", () => {
+    const now = 1_000_000;
+    const recent = { id: "old", updatedAt: new Date(now - 5_000) };
+    expect(micClaim([recent], "new", now, false)).toEqual({ ok: false, release: [] });
+    expect(micClaim([recent], "new", now, false, ["old", "new"])).toEqual({ ok: true, release: ["old"] });
+    const stranger = { id: "theirs", updatedAt: new Date(now - 5_000) };
+    expect(micClaim([recent, stranger], "new", now, false, ["old", "new"]).ok).toBe(false);
+    expect(micClaim([{ id: "new", updatedAt: new Date(now) }], "new", now, false).ok).toBe(true);
+    expect(routeSrc("interactions/[id]/mic/route.ts")).toMatch(/ownedIds\(req\)/);
+  });
   it("is kept alive by messages, audio windows and next-question requests (openCase marks activity)", () => {
     for (const p of ["interactions/[id]/messages/route.ts", "interactions/[id]/audio/route.ts", "interactions/[id]/next-question/route.ts"]) {
       expect(routeSrc(p), p).toMatch(/await openCase\(id, Date\.now\(\)\)/);
@@ -55,11 +65,11 @@ describe("per-case caps (P.4)", () => {
     expect(speechLeft(35)).toBe(true); // 175 s sent
     expect(speechLeft(36)).toBe(false); // 180 s sent
   });
-  it("end the whole conversation after fifteen minutes", () => {
+  it("stop taking input thirty minutes after the case started (15 before the complaint redesign of 4 Dec 2026)", () => {
     const created = new Date(0);
-    expect(MAX_CASE_MS).toBe(900_000);
-    expect(caseExpired(created, 899_999)).toBe(false);
-    expect(caseExpired(created, 900_000)).toBe(true);
+    expect(MAX_CASE_MS).toBe(1_800_000);
+    expect(caseExpired(created, 1_799_999)).toBe(false);
+    expect(caseExpired(created, 1_800_000)).toBe(true);
   });
 });
 

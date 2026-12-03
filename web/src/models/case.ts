@@ -55,6 +55,12 @@ const CaseSchema = new Schema(
     summaryEnc: String, // neutral case summary (FR-NLP-09)
     summaryTranslatedEnc: String,
 
+    // Complaint registration (4 Dec 2026, plan §6.3): the complaint the person confirmed (JSON, `StoredComplaint`)
+    // and the organised draft it started from (JSON, `ComplaintDraft`). Contact details are never here (rule 9).
+    complaintEnc: String,
+    complaintDraftEnc: String,
+    complaintAt: Date,
+
     // Bounded history, so embedded (a handful per case)
     bandOverrides: { type: [BandOverrideSchema], default: [] },
 
