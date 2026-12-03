@@ -6,6 +6,7 @@ import { CasePatchRequest } from "@/contracts/staff";
 import { record } from "@/core/audit/record";
 import { manualAssign } from "@/core/allocation/service";
 import { checkCasePatch } from "@/core/cases/assignment";
+import { addReasonNote, requireReason } from "@/core/cases/oversight";
 import { caseDetail } from "@/core/cases/detail";
 import { loadCaseResource } from "@/core/cases/resource";
 import { syncCaseStatus } from "@/core/cases/sync-status";
@@ -37,6 +38,8 @@ export const PATCH = route({ auth: "staff", action: "case.review", body: CasePat
   // A.U (URGENT, AL-D0): only a supervisor assigns. Checked first, before anything is read or saved.
   const allowed = checkCasePatch(user.role, body);
   if (!allowed.ok) throw new ApiError(allowed.code, allowed.detail);
+  // Supervisor portal part 6: a manual (re)assignment needs a reason. Checked before anything is saved.
+  const assignReason = body.assignedCounsellorId !== undefined ? requireReason(body.assignReason) : null;
   const loaded = await loadCaseResource(String(params.id));
   authorize("case.review", loaded.resource);
   authorize("case.read", loaded.resource);
@@ -57,7 +60,8 @@ export const PATCH = route({ auth: "staff", action: "case.review", body: CasePat
   c.waitingSince = new Date(); // a responder acted
   await c.save();
   // A.8: a supervisor's assignment goes through the same service as POST /assign (history, audit, events).
-  if (body.assignedCounsellorId !== undefined) await manualAssign(String(c._id), body.assignedCounsellorId ?? null, user.id);
+  if (body.assignedCounsellorId !== undefined && (await manualAssign(String(c._id), body.assignedCounsellorId ?? null, user.id)))
+    await addReasonNote(String(c._id), user.id, "ASSIGNMENT", assignReason!);
   await record({
     actorType: "USER",
     actorId: user.id,

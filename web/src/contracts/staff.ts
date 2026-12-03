@@ -96,6 +96,8 @@ export const CaseQueueItem = z.object({
   openAlert: z.object({ id: ObjectIdStr, level: z.enum(["CRITICAL", "HIGH"]), escalationLevel: z.number() }).nullable(),
   /** Task M.7: created by the Nivara portal (synthetic) */
   isPortal: z.boolean().optional(),
+  /** Supervisor portal part 6: flagged high-risk by a supervisor */
+  flagged: z.boolean().optional(),
 });
 export type CaseQueueItem = z.infer<typeof CaseQueueItem>;
 
@@ -160,6 +162,10 @@ export const CaseQueueQuery = z.object({
   to: Iso.optional(),
   /** Docket number or the start of one, case-insensitive (find a case the portal just registered) */
   docket: z.string().trim().min(1).max(40).optional(),
+  /** Supervisor portal part 6: only cases waiting longer than this many hours */
+  waitingOver: z.coerce.number().int().min(1).max(24 * 90).optional(),
+  /** Supervisor portal part 6: only cases flagged high-risk */
+  flagged: z.enum(["true"]).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z.string().max(40).optional(),
 });
@@ -224,10 +230,24 @@ export const BandOverrideRequest = z.object({ toBand: RiskBand, reason: z.string
 
 export const NoteRequest = z.object({ body: z.string().trim().min(1).max(4000) });
 
+// ---- Supervisor portal part 6: case oversight ----
+export const CaseFlagRequest = z.object({ flagged: z.boolean(), reason: z.string().trim().min(5).max(500) });
+export const PoliceEscalationRequest = z.object({
+  /** What the police are asked to do: short, no clinical detail (shown to police) */
+  actionRequested: z.string().trim().min(5).max(300),
+  /** Village or ward, never a full address (shown to police) */
+  locationHint: z.string().trim().max(300).optional(),
+  urgency: z.enum(["IMMEDIATE", "WITHIN_24_H", "WITHIN_72_H"]),
+  /** Why, for the case record only (an encrypted note; never shown to police) */
+  reason: z.string().trim().min(5).max(500),
+});
+
 export const CasePatchRequest = z
   .object({
     status: CaseStatus.optional(),
     assignedCounsellorId: ObjectIdStr.nullable().optional(),
+    /** Supervisor portal part 6: required with assignedCounsellorId */
+    assignReason: z.string().trim().min(5).max(500).optional(),
     /** Additive: why a High/Critical case is closed without a follow-up */
     reason: z.string().trim().max(500).optional(),
   })

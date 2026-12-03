@@ -626,7 +626,11 @@
       "unassign": "Unassign",
       "assigned": "Assigned to {name}.",
       "backInPool": "Back in the pool for automatic assignment.",
-      "failed": "That did not work. Please try again."
+      "failed": "That did not work. Please try again.",
+      "reason": "Reason",
+      "reasonHint": "Why this counsellor? (required)",
+      "reasonNeeded": "Give a reason of at least 5 characters for this change.",
+      "reasonFor": "Reason for assigning {docket}"
     },
     "unassigned": {
       "title": "Unassigned cases",
@@ -901,7 +905,13 @@
       "done": "Done",
       "unassigned": "unassigned",
       "addNote": "Add a note",
-      "note": "Note"
+      "note": "Note",
+      "noteKinds": {
+        "ASSIGNMENT": "Assignment reason",
+        "FLAG": "Flagged high-risk",
+        "UNFLAG": "Flag removed",
+        "POLICE": "Sent to police"
+      }
     },
     "approvals": {
       "due": "due {when}",
@@ -1262,6 +1272,51 @@
       "shiftEnded": "{name}'s shift has ended with {count, plural, one {# open case} other {# open cases}}.",
       "offDuty": "{name} went off duty with {count, plural, one {# open case} other {# open cases}}.",
       "liveCritical": "{count, plural, one {# critical alert is open} other {# critical alerts are open}}"
+    },
+    "oversight": {
+      "title": "Oversight",
+      "flag": "Flag as high-risk",
+      "unflag": "Remove flag",
+      "flagHint": "For attention only; the risk band does not change.",
+      "flaggedBy": "Flagged by {name}, {at}",
+      "reason": "Reason (required)",
+      "reasonNeeded": "Give a reason of at least 5 characters.",
+      "flaggedDone": "Case flagged as high-risk.",
+      "unflaggedDone": "Flag removed.",
+      "escalate": "Escalate to police",
+      "noDistrict": "Set the case's district first: police liaisons receive referrals by district.",
+      "escalateHint": "Police see only this referral: the docket number, the action and the area. Do not write details of what happened.",
+      "actionRequested": "Action requested from the police",
+      "locationHint": "Area (village or ward, not an address)",
+      "urgency": "Urgency",
+      "urgencies": {
+        "IMMEDIATE": "Immediately",
+        "WITHIN_24_H": "Within 24 hours",
+        "WITHIN_72_H": "Within 72 hours"
+      },
+      "escalateReason": "Why (kept on the case record, not sent to police)",
+      "send": "Send referral",
+      "cancel": "Cancel",
+      "escalated": "Referral sent to the police liaison for this district.",
+      "policeStatus": "Police referral: {status}, {at}",
+      "status": {
+        "PENDING": "waiting",
+        "ACCEPTED": "accepted",
+        "IN_PROGRESS": "in progress",
+        "DONE": "done",
+        "DECLINED": "declined"
+      },
+      "tooDetailed": "The referral text is too detailed. Keep it short, with no details of what happened.",
+      "failed": "That did not work. Please try again."
+    },
+    "queueFilters": {
+      "counsellor": "Counsellor",
+      "anyCounsellor": "Any counsellor",
+      "age": "Waiting",
+      "anyAge": "Any time",
+      "over": "Over {h} h",
+      "flaggedOnly": "Flagged only",
+      "flagged": "Flagged"
     }
   },
   "account": {

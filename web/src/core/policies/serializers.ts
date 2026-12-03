@@ -66,6 +66,7 @@ export function serializeCaseQueueItem(user: PolicyUser, c: CaseQueueItem, resou
     limitedConfidence: c.limitedConfidence,
     openAlert: c.openAlert,
     isPortal: c.isPortal === true,
+    flagged: c.flagged === true,
   };
   if (level === "reduced") return base; // no topReason: it is derived from evidence
   return { ...base, channel: c.channel, language: c.language, topReason: c.topReason };

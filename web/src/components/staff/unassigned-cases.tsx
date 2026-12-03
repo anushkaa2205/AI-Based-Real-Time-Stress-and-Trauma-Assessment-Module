@@ -35,6 +35,8 @@ export function UnassignedCases({ channels, caseHref }: { channels: string[]; ca
   const [data, setData] = useState<UnassignedListDto | null>(null);
   const [failed, setFailed] = useState(false);
   const [choice, setChoice] = useState<Record<string, string>>({});
+  // Supervisor portal part 6: a reason per row (required for a manual assignment).
+  const [why, setWhy] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -65,9 +67,11 @@ export function UnassignedCases({ channels, caseHref }: { channels: string[]; ca
   async function assign(caseId: string, docket: string) {
     const counsellorId = choice[caseId];
     if (!counsellorId) return setMessage({ ok: false, text: t("unassigned.pick") });
+    const reason = (why[caseId] ?? "").trim();
+    if (reason.length < 5) return setMessage({ ok: false, text: t("assign.reasonNeeded") });
     setBusy(caseId);
     setMessage(null);
-    const res = await fetch(`/api/v1/staff/cases/${caseId}/assign`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ counsellorId }) });
+    const res = await fetch(`/api/v1/staff/cases/${caseId}/assign`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ counsellorId, reason }) });
     setBusy(null);
     if (!res.ok) return setMessage({ ok: false, text: t("unassigned.failed") });
     const name = data?.counsellors.find((c) => c.id === counsellorId)?.name ?? "";
@@ -141,6 +145,15 @@ export function UnassignedCases({ channels, caseHref }: { channels: string[]; ca
                           </option>
                         ))}
                       </select>
+                      <input
+                        aria-label={t("assign.reasonFor", { docket: c.docketNumber })}
+                        placeholder={t("assign.reason")}
+                        maxLength={500}
+                        className="field min-h-9 w-48"
+                        value={why[c.id] ?? ""}
+                        onChange={(e) => setWhy((m) => ({ ...m, [c.id]: e.target.value }))}
+                        data-testid="unassigned-reason"
+                      />
                       <button type="button" className="btn btn-primary btn-sm min-h-9" disabled={busy === c.id} onClick={() => void assign(c.id, c.docketNumber)} data-testid="unassigned-assign">
                         {t("unassigned.assign")}
                       </button>

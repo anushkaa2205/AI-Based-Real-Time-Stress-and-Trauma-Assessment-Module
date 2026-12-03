@@ -455,16 +455,15 @@ export async function shiftSweep(now = new Date()): Promise<{ done: true }> {
  * wins: no open-case limit, no wind-down check, and the not-opened job does not undo it (AL-D13). Audited with
  * the supervisor as the actor. Never changes the stage.
  */
-export async function manualAssign(caseId: string, counsellorId: string | null, supervisorId: string, now = new Date()): Promise<void> {
+export async function manualAssign(caseId: string, counsellorId: string | null, supervisorId: string, now = new Date()): Promise<boolean> {
   const c = await Case.findById(caseId).select("status assignedCounsellorId").lean();
   if (!c) throw new ApiError("NOT_FOUND");
   if (c.status === "CLOSED") throw new ApiError("INVALID_TRANSITION", "A closed case cannot be assigned");
   const holder = c.assignedCounsellorId ? String(c.assignedCounsellorId) : null;
   if (counsellorId === null) {
-    if (holder) await unassignToPool(caseId, holder, "MANUAL", now, supervisorId);
-    return;
+    return holder ? unassignToPool(caseId, holder, "MANUAL", now, supervisorId) : false;
   }
-  if (holder === counsellorId) return;
+  if (holder === counsellorId) return false;
   const target = await User.findOne({ _id: counsellorId, role: "COUNSELLOR", isActive: true }).select("_id").lean();
   if (!target) throw new ApiError("VALIDATION_FAILED", "Assign to an active counsellor");
   const result = await commitAssignment(runMongoTx, {
@@ -478,6 +477,7 @@ export async function manualAssign(caseId: string, counsellorId: string | null, 
   });
   if (result !== "ASSIGNED") throw new ApiError("INVALID_TRANSITION", "The assignment changed meanwhile; please try again");
   await publishCase(caseId, holder);
+  return true;
 }
 
 /** What the case page shows about the assignment (section 6.5); the counsellor options only for a supervisor. */

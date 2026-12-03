@@ -128,3 +128,6 @@ export const ASSIGNMENT_END_REASONS = ["NOT_OPENED", "OFF_DUTY", "MANUAL", "CLOS
 export type AssignmentEndReason = (typeof ASSIGNMENT_END_REASONS)[number];
 /** Stages that count towards a counsellor's open-case limit (AL-D11). */
 export const OPEN_CASE_STATUSES: readonly CaseStatus[] = ["NEW", "UNDER_REVIEW", "ACTION_TAKEN"];
+/** Supervisor portal part 6: a supervisor's reason saved as a case note (assignment, flag, police escalation). */
+export const CASE_NOTE_KINDS = ["ASSIGNMENT", "FLAG", "UNFLAG", "POLICE"] as const;
+export type CaseNoteKind = (typeof CASE_NOTE_KINDS)[number];

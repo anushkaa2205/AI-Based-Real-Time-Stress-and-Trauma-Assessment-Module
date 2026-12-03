@@ -26,6 +26,8 @@ export interface CaseRow {
   band: RiskBand | null;
   waitingSince: string;
   assignee: string | null;
+  /** Supervisor portal part 6: flagged high-risk by a supervisor */
+  flagged?: boolean;
 }
 
 export interface WorkloadRow {
@@ -76,18 +78,20 @@ export function countByBand(bands: readonly (string | null | undefined)[]): Reco
   return out;
 }
 
-type LeanCase = { _id: unknown; docketNumber: string; currentBand?: string | null; waitingSince?: Date | null; createdAt?: Date; assignedCounsellorId?: unknown };
+type LeanCase = { _id: unknown; docketNumber: string; currentBand?: string | null; waitingSince?: Date | null; createdAt?: Date; assignedCounsellorId?: unknown; flaggedAt?: Date | null };
 
 export async function supervisorDashboard(now = new Date()): Promise<SupervisorDashboard> {
   const today = indiaDate(now);
   const openFilter = { status: { $in: OPEN_CASE_STATUSES } };
-  const caseFields = "docketNumber currentBand waitingSince createdAt assignedCounsellorId";
+  const caseFields = "docketNumber currentBand waitingSince createdAt assignedCounsellorId flaggedAt";
+  // Supervisor portal part 6: the high-risk list also holds cases a supervisor flagged, whatever their band.
+  const highFilter = { ...openFilter, $or: [{ currentBand: { $in: ["CRITICAL", "HIGH"] as RiskBand[] } }, { flaggedAt: { $exists: true } }] };
   const [onDutyUsers, poolCases, poolCount, highCases, highCount, candidates, alertCounts, config, covToday, covTomorrow] = await Promise.all([
     User.find({ role: { $in: SHIFT_ROLES }, isActive: true, isOnDuty: true }).select("name role").sort({ role: 1, name: 1 }).lean(),
     Case.find({ ...openFilter, assignedCounsellorId: null }).select(caseFields).sort({ bandRank: -1, waitingSince: 1 }).limit(200).lean(),
     Case.countDocuments({ ...openFilter, assignedCounsellorId: null }),
-    Case.find({ ...openFilter, currentBand: { $in: ["CRITICAL", "HIGH"] } }).select(caseFields).sort({ bandRank: -1, waitingSince: 1 }).limit(LISTED).lean(),
-    Case.countDocuments({ ...openFilter, currentBand: { $in: ["CRITICAL", "HIGH"] } }),
+    Case.find(highFilter).select(caseFields).sort({ bandRank: -1, waitingSince: 1 }).limit(LISTED).lean(),
+    Case.countDocuments(highFilter),
     loadCandidates(now),
     Alert.aggregate<{ _id: string; n: number }>([{ $match: { status: "OPEN" } }, { $group: { _id: "$level", n: { $sum: 1 } } }]),
     activeConfig(),
@@ -109,6 +113,7 @@ export async function supervisorDashboard(now = new Date()): Promise<SupervisorD
     band: (c.currentBand ?? null) as RiskBand | null,
     waitingSince: (c.waitingSince ?? c.createdAt ?? now).toISOString(),
     assignee: c.assignedCounsellorId ? (names.get(String(c.assignedCounsellorId)) ?? null) : null,
+    ...(c.flaggedAt ? { flagged: true } : {}),
   });
   const pool = (poolCases as LeanCase[]).map(row);
   const oldest = pool.reduce<CaseRow | null>((o, c) => (!o || c.waitingSince < o.waitingSince ? c : o), null);

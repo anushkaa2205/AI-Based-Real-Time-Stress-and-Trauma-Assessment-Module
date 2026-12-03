@@ -92,7 +92,10 @@ export function SupervisorDashboardView({ caseHref }: { caseHref: string | null 
           {items.map((c) => (
             <tr key={c.id}>
               <td className="num font-semibold">{c.docketNumber}</td>
-              <td>{band(c.band)}</td>
+              <td>
+                {band(c.band)}
+                {c.flagged && <span className="tag tag-warn ml-2">{st("queueFilters.flagged")}</span>}
+              </td>
               <td>{age(c.waitingSince)}</td>
               {showAssignee && <td>{c.assignee ?? <span className="text-danger">{t("unassigned")}</span>}</td>}
               {caseHref && (

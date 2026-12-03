@@ -23,6 +23,7 @@ export const ACTIONS = [
   "shift.manage", // rota, leave, extra shifts, coverage (task A.2, AL-D1)
   "case.assign", // assign, reassign or unassign a case (task A.8, AL-D1(b))
   "supervisor.dashboard", // on duty, pool, high-risk, workload, gaps (supervisor portal part 4)
+  "case.oversee", // flag high-risk, escalate to police (supervisor portal part 6)
   "staff.manage", // add, deactivate and reset counsellor and operator accounts (staff accounts, 2 Dec 2026)
   "analytics.read",
   "identity.read", // GET /cases/{id}/identity (PII)
@@ -159,6 +160,7 @@ const MATRIX: Record<Action, Partial<Record<Role, Rule>>> = {
   "shift.manage": { NHAA_SUPERVISOR: full },
   "case.assign": { NHAA_SUPERVISOR: full }, // A.8: only a supervisor assigns (AL-D0, AL-D1)
   "supervisor.dashboard": { NHAA_SUPERVISOR: full },
+  "case.oversee": { NHAA_SUPERVISOR: full },
   "analytics.read": {
     NHAA_SUPERVISOR: full,
     DISTRICT_OFFICER: (u, r) => yes(inDistrict(u, r)),

@@ -82,7 +82,8 @@ export type ShiftStaffItem = z.infer<typeof ShiftStaffItem>;
 // ---- Task A.8: assignment (hasini_allocation.md §3.5, §5.2) ----
 
 /** POST /cases/{id}/assign: a supervisor assigns (an id) or unassigns (null). */
-export const AssignRequest = z.object({ counsellorId: ObjectIdStr.nullable() });
+/** Supervisor portal part 6: a manual (re)assignment needs a reason (saved as an encrypted case note). */
+export const AssignRequest = z.object({ counsellorId: ObjectIdStr.nullable(), reason: z.string().trim().min(5, "give a reason of at least 5 characters").max(500) });
 
 /** GET /cases/{id}/assignment: who holds the case and why; the options only for a supervisor. */
 export const AssignmentViewDto = z.object({
