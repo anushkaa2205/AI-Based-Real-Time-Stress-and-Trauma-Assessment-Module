@@ -106,9 +106,17 @@ export function LiveRecorder({
   beforeStart,
   labels = ENGLISH,
   maxTotalMs,
+  autoStart,
+  onStarted,
+  onMutedChange,
+  onStopping,
+  keepGoingWhenUnanalysed,
 }: {
-  /** Keeps window numbers and the speech clock unique across the turns of one interaction. */
-  interactionId: string;
+  /**
+   * Keeps window numbers and the speech clock unique across the turns of one interaction. A function is
+   * read when recording starts (after `beforeStart`), for pages that start the interaction on the first Speak.
+   */
+  interactionId: string | (() => string | null);
   /** Delivers one window (fields `audio`, `windowIndex`, `startMs`); null on network failure. */
   send: (form: FormData) => Promise<Response | null>;
   onEmergency: (panel: EmergencyPanel) => void;
@@ -123,6 +131,19 @@ export function LiveRecorder({
   labels?: RecorderLabels;
   /** Stops by itself once this much speech has been sent in the interaction (the portal caps it at three minutes). */
   maxTotalMs?: number;
+  /** 4 Dec 2026: start listening as soon as it appears (the person already chose Speak) */
+  autoStart?: boolean;
+  /** 4 Dec 2026: recording has begun (the microphone is open) */
+  onStarted?: () => void;
+  /** 4 Dec 2026: Pause / Resume (the portal labels Mute as Pause) */
+  onMutedChange?: (muted: boolean) => void;
+  /** 4 Dec 2026: Done was pressed (the last pieces may still be on their way; `onFinished` follows) */
+  onStopping?: () => void;
+  /**
+   * 4 Dec 2026: keep recording when windows cannot be analysed (the portal's live captions do not
+   * depend on the analysis service); without it, two failed windows in a row stop the recorder.
+   */
+  keepGoingWhenUnanalysed?: boolean;
 }) {
   const t = (k: keyof RecorderLabels) => labels[k];
   const [phase, setPhase] = useState<"idle" | "recording" | "finishing">("idle");
@@ -155,6 +176,15 @@ export function LiveRecorder({
     },
     [],
   );
+
+  // 4 Dec 2026: the person already chose Speak, so listening starts at once (still inside their tap).
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoStart || autoStarted.current) return;
+    autoStarted.current = true;
+    void start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+  }, []);
 
   function stopMeter() {
     if (meter.current) {
@@ -213,7 +243,7 @@ export function LiveRecorder({
         onReply?.(r);
         if (r.showEmergencyPanel && r.emergency) onEmergency(r.emergency);
         unanalysed.current = r.analysed ? 0 : unanalysed.current + 1;
-        if (unanalysed.current >= MAX_UNANALYSED) {
+        if (unanalysed.current >= MAX_UNANALYSED && !keepGoingWhenUnanalysed) {
           release();
           setPhase("idle");
           onFallback("unavailable");
@@ -229,7 +259,7 @@ export function LiveRecorder({
       }
       if (attempt >= RETRIES.length || (res && res.status >= 400 && res.status < 500 && res.status !== 429)) {
         unanalysed.current += 1;
-        if (unanalysed.current >= MAX_UNANALYSED) {
+        if (unanalysed.current >= MAX_UNANALYSED && !keepGoingWhenUnanalysed) {
           release();
           setPhase("idle");
           onFallback("unavailable");
@@ -275,7 +305,14 @@ export function LiveRecorder({
       onFallback("micRefused"); // refused or no microphone: switch to text (C-TEC-04)
       return;
     }
-    clock.current = clockFor(interactionId);
+    const id = typeof interactionId === "function" ? interactionId() : interactionId;
+    if (!id) {
+      stream.current.getTracks().forEach((tr) => tr.stop());
+      stream.current = null;
+      onFallback("unavailable");
+      return;
+    }
+    clock.current = clockFor(id);
     if (maxTotalMs && clock.current.spokenMs() >= maxTotalMs) {
       stream.current.getTracks().forEach((tr) => tr.stop());
       stream.current = null;
@@ -289,6 +326,8 @@ export function LiveRecorder({
     const before = clock.current.spokenMs();
     setElapsed(Math.floor(before / 1000));
     setPhase("recording");
+    setMuted(false);
+    onStarted?.();
     const t0 = Date.now();
     const tick = () => {
       if (!running.current) return;
@@ -308,9 +347,11 @@ export function LiveRecorder({
     const next = !muted;
     stream.current?.getAudioTracks().forEach((tr) => (tr.enabled = !next));
     setMuted(next);
+    onMutedChange?.(next);
   }
 
   async function stop() {
+    onStopping?.();
     setPhase("finishing");
     running.current = false;
     const rec = recorder.current;

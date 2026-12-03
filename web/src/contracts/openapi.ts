@@ -4,6 +4,7 @@
  * lists which contract belongs to which endpoint. Served at /api/docs/openapi.json.
  */
 import { z } from "zod";
+import * as C from "./complaint";
 import * as I from "./integration";
 import * as S from "./staff";
 import * as V from "./interaction";
@@ -38,6 +39,7 @@ export const OPERATIONS: Op[] = [
   { method: "patch", path: `${st}/cases/{id}`, tag: "Cases", summary: "Status and assignment", auth: "staff", body: S.CasePatchRequest, response: S.CaseDetailDto },
   { method: "post", path: `${st}/cases/{id}/band-override`, tag: "Cases", summary: "Change the band with a reason", auth: "staff", body: S.BandOverrideRequest, status: 201 },
   { method: "post", path: `${st}/cases/{id}/notes`, tag: "Cases", summary: "Add a note", auth: "staff", body: S.NoteRequest, status: 201 },
+  { method: "get", path: `${st}/cases/{id}/complaint`, tag: "Cases", summary: "The complaint the person registered on the portal (same access rule as the transcript; audited)", auth: "staff" },
   { method: "get", path: `${st}/interactions/{id}/transcript`, tag: "Interactions", summary: "Transcript (audited)", auth: "staff" },
   { method: "get", path: `${st}/interactions/{id}/assessments`, tag: "Interactions", summary: "SVI timeline", auth: "staff" },
   { method: "get", path: `${st}/interactions/{id}/indicators`, tag: "Interactions", summary: "Indicators with evidence", auth: "staff" },
@@ -67,6 +69,8 @@ export const OPERATIONS: Op[] = [
   { method: "post", path: `${ig}/{id}/audio`, tag: "Integration", summary: "Send a 5-second audio window (multipart: audio, windowIndex, startMs)", auth: "api", scope: "interactions:write", multipart: true, response: V.AudioResponse, status: 202 },
   { method: "put", path: `${ig}/{id}/context`, tag: "Integration", summary: "Case details from NHAA's record", auth: "api", scope: "interactions:write", body: V.ContextRequest },
   { method: "put", path: `${ig}/{id}/language`, tag: "Integration", summary: "Change the conversation's language; returns the questions asked so far, re-worded in it", auth: "api", scope: "interactions:write", body: I.LanguageRequest, response: I.LanguageResponse },
+  { method: "post", path: `${ig}/{id}/complaint/draft`, tag: "Integration", summary: "Organise the person's account into complaint fields: their own words per field, never the model's (contract 1.5)", auth: "api", scope: "interactions:write", body: C.ComplaintDraftRequest, response: C.ComplaintDraft },
+  { method: "put", path: `${ig}/{id}/complaint`, tag: "Integration", summary: "Store the complaint the person confirmed (contact details go to the PII vault only; contract 1.5)", auth: "api", scope: "interactions:write", body: C.ComplaintSubmission },
   { method: "post", path: `${ig}/{id}/consent/withdraw`, tag: "Integration", summary: "Withdraw consent (analysis stops, stored audio deleted)", auth: "api", scope: "interactions:write", body: V.WithdrawRequest, response: V.WithdrawResponse },
   { method: "get", path: `${ig}/{id}/assessment`, tag: "Integration", summary: "Current SVI, band and top dimensions", auth: "api", scope: "assessments:read" },
   { method: "get", path: `${ig}/{id}/recommendations`, tag: "Integration", summary: "Recommendations", auth: "api", scope: "assessments:read" },

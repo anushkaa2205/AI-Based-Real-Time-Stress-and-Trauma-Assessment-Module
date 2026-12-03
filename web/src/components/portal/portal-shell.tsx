@@ -1,10 +1,11 @@
 "use client";
 
 /**
- * The portal journey's frame (plan §6.3, redesigned 2 Dec 2026). The AssessmentHeader sits above it
- * (in the `/start` layout). Here: AssessmentProgress, the four steps (Before we begin · Conversation ·
- * Review · Registered) with done, current and upcoming states, then the step. On phones it reads
- * "Step 2 of 4 · Conversation" over a thin four-part bar. Privacy and Exit live in the header only.
+ * The journey's frame (plan §6.3; six steps since the complaint redesign of 4 Dec 2026). The
+ * AssessmentHeader sits above it (in the `/start` layout). Here: AssessmentProgress, the six steps
+ * (Before you begin · Your account · Organise · Details · Review · Registered) with done, current and
+ * upcoming states, then the step in one centred column. On phones it reads "Step 2 of 6 · Your account"
+ * over a thin six-part bar. Privacy and Exit live in the header only.
  */
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -24,7 +25,7 @@ export function AssessmentProgress({ step }: { step: StepKey }) {
   const current = STEPS.indexOf(step);
   return (
     <nav aria-label={t("stepsLabel")}>
-      <ol className="hidden items-center md:flex" data-testid="portal-steps">
+      <ol className="hidden items-center lg:flex" data-testid="portal-steps">
         {STEPS.map((s, i) => {
           const done = i < current;
           const active = i === current;
@@ -42,16 +43,16 @@ export function AssessmentProgress({ step }: { step: StepKey }) {
                   {done && <span className="sr-only"> ({t("stepDone")})</span>}
                 </span>
               </span>
-              {i < STEPS.length - 1 && <span className={`mx-3 h-px flex-1 ${done ? "bg-brand/40" : "bg-line"}`} aria-hidden />}
+              {i < STEPS.length - 1 && <span className={`mx-2.5 h-px min-w-4 flex-1 ${done ? "bg-brand/40" : "bg-line"}`} aria-hidden />}
             </li>
           );
         })}
       </ol>
-      <div className="flex flex-col gap-2 md:hidden" data-testid="portal-steps-mobile">
+      <div className="flex flex-col gap-2 lg:hidden" data-testid="portal-steps-mobile">
         <p className="text-sm text-ink-2">
           <span className="font-semibold text-ink">{t("stepOf", { n: current + 1, total: STEPS.length })}</span> · {t(`steps.${step}`)}
         </p>
-        <div className="grid grid-cols-4 gap-1" aria-hidden>
+        <div className="grid grid-cols-6 gap-1" aria-hidden>
           {STEPS.map((s, i) => (
             <span key={s} className={`h-1 rounded-full ${i < current ? "bg-brand" : i === current ? "bg-brand/60" : "bg-line"}`} />
           ))}
@@ -66,5 +67,15 @@ export function ErrorLine({ text }: { text: string }) {
     <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-4 py-2.5 text-sm text-danger" data-testid="portal-error">
       {text}
     </p>
+  );
+}
+
+/** The heading every step opens with: an editorial title and one calm line. */
+export function StepHeader({ title, lead }: { title: string; lead: string }) {
+  return (
+    <header className="flex flex-col gap-2">
+      <h1 className="display text-[2.25rem] leading-[1.06] text-ink md:text-[2.75rem]">{title}</h1>
+      <p className="max-w-2xl text-[0.9375rem] leading-relaxed text-ink-2">{lead}</p>
+    </header>
   );
 }

@@ -72,16 +72,19 @@ export const TEXT_REF = "portal:live_text:live";
  * the person first taps Speak, not when the conversation starts. `holders` are the active portal
  * interactions marked LIVE_REF. Someone else's recent activity keeps the line busy; idle holders are
  * released (their conversation carries on, they can still write). A signed-in supervisor may take it
- * over, which releases every other holder. Pure.
+ * over, which releases every other holder. 4 Dec 2026: `mine` are this browser's own cases (the portal
+ * cookie); they never keep the line from the same person (a reload or a second tab starts a new case,
+ * and the old one used to block the microphone for up to a minute). They are released like idle ones. Pure.
  */
 export function micClaim(
   holders: readonly { id: string; updatedAt: Date }[],
   id: string,
   nowMs: number,
   takeover: boolean,
+  mine: readonly string[] = [],
 ): { ok: boolean; release: string[] } {
   const others = holders.filter((h) => h.id !== id);
-  if (!takeover && others.some((h) => lineIsBusy(h, nowMs))) return { ok: false, release: [] };
+  if (!takeover && others.some((h) => !mine.includes(h.id) && lineIsBusy(h, nowMs))) return { ok: false, release: [] };
   return { ok: true, release: others.map((h) => h.id) };
 }
 

@@ -18,9 +18,10 @@ export const IntegrationStart = z.object({
 /**
  * Version of the integration contract, sent as `X-Contract-Version` on every integration response
  * (task M.6, gap V2). 1.1: `inputMethod`, `GET …/indicators` (M.5). 1.2: `GET /cases/{docket}/status`
- * (N.3). 1.3: `GET …/next-question` (P.3). 1.4: `PUT …/language` (P.11).
+ * (N.3). 1.3: `GET …/next-question` (P.3). 1.4: `PUT …/language` (P.11). 1.5: `POST …/complaint/draft`,
+ * `PUT …/complaint` (complaint registration, 4 Dec 2026).
  */
-export const INTEGRATION_CONTRACT_VERSION = "1.4";
+export const INTEGRATION_CONTRACT_VERSION = "1.5";
 
 export const IntegrationMessage = z.object({
   text: z.string().trim().min(1).max(2000),

@@ -23,30 +23,44 @@ test.beforeAll(async () => {
   test.skip(process.env.PORTAL_ENABLED !== "true", "Nivara portal switched off");
 });
 
-test("speak inside the one conversation: the mic line is claimed on Start, windows go to /audio as the caller's channel, We heard shows the person's own words, then the next question (P.7, 2 Dec 2026)", async ({ page, baseURL }) => {
+test("Speak on \"Tell us what happened\": choosing Speak claims the mic line (which starts the case), windows go to /audio as the caller's channel, and the words heard land in the same account box (4 Dec 2026)", async ({ page, baseURL }) => {
   test.setTimeout(240_000);
   const url = process.env.ANALYSIS_URL;
   const ok = url ? await fetch(new URL("/v1/health", url), { signal: AbortSignal.timeout(3000) }).then((r) => r.ok).catch(() => false) : false;
   test.skip(!ok, "analysis service not running");
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": freshIp(), origin: baseURL ?? "http://localhost:3000" });
+  // Browser live captions depend on the browser's own provider; this test pins Nivara's own transcription
+  // (the fallback), so it gives the same result in every browser. Captions are covered by unit tests.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "SpeechRecognition", { value: undefined });
+    Object.defineProperty(window, "webkitSpeechRecognition", { value: undefined });
+  });
   await page.goto("/start");
   await page.getByTestId("consent-core").locator("label").click();
   await page.getByTestId("consent-voiceAnalysis").locator("label").click();
   await page.getByTestId("continue").click();
-  await expect(page.getByTestId("line-assistant").first()).toBeVisible({ timeout: 30_000 });
-  await page.getByTestId("mode-speak").click();
-  await page.getByTestId("voice-start").click({ timeout: 30_000 });
-  await expect(page.getByTestId("voice-recorder")).toBeVisible();
+  await expect(page.getByTestId("tell")).toBeVisible();
+  await page.getByTestId("mode-speak").click(); // listening starts at once
+  await expect(page.getByTestId("voice-recorder")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("captions-fallback")).toBeVisible();
+  await expect(page.getByTestId("speak-language-tip")).toBeVisible();
   await page.waitForTimeout(11_000); // two 5 s windows
   await page.getByTestId("voice-stop").click(); // Done
 
-  await expect(page.getByTestId("line-person")).toHaveCount(1, { timeout: 120_000 });
-  await expect(page.getByTestId("line-assistant")).toHaveCount(2, { timeout: 60_000 });
+  // What was heard is in the account box, where the person can correct it; nothing about the assessment.
+  await expect(page.getByTestId("heard-added")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByTestId("account")).not.toHaveValue("", { timeout: 60_000 });
+  await page.getByTestId("account").press("End");
+  await page.getByTestId("account").pressSequentially(" This happened near my home.");
   await expect(page.locator("[data-band]")).toHaveCount(0);
-
-  await expect(page.getByTestId("line-person").first()).toHaveAttribute("data-via", "speak");
-  await page.getByTestId("finish").click();
-  await expect(page.getByTestId("review")).toBeVisible();
+  await page.getByTestId("continue").click();
+  await expect(page.getByTestId("organise")).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId("continue").click();
+  if (await page.getByTestId("clarify-when").isVisible()) await page.getByTestId("when-UNKNOWN").check();
+  await page.getByTestId("full-name").fill("Test Speaker");
+  await page.getByTestId("phone").fill("9876543210");
+  await page.getByTestId("continue").click();
+  await page.getByTestId("mine").check();
   await page.getByTestId("submit").click();
   await page.getByTestId("confirm-yes").click();
   const docket = ((await page.getByTestId("docket").textContent({ timeout: 60_000 })) ?? "").trim();
@@ -55,11 +69,11 @@ test("speak inside the one conversation: the mic line is claimed on Start, windo
     const c = await db.collection("cases").findOne({ docketNumber: docket });
     expect(c?.isPortal).toBe(true);
     const i = await db.collection("interactions").findOne({ caseId: c?._id });
-    expect(i?.channel).toBe("VOICE_CALL");
+    expect(i?.channel).toBe("CHATBOT"); // one case, Write and Speak together
     const ws = await db.collection("voice_windows").find({ interactionId: i?._id }).toArray();
     expect(ws.length).toBeGreaterThanOrEqual(1);
     for (const w of ws) expect(w).toMatchObject({ audioSource: "CALLER_ONLY", inputMethod: "LIVE_AUDIO" });
-    expect(await db.collection("messages").countDocuments({ interactionId: i?._id, sender: "OPERATOR" })).toBeGreaterThanOrEqual(2);
+    expect(await db.collection("messages").countDocuments({ interactionId: i?._id, sender: "OPERATOR" })).toBe(0);
     expect(await db.collection("stored_audio").countDocuments({ interactionId: i?._id })).toBe(0);
   });
 });

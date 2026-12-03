@@ -44,6 +44,6 @@ export async function openCase(interactionId: string, nowMs: number): Promise<vo
   const i = await Interaction.findById(interactionId).select("createdAt status").lean();
   if (!i) throw new ApiError("NOT_FOUND");
   if (i.status !== "ACTIVE") throw new ApiError("INTERACTION_ENDED");
-  if (caseExpired(i.createdAt as Date, nowMs)) throw new ApiError("INTERACTION_ENDED", "A portal conversation lasts at most fifteen minutes; press Submit to register it");
+  if (caseExpired(i.createdAt as Date, nowMs)) throw new ApiError("INTERACTION_ENDED", "A portal case takes input for at most thirty minutes; you can still review and submit it");
   await Interaction.updateOne({ _id: interactionId }, { $set: { updatedAt: new Date(nowMs) } }, { timestamps: false });
 }

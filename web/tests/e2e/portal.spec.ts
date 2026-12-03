@@ -1,5 +1,7 @@
 /**
- * The portal journey (NIVARA_FLOW_AND_UI_PLAN.md §5–§8, Phase P task P.9; earlier N.4, N.7, N.8, N.11).
+ * The portal journey (NIVARA_FLOW_AND_UI_PLAN.md §5–§8; complaint registration since 4 Dec 2026, earlier
+ * P.9, N.4, N.7, N.8, N.11). Organising uses the analysis service when it runs; without it the draft is
+ * empty and the person fills the details in, and every test here still passes.
  * Needs PORTAL_ENABLED=true and PORTAL_API_KEY (`npm run api:client -- --portal`, scopes include status:read
  * and questions:read; an older portal client: `npm run api:client -- --update-portal-scopes`); skipped
  * otherwise. All text is synthetic, respectful and non-graphic (CLAUDE.md rule 11).
@@ -16,60 +18,103 @@ test.afterAll(releaseDemoAssignments);
 
 const CONSENT = { noticeVersion: "2026-11-v1", language: "en", textAnalysis: true, voiceAnalysis: true, shareWithCounsellor: true, followUpContact: false, audioRetention: false };
 const START = { mode: "LIVE_TEXT", language: "en", consent: CONSENT, districtCode: "MH-PUN" };
+const ACCOUNT = "Last Tuesday evening, near the bus stop in our village, two men from the next lane shouted insults at my father and said they would burn our crops. My neighbour saw it.";
+// A 1x1 PNG, only for the attachment preview (it is never uploaded).
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const COMPLAINT = (messageIds: string[]) => ({
+  complainant: { fullName: "Test Complainant", phone: "9876543210", email: "" },
+  narrativeMessageIds: messageIds,
+  incident: {
+    when: { choice: "UNKNOWN", source: "ADDED" },
+    where: { text: "", declined: true, source: "NOT_GIVEN" },
+    who: { text: "", source: "NOT_GIVEN" },
+    nature: { categories: [], source: "NOT_GIVEN" },
+    evidence: { text: "", source: "NOT_GIVEN" },
+    context: { text: "", source: "NOT_GIVEN" },
+  },
+  organised: false,
+  attachmentsNotSubmitted: 0,
+});
 
 test.beforeAll(async ({ request }) => {
   test.skip(process.env.PORTAL_ENABLED !== "true", "Nivara portal switched off");
   expect((await request.get("/api/portal/track?docket=bad")).status()).toBe(400); // portal routes are on
 });
 
-test("signed out, a person writes a case: scripted questions, review with a note, docket, tracking, staff queue (P.7, P.9)", async ({ page, baseURL }) => {
-  test.setTimeout(180_000);
+test("signed out, a person registers a complaint: account, organised draft, details, review, reference number, tracking, staff view (4 Dec 2026)", async ({ page, baseURL }) => {
+  test.setTimeout(240_000);
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": freshIp(), origin: baseURL ?? "http://localhost:3000" });
   await page.goto("/");
   await expect(page.getByTestId("call-emergency")).toBeVisible();
   await expect(page.getByTestId("quick-exit")).toBeVisible();
   await page.getByTestId("start").click();
   await expect(page).toHaveURL(/\/start$/);
-  // 2 Dec 2026: four steps on /start; the core agreement is ticked by the person, optional choices start off.
+  // Before you begin: the core agreement is ticked by the person, optional choices start off.
+  await expect(page.getByTestId("how-it-works")).toBeVisible();
   await expect(page.getByTestId("consent-shareWithCounsellor")).toHaveAttribute("data-checked", "false");
   await page.getByTestId("continue").click();
   await expect(page.getByTestId("consent-needed")).toBeVisible();
   await page.getByTestId("consent-core").locator("label").click();
   await page.getByTestId("consent-shareWithCounsellor").locator("label").click();
   await page.getByTestId("continue").click();
-  await expect(page.getByTestId("finish")).toHaveCount(0); // no way to Review before anything is shared
 
-  // The opening is the scripted line, recorded by the server; the visitor writes only the person's words.
-  await expect(page.getByTestId("line-assistant").first()).toContainText(en.operatorQuestions.opening.slice(0, 30), { timeout: 30_000 });
-  await page.getByTestId("draft").fill("Some people from the village keep coming to my door and shouting.");
-  await page.getByTestId("send").click();
-  await expect(page.getByTestId("line-assistant")).toHaveCount(2, { timeout: 30_000 });
-  await expect(page.getByTestId("skip")).toHaveCount(0); // no Skip on the conversation screen since 3 Dec 2026
-  await page.getByTestId("draft").fill("I am at my sister's house today.");
-  await page.getByTestId("send").click();
-  await expect(page.getByTestId("line-person")).toHaveCount(2, { timeout: 30_000 });
+  // Tell us what happened: nothing is sent while typing; Continue sends the account.
+  await expect(page.getByTestId("tell")).toBeVisible();
+  await expect(page.getByTestId("continue")).toBeDisabled();
+  await page.getByTestId("account").fill(ACCOUNT);
+  await page.getByTestId("attach-input").setInputFiles({ name: "gate.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.getByTestId("attach-not-sent")).toBeVisible(); // preview only, never uploaded
+  await page.getByTestId("continue").click();
+
+  // Organise: an AI-assisted draft of the person's own words, or nothing organised; never a score.
+  await expect(page.getByTestId("organise")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("ai-draft-note").or(page.getByTestId("not-organised"))).toBeVisible();
+  // Every quoted line is the person's own words, word for word (rule 12).
+  const shown = (await page.getByTestId("organised-fields").textContent()) ?? "";
+  for (const m of shown.matchAll(/“([^”]+)”/g)) expect(ACCOUNT).toContain(m[1]);
+  await page.getByTestId("original-account").locator("summary").click();
+  await expect(page.getByTestId("original-account")).toContainText("bus stop in our village");
   await expect(page.locator("[data-band]")).toHaveCount(0);
   await expect(page.getByText(/SVI|Critical|indicator|score/i)).toHaveCount(0);
+  await page.getByTestId("continue").click();
 
-  await page.getByTestId("finish").click();
+  // Details: required answers are checked; "I don't remember" is a real answer.
+  await expect(page.getByTestId("clarify")).toBeVisible();
+  await page.getByTestId("continue").click();
+  await expect(page.getByTestId("clarify")).toBeVisible(); // name and phone are still missing
+  if (await page.getByTestId("clarify-when").isVisible()) await page.getByTestId("when-UNKNOWN").check();
+  await page.getByTestId("full-name").fill("Test Complainant");
+  await page.getByTestId("phone").fill("12345");
+  await page.getByTestId("continue").click();
+  await expect(page.getByTestId("clarify")).toBeVisible(); // not a valid mobile number
+  await page.getByTestId("phone").fill("98765 43210");
+  await page.getByTestId("continue").click();
+
+  // Review: the whole complaint in the person's words; nothing registered until they confirm.
   await expect(page.getByTestId("review")).toBeVisible();
-  await expect(page.getByTestId("review-list")).toContainText("keep coming to my door");
+  await expect(page.getByTestId("review-account-text")).toContainText("bus stop in our village");
+  await expect(page.getByTestId("review-files")).toContainText(en.portal.attach.notSent);
   await expect(page.getByTestId("review")).not.toContainText(/SVI|band|indicator|score/i);
-  await page.getByTestId("note").fill("They usually come in the evening.");
+  await page.getByTestId("submit").click();
+  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0); // "this is my account" not ticked yet
+  await page.getByTestId("mine").check();
   await page.getByTestId("submit").click();
   await page.getByTestId("confirm-yes").click();
-  const docket = ((await page.getByTestId("docket").textContent({ timeout: 30_000 })) ?? "").trim();
+  const docket = ((await page.getByTestId("docket").textContent({ timeout: 60_000 })) ?? "").trim();
   expect(docket).toMatch(/^NHAA-\d{4}-MH-\d{6}$/);
+  await expect(page.getByTestId("registered-on")).toBeVisible();
 
   await withDb(async (db) => {
     const c = await db.collection("cases").findOne({ docketNumber: docket });
     expect(c?.isPortal).toBe(true);
+    expect(typeof c?.complaintEnc).toBe("string"); // stored encrypted
+    expect(String(c?.complaintEnc)).not.toContain("bus stop");
     const i = await db.collection("interactions").findOne({ caseId: c?._id });
     expect(i?.channel).toBe("CHATBOT");
     expect(i?.status).toBe("ENDED");
-    // The opening and the questions after each answer: all recorded by the server.
-    expect(await db.collection("messages").countDocuments({ interactionId: i?._id, sender: "OPERATOR" })).toBeGreaterThanOrEqual(2);
-    expect(await db.collection("messages").countDocuments({ interactionId: i?._id, sender: "VICTIM" })).toBe(3); // two answers and the note
+    // No chatbot: the portal asks nothing, so the server recorded no assistant lines.
+    expect(await db.collection("messages").countDocuments({ interactionId: i?._id, sender: "OPERATOR" })).toBe(0);
+    expect(await db.collection("messages").countDocuments({ interactionId: i?._id, sender: "VICTIM" })).toBeGreaterThanOrEqual(1);
   });
 
   await page.getByTestId("track-this").click();
@@ -79,25 +124,44 @@ test("signed out, a person writes a case: scripted questions, review with a note
   await expect(result).toHaveAttribute("data-status", "NEW");
   await expect(result).not.toContainText(/SVI|band|critical/i);
 
-  await assignToDemoCounsellor(docket); // counsellors see only their own cases (A.6b)
+  // Staff: the counsellor sees the complaint (sharing was allowed) and, as the assigned counsellor, the contact details.
+  const caseId = await assignToDemoCounsellor(docket); // counsellors see only their own cases (A.6b)
   await staffLogin(page, "COUNSELLOR");
+  await page.goto(`/counsellor/case/${caseId}`);
+  await expect(page.getByTestId("complaint-panel")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("complaint-description")).toContainText("bus stop in our village");
+  await page.getByTestId("show-contact").click();
+  await expect(page.getByTestId("contact-details")).toContainText("9876543210");
   await page.goto("/counsellor");
-  // The queue is risk-sorted and shows 100 cases at a time; a new low-risk case can sit below them,
-  // so the counsellor finds it by its docket number.
   await page.getByTestId("queue-search").fill(docket);
-  const row = page.locator("[data-testid=queue-row]", { hasText: docket });
-  await expect(row).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-testid=queue-row]", { hasText: docket })).toBeVisible({ timeout: 30_000 });
 });
 
-test("relay shape: no sender, question text only, nothing about the assessment; old routes gone (plan §7, §8.3)", async ({ page, baseURL }) => {
+test("relay shape: no sender, no questions, the person's own words only, nothing about the assessment; old routes gone (plan §7, §8.3)", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": freshIp(), origin: baseURL ?? "http://localhost:3000" });
   await page.goto("/");
   const start = await page.request.post("/api/portal/interactions", { data: START });
   expect(start.status()).toBe(201);
   const s = (await start.json()) as { interactionId: string; question: { text: string } | null };
   expect(Object.keys(s)).toEqual(["interactionId", "question"]);
-  expect(Object.keys(s.question ?? {})).toEqual(["text"]);
+  expect(s.question).toBeNull(); // 4 Dec 2026: the portal asks no questions
   const id = s.interactionId;
+  // Complaint registration (4 Dec 2026): the account, the organised draft, the complaint.
+  const nar = await page.request.post(`/api/portal/interactions/${id}/narrative`, { data: { text: ACCOUNT } });
+  expect(nar.status()).toBe(200);
+  const n1 = (await nar.json()) as { messageIds: string[] };
+  expect(Object.keys(n1).sort()).toEqual(["emergency", "messageIds", "ok", "showEmergencyPanel"]);
+  const org = await page.request.post(`/api/portal/interactions/${id}/organise`, { data: { messageIds: n1.messageIds } });
+  expect(org.status()).toBe(200);
+  const draft = (await org.json()) as { organised: boolean; fields: Record<string, { status: string; quotes: string[] }> };
+  expect(Object.keys(draft).sort()).toEqual(["fields", "organised"]);
+  for (const f of Object.values(draft.fields)) for (const q of f.quotes) expect(ACCOUNT).toContain(q); // rule 12
+  expect(JSON.stringify(draft)).not.toMatch(/svi|band|indicator|score/i);
+  expect((await page.request.post(`/api/portal/interactions/${id}/complaint`, { data: { ...COMPLAINT(n1.messageIds), complainant: { fullName: "T", phone: "123" } } })).status()).toBe(400);
+  const saved = await page.request.post(`/api/portal/interactions/${id}/complaint`, { data: COMPLAINT(n1.messageIds) });
+  expect(saved.status()).toBe(200);
+  expect(Object.keys((await saved.json()) as object).sort()).toEqual(["emergency", "ok", "showEmergencyPanel"]);
   // A visitor can never write the assistant's lines.
   expect((await page.request.post(`/api/portal/interactions/${id}/messages`, { data: { sender: "OPERATOR", text: "Are you safe?" } })).status()).toBe(400);
   const m = await page.request.post(`/api/portal/interactions/${id}/messages`, { data: { text: "They said they will come back tonight." } });
@@ -124,6 +188,9 @@ test("a browser may only touch its own cases; cross-site posts are refused; a no
   expect((await other.request.post(`${origin}/api/portal/interactions/${interactionId}/messages`, { data: { text: "hello" } })).status()).toBe(404);
   expect((await other.request.post(`${origin}/api/portal/interactions/${interactionId}/next-question`)).status()).toBe(404);
   expect((await other.request.post(`${origin}/api/portal/interactions/${interactionId}/end`)).status()).toBe(404);
+  expect((await other.request.post(`${origin}/api/portal/interactions/${interactionId}/narrative`, { data: { text: "hello" } })).status()).toBe(404);
+  expect((await other.request.post(`${origin}/api/portal/interactions/${interactionId}/organise`, { data: { messageIds: ["a".repeat(24)] } })).status()).toBe(404);
+  expect((await other.request.post(`${origin}/api/portal/interactions/${interactionId}/complaint`, { data: COMPLAINT(["a".repeat(24)]) })).status()).toBe(404);
   await other.close();
 
   const crossSite = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": freshIp(), origin: "https://evil.example" } });
@@ -155,7 +222,7 @@ test("tracking: a wrong docket is a neutral 404; a case owned by another key is 
   await expect(page.getByTestId("track-error")).toBeVisible({ timeout: 30_000 });
 });
 
-test("switching to Hindi changes the header, the portal, the questions and the login page (P-D7, AC-LANG-05)", async ({ page, baseURL }) => {
+test("switching to Hindi changes the header, the portal and the login page (P-D7, AC-LANG-05)", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   const origin = baseURL ?? "http://localhost:3000";
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": freshIp(), origin });
@@ -176,7 +243,7 @@ test("switching to Hindi changes the header, the portal, the questions and the l
   await expect(page.getByTestId("begin")).toContainText(hi.portal.begin.title);
   await page.getByTestId("consent-core").locator("label").click();
   await page.getByTestId("continue").click();
-  await expect(page.getByTestId("line-assistant").first()).toContainText(hi.operatorQuestions.opening.slice(0, 12), { timeout: 30_000 });
+  await expect(page.getByTestId("tell")).toContainText(hi.portal.tell.title);
   await page.goto("/login");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(hi.login.title);
   await page.context().addCookies([{ name: "NEXT_LOCALE", value: "en", url: origin }]);

@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * Step 1, Before we begin (plan §6.3, redesigned 2 Dec 2026): "This is your space." A calm welcome,
- * the district (the language is chosen in the header and is the site language), the core agreement and three optional permissions
- * as separate cards, and the privacy answers beside them. "I'd rather talk to someone" shows the
- * numbers. Continue starts the conversation; nothing is analysed before consent (rule 6).
- * After the conversation has started, the choices are shown but locked: the module records consent
- * once per conversation, so changing them means starting again.
+ * Step 1, Before you begin (plan §6.3; complaint registration since 4 Dec 2026). What registering a
+ * complaint involves, in five plain steps; the district (the language is chosen in the header and is the
+ * site language); the required agreement and three optional permissions as separate cards; and the
+ * privacy answers beside them (what is collected, why, who sees it, files, how AI helps, what happens
+ * next). "I'd rather talk to someone" shows the numbers. Continue only moves on: nothing is sent and no
+ * case exists until the person speaks or continues with their account (rule 6). Once the case has
+ * started, the choices are shown but locked: the module records consent once per case.
  */
 import { ArrowRight, Phone, PhoneCall, Siren } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -25,11 +26,11 @@ export function BeginStep({ districts }: { districts: DistrictOption[] }) {
   const [tried, setTried] = useState(false);
   const locked = !!p.interactionId;
 
-  async function cont(e: FormEvent) {
+  function cont(e: FormEvent) {
     e.preventDefault();
     setTried(true);
     if (!p.agreed || !p.district) return;
-    await p.begin();
+    p.begin();
   }
 
   return (
@@ -39,8 +40,23 @@ export function BeginStep({ districts }: { districts: DistrictOption[] }) {
           <h1 className="display text-[2.5rem] leading-[1.05] text-ink md:text-5xl">{t("begin.title")}</h1>
           <p className="display text-xl text-brand md:text-2xl">{t("begin.subtitle")}</p>
           <p className="max-w-xl text-[0.9375rem] leading-relaxed text-ink-2">{t("begin.lead")}</p>
-          <p className="text-sm text-ink-3">{t("begin.notDiagnosis")}</p>
         </header>
+
+        <section aria-labelledby="how-title" className="flex flex-col gap-3" data-testid="how-it-works">
+          <h2 id="how-title" className="text-lg font-semibold text-ink">
+            {t("begin.howTitle")}
+          </h2>
+          <ol className="grid gap-2 sm:grid-cols-2">
+            {(["how1", "how2", "how3", "how4", "how5"] as const).map((k, i) => (
+              <li key={k} className={`flex gap-3 rounded-2xl border border-line bg-surface px-4 py-3 ${i === 4 ? "sm:col-span-2" : ""}`}>
+                <span className="num pt-0.5 text-sm font-medium text-brand" aria-hidden>
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <span className="text-sm leading-relaxed text-ink-2">{t(`begin.${k}`)}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
 
         <div className="rounded-2xl bg-sand-soft/70 p-5 sm:max-w-md">
           <DistrictSelect districts={districts} value={p.district} onChange={p.setDistrict} disabled={locked} />
@@ -89,8 +105,8 @@ export function BeginStep({ districts }: { districts: DistrictOption[] }) {
         {p.error && <ErrorLine text={t(`errors.${p.error}`)} />}
 
         <div className="flex flex-col gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <button type="submit" disabled={p.busy || !p.district} className="btn btn-primary btn-lg rounded-xl" data-testid="continue">
-            {p.busy ? t("begin.starting") : locked ? t("begin.backToConversation") : t("begin.continue")} <ArrowRight className="size-4" aria-hidden />
+          <button type="submit" disabled={!p.district} className="btn btn-primary btn-lg rounded-xl" data-testid="continue">
+            {locked ? t("begin.backToAccount") : t("begin.continue")} <ArrowRight className="size-4" aria-hidden />
           </button>
           <button type="button" onClick={() => setTalk((v) => !v)} aria-expanded={talk} className="btn btn-quiet" data-testid="talk">
             <Phone className="size-4" aria-hidden /> {t("begin.talk")}

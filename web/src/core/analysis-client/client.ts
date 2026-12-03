@@ -7,11 +7,13 @@
 import { env } from "@/lib/env";
 import { CircuitBreaker } from "./breaker";
 import { randomBytes } from "node:crypto";
-import { AnalyzeAudioResponse, AnalyzeTextResponse, SummarizeResponse } from "./schema";
+import { AnalyzeAudioResponse, AnalyzeTextResponse, ExtractComplaintResponse, SummarizeResponse } from "./schema";
 import { signedBinaryHeaders, signedHeaders } from "./sign";
 
 export const TEXT_TIMEOUT_MS = 2_500;
 export const SUMMARY_TIMEOUT_MS = 6_000;
+/** Organising a whole account into complaint fields (4 Dec 2026): longer text, the person waits on a "working" screen. */
+export const EXTRACT_TIMEOUT_MS = 12_000;
 /** Voice window budget is 5 s end to end (NFR-PERF-02); the service gets most of it (~3–4 s measured). */
 export const AUDIO_TIMEOUT_MS = 4_300;
 
@@ -85,6 +87,11 @@ export function summarizeCase(
   deps: CallDeps = defaultDeps(),
 ): Promise<Analysis<SummarizeResponse>> {
   return call("/v1/summarize", req, (v) => SummarizeResponse.parse(v), SUMMARY_TIMEOUT_MS, deps);
+}
+
+/** Complaint organising (4 Dec 2026). The text must already be redacted (NFR-SEC-05). Never throws. */
+export function extractComplaint(req: { requestId: string; text: string; languageHint?: string }, deps: CallDeps = defaultDeps()): Promise<Analysis<ExtractComplaintResponse>> {
+  return call("/v1/extract/complaint", req, (v) => ExtractComplaintResponse.parse(v), EXTRACT_TIMEOUT_MS, deps);
 }
 
 export interface AnalyzeAudioRequest {

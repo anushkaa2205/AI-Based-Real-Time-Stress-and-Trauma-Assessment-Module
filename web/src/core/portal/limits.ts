@@ -5,7 +5,11 @@ export const MAX_MESSAGES_PER_CASE = 40;
 export const MAX_LIVE_CALL_MS = 3 * 60_000;
 /** The live microphone line counts as free after this long with no activity (window, message, next question). Phase P: 60 s. */
 export const LIVE_IDLE_MS = 60_000;
-/** A whole portal conversation ends itself after this long (Phase P): no more input, Submit still works. */
-export const MAX_CASE_MS = 15 * 60_000;
+/**
+ * A whole portal case takes input for this long (Phase P: 15 min; 30 min since the complaint redesign of
+ * 4 Dec 2026, because writing an account takes time and the case starts only when it is first needed).
+ * After it, no more input; organising, the complaint and Submit still work.
+ */
+export const MAX_CASE_MS = 30 * 60_000;
 /** One live-microphone window is 5 s of speech. */
 export const WINDOW_MS = 5_000;

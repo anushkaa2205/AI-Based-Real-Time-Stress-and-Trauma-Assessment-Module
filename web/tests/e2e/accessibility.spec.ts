@@ -22,14 +22,27 @@ test("public pages, sign-in and staff dashboards have no WCAG 2.1 AA violations 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await audit(page, "home");
   if (process.env.PORTAL_ENABLED === "true") {
-    // The portal journey (redesigned 2 Dec 2026): Before we begin, then the conversation with Write and Speak.
+    // The complaint registration journey (4 Dec 2026): every stage up to Review (nothing is submitted).
     await page.goto("/start");
     await expect(page.getByTestId("begin")).toBeVisible();
-    await audit(page, "portal: before we begin");
+    await audit(page, "portal: before you begin");
     await page.getByTestId("consent-core").locator("label").click();
     await page.getByTestId("continue").click();
-    await expect(page.getByTestId("chat")).toBeVisible({ timeout: 30_000 });
-    await audit(page, "portal: conversation");
+    await expect(page.getByTestId("tell")).toBeVisible();
+    await audit(page, "portal: tell us what happened");
+    await page.getByTestId("account").fill("Some people from the next lane keep shouting at my door in the evening.");
+    await page.getByTestId("continue").click();
+    await expect(page.getByTestId("organise")).toBeVisible({ timeout: 60_000 });
+    await audit(page, "portal: organise");
+    await page.getByTestId("continue").click();
+    await expect(page.getByTestId("clarify")).toBeVisible();
+    await audit(page, "portal: details");
+    if (await page.getByTestId("clarify-when").isVisible()) await page.getByTestId("when-UNKNOWN").check();
+    await page.getByTestId("full-name").fill("Test Person");
+    await page.getByTestId("phone").fill("9876543210");
+    await page.getByTestId("continue").click();
+    await expect(page.getByTestId("review")).toBeVisible();
+    await audit(page, "portal: review");
     await page.goto("/start/write"); // old URL: back to the start
     await expect(page).toHaveURL(/\/start$/);
     await page.goto("/track");

@@ -7,13 +7,13 @@
  */
 import { PortalMic, type PortalMicResult } from "@/contracts/portal";
 import { openCase } from "@/core/portal/assistant";
-import { LIVE_REF, micClaim, publicPortalRoute, TEXT_REF } from "@/core/portal/public";
+import { LIVE_REF, micClaim, ownedIds, publicPortalRoute, TEXT_REF } from "@/core/portal/public";
 import { access } from "@/core/policies/rbac";
 import { ApiError } from "@/lib/problem";
 import { currentStaff } from "@/lib/staff-session";
 import { Interaction } from "@/models";
 
-export const POST = publicPortalRoute({ body: PortalMic, limit: "other", owned: true }, async ({ params, body }) => {
+export const POST = publicPortalRoute({ body: PortalMic, limit: "other", owned: true }, async ({ req, params, body }) => {
   const id = String(params.id);
   const now = Date.now();
   await openCase(id, now);
@@ -25,6 +25,7 @@ export const POST = publicPortalRoute({ body: PortalMic, limit: "other", owned: 
     id,
     now,
     takeover,
+    ownedIds(req), // this browser's own earlier cases never block it
   );
   if (!claim.ok) throw new ApiError("LINE_BUSY");
   if (claim.release.length) await Interaction.updateMany({ _id: { $in: claim.release } }, { $set: { externalRef: TEXT_REF } }, { timestamps: false });

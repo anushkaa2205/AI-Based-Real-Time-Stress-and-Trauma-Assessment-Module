@@ -14,6 +14,7 @@ export const SubjectIdentitySchema = new Schema(
     phoneEnc: String,
     phoneHash: { type: String, index: true }, // HMAC, for de-duplication without decrypting
     addressEnc: String,
+    emailEnc: String, // optional, given with a portal complaint (4 Dec 2026)
   },
   base,
 );

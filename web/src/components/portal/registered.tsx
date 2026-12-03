@@ -1,17 +1,19 @@
 "use client";
 
 /**
- * Step 4, Registered (plan §6.3, redesigned 2 Dec 2026): "Your conversation has been received." The
- * case number is the largest thing on the page, with Copy and Track. What happens next, follow-up if
- * the person asked for it, and the numbers to call. No promise of contact or of a response time: the
- * system guarantees neither.
+ * Step 6, Registered (plan §6.3; complaint registration since 4 Dec 2026): shown only after the module
+ * stored the complaint and returned the docket number. The reference number is the largest thing on the
+ * page, with Copy and Track, then the date it was registered, what happens next, follow-up if the person
+ * asked for it, and the numbers to call. No promise of contact or of a response time: the system
+ * guarantees neither. The optional wellbeing assessment is not offered yet (deferred, 4 Dec 2026).
  */
 import Link from "next/link";
 import { Check, Copy, Home, PhoneCall, Search, Siren } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 
-export function Registered({ docketNumber, followUp, onHome }: { docketNumber: string; followUp: boolean; onHome: () => void }) {
+export function Registered({ docketNumber, submittedAt, followUp, onHome }: { docketNumber: string; submittedAt: Date | null; followUp: boolean; onHome: () => void }) {
+  const format = useFormatter();
   const t = useTranslations("portal.registered");
   const h = useTranslations("public.header");
   const [copied, setCopied] = useState(false);
@@ -41,7 +43,12 @@ export function Registered({ docketNumber, followUp, onHome }: { docketNumber: s
         <p className="num mt-2 select-all text-2xl font-medium tracking-wider text-ink sm:text-4xl" data-testid="docket">
           {docketNumber}
         </p>
-        <p className="mt-3 text-sm text-ink-2">{t("keep")}</p>
+        {submittedAt && (
+          <p className="mt-3 text-sm text-ink-2" data-testid="registered-on">
+            {t("registeredOn", { date: format.dateTime(submittedAt, { dateStyle: "long", timeStyle: "short" }) })}
+          </p>
+        )}
+        <p className="mt-1 text-sm text-ink-2">{t("keep")}</p>
         <div className="mt-5 flex flex-col gap-2 sm:flex-row">
           <button type="button" onClick={copy} className="btn btn-secondary" data-testid="copy-docket">
             {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />} {copied ? t("copied") : t("copy")}
@@ -57,6 +64,7 @@ export function Registered({ docketNumber, followUp, onHome }: { docketNumber: s
         <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-sm leading-relaxed text-ink-2">
           <li>{t("next1")}</li>
           <li>{t("next2")}</li>
+          <li>{t("next3")}</li>
           {followUp && <li data-testid="registered-follow-up">{t("followUp")}</li>}
         </ul>
       </section>

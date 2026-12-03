@@ -25,6 +25,23 @@ export const AnalyzeTextResponse = z.object({
 });
 export type AnalyzeTextResponse = z.infer<typeof AnalyzeTextResponse>;
 
+/** POST /v1/extract/complaint (4 Dec 2026): per field, a status and the person's own words. Checked again in `core/complaint/draft.ts`. */
+const ExtractField = z.object({ status: z.string(), quotes: z.array(z.string()).default([]), confidence: z.number().default(0) });
+export const ExtractComplaintResponse = z.object({
+  fields: z.object({
+    when: ExtractField,
+    where: ExtractField,
+    who: ExtractField,
+    nature: ExtractField.extend({ categories: z.array(z.object({ category: z.string(), quote: z.string() })).default([]) }),
+    evidence: ExtractField,
+    context: ExtractField,
+  }),
+  modelVersion: z.string(),
+  latencyMs: z.number().optional(),
+  cached: z.boolean().optional(),
+});
+export type ExtractComplaintResponse = z.infer<typeof ExtractComplaintResponse>;
+
 export const SummarizeResponse = z.object({ summary: z.string(), summaryEn: z.string(), modelVersion: z.string() });
 export type SummarizeResponse = z.infer<typeof SummarizeResponse>;
 

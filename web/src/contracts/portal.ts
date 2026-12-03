@@ -1,5 +1,6 @@
 /** Nivara portal contracts (API_CONTRACTS §6.5; tasks M.11, N.4, P.2). Not part of the module. */
 import { z } from "zod";
+import { ComplaintDraftRequest, ComplaintSubmission } from "./complaint";
 import { ConsentRequest, EmergencyPanel, VictimLang } from "./interaction";
 
 /** Two public inputs since Phase P (P-D3): write (live text) and speak (live microphone). No recordings. */
@@ -84,3 +85,32 @@ export type PortalLanguage = z.infer<typeof PortalLanguage>;
 /** → 200: the text of the assistant's questions asked so far, in order, in the new language. Never their keys. */
 export const PortalLanguageResult = z.object({ questions: z.array(z.string()) }).strict();
 export type PortalLanguageResult = z.infer<typeof PortalLanguageResult>;
+
+/* ---------- Complaint registration (4 Dec 2026, plan §6.3, API_CONTRACTS §6.5) ---------- */
+
+/** The longest account the portal takes in one go; the relay sends it to the module in parts of 2,000. */
+export const MAX_ACCOUNT_CHARS = 6000;
+
+/** POST /api/portal/interactions/{id}/narrative: "Tell us what happened", sent when the person presses Continue. */
+export const PortalNarrative = z.object({ text: z.string().trim().min(1).max(MAX_ACCOUNT_CHARS) }).strict();
+
+/** → 200: the messages that hold the account (for organising and submitting), and the one allowed risk signal. */
+export const PortalNarrativeReceipt = z
+  .object({ ok: z.literal(true), messageIds: z.array(z.string()), showEmergencyPanel: z.boolean(), emergency: EmergencyPanel.nullable() })
+  .strict();
+export type PortalNarrativeReceipt = z.infer<typeof PortalNarrativeReceipt>;
+
+/** POST /api/portal/interactions/{id}/organise → 200 `ComplaintDraft` (the person's own words per field, never a score). */
+export const PortalOrganise = ComplaintDraftRequest;
+
+/**
+ * POST /api/portal/interactions/{id}/complaint: the complaint as confirmed on Review. `added` is what the
+ * person typed beyond their account (answers and corrections), sent first as their own message so the
+ * safety check reads it and staff see it in the conversation.
+ */
+export const PortalComplaint = ComplaintSubmission.extend({ added: z.string().trim().max(2000).optional() }).strict();
+export type PortalComplaint = z.infer<typeof PortalComplaint>;
+
+/** → 200 */
+export const PortalComplaintReceipt = z.object({ ok: z.literal(true), showEmergencyPanel: z.boolean(), emergency: EmergencyPanel.nullable() }).strict();
+export type PortalComplaintReceipt = z.infer<typeof PortalComplaintReceipt>;

@@ -13,6 +13,7 @@ import { PageHeader } from "./page-header";
 import { RecommendationActions } from "./recommendation-actions";
 import { useEnumLabel } from "./use-labels";
 import { AssignmentPanel } from "./assignment-panel";
+import { ComplaintPanel } from "./complaint-panel";
 
 /** Appendix A, step 3: 0–29 Low · 30–54 Moderate · 55–74 High · 75–100 Critical */
 const THRESHOLDS = [30, 55, 75];
@@ -434,6 +435,9 @@ export function CaseDetailView({ caseId, assignmentChannels }: { caseId: string;
             ))}
           </ul>
         </div>
+
+        {/* Complaint registration (4 Dec 2026): the portal complaint, under the same access rule as the transcript. */}
+        <ComplaintPanel caseId={caseId} isPortal={c.isPortal === true} />
 
         <div className="card card-pad flex flex-col gap-3">
           <h2 className="section-title">{t("transcript")}</h2>
