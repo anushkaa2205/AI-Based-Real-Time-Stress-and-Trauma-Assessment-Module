@@ -13,6 +13,6 @@ export async function generateMetadata() {
 }
 
 export default async function Page() {
-  const user = await currentStaff();
-  return <Journey districts={await listDistricts()} canTakeOver={!!user && !!access(user, "portal.takeover")} />;
+  const [user, districts] = await Promise.all([currentStaff(), listDistricts()]);
+  return <Journey districts={districts} canTakeOver={!!user && !!access(user, "portal.takeover")} />;
 }

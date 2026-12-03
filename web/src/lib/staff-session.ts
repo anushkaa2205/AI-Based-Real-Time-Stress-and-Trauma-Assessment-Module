@@ -4,6 +4,7 @@
  * Used by the route helper and by staff pages.
  */
 import { forbidden, redirect } from "next/navigation";
+import { cache } from "react";
 import { auth } from "@/auth";
 import type { PolicyUser } from "@/core/policies/rbac";
 import { db } from "@/lib/db";
@@ -20,8 +21,12 @@ export interface StaffUser extends PolicyUser {
   mustChangePassword: boolean;
 }
 
-/** Null when signed out, the session expired, or the account is inactive. */
-export async function currentStaff(): Promise<StaffUser | null> {
+/**
+ * Null when signed out, the session expired, or the account is inactive.
+ * Wrapped in React `cache()` so a layout and its page share one session check and one database
+ * read per request instead of each doing their own (speed fix, 4 Dec 2026).
+ */
+export const currentStaff = cache(async function currentStaff(): Promise<StaffUser | null> {
   const session = await auth();
   const id = session?.user?.id;
   if (!id) return null;
@@ -39,7 +44,7 @@ export async function currentStaff(): Promise<StaffUser | null> {
     languages: u.languages ?? [],
     mustChangePassword: u.mustChangePassword === true,
   };
-}
+});
 
 /** Page guard: redirect to /login when signed out, 403 when the role may not open the page. */
 export async function requirePage(page: StaffPageKey): Promise<StaffUser> {
