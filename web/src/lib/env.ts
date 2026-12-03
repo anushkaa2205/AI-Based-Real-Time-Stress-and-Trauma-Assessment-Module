@@ -41,6 +41,9 @@ const EnvSchema = z
     VERCEL: z.string().optional(),
     MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\//, "must be a mongodb:// or mongodb+srv:// URI"),
     MONGODB_PII_URI: z.string().regex(/^mongodb(\+srv)?:\/\//, "must be a mongodb:// or mongodb+srv:// URI"),
+    /** Database names (supervisor portal, 3 Dec 2026): nhaa_assess_test / nhaa_pii_test for tests and checks, so test data never reaches the shared database */
+    MONGODB_DB: z.string().regex(/^[A-Za-z0-9_-]{1,38}$/).default("nhaa_assess"),
+    MONGODB_PII_DB: z.string().regex(/^[A-Za-z0-9_-]{1,38}$/).default("nhaa_pii"),
     ENCRYPTION_KEYS: encryptionKeys,
     ENCRYPTION_ACTIVE_KEY: z.string().min(1),
     AUTH_SECRET: secret,

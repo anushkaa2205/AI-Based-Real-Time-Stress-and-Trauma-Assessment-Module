@@ -167,12 +167,14 @@ const MATRIX: Record<Action, Partial<Record<Role, Rule>>> = {
     NHAA_SUPERVISOR: full,
     COUNSELLOR: (u, r) => yes(!!r && r.assignedCounsellorId === u.id && r.shareWithCounsellor === true),
   },
-  "scoringConfig.read": { SYS_ADMIN: full, AUDITOR: full },
-  "scoringConfig.write": { SYS_ADMIN: full },
-  "admin.users": { SYS_ADMIN: full },
+  // Supervisor portal (3 Dec 2026): there is no separate Admin any more; supervisors hold what System admin
+  // and Auditor do (those roles keep theirs until the team decides about them).
+  "scoringConfig.read": { SYS_ADMIN: full, AUDITOR: full, NHAA_SUPERVISOR: full },
+  "scoringConfig.write": { SYS_ADMIN: full, NHAA_SUPERVISOR: full },
+  "admin.users": { SYS_ADMIN: full, NHAA_SUPERVISOR: full },
   // Supervisors manage counsellor and operator accounts only (the roles are checked again in core/staff/manage.ts).
   "staff.manage": { NHAA_SUPERVISOR: full, SYS_ADMIN: full },
-  "audit.read": { AUDITOR: full },
+  "audit.read": { AUDITOR: full, NHAA_SUPERVISOR: full },
   // Presenters sign in as a supervisor: the results view reads case data through the staff API.
   "portal.takeover": { NHAA_SUPERVISOR: full },
 };

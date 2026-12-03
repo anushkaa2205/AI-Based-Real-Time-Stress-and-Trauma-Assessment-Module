@@ -35,10 +35,10 @@ const MATRIX: Record<Action, string> = {
   "staff.manage": "- F - - - - - - F -", // staff accounts (2 Dec 2026): counsellor and operator accounts only
   "analytics.read": "- F - C - - C F - -",
   "identity.read": "- F C - - - - - - -",
-  "scoringConfig.read": "- - - - - - - - F F",
-  "scoringConfig.write": "- - - - - - - - F -",
-  "admin.users": "- - - - - - - - F -",
-  "audit.read": "- - - - - - - - - F",
+  "scoringConfig.read": "- F - - - - - - F F", // supervisor portal: Admin folded into Supervisor (3 Dec 2026)
+  "scoringConfig.write": "- F - - - - - - F -",
+  "admin.users": "- F - - - - - - F -",
+  "audit.read": "- F - - - - - - - F",
   "portal.takeover": "- F - - - - - - - -",
 };
 

@@ -6,6 +6,7 @@
 import mongoose, { type Connection } from "mongoose";
 import { env } from "@/lib/env";
 
+/** The default name; the connection uses env().MONGODB_PII_DB. */
 export const PII_DB_NAME = "nhaa_pii";
 
 const g = globalThis as unknown as { _piiConn?: Connection };
@@ -13,7 +14,7 @@ const g = globalThis as unknown as { _piiConn?: Connection };
 /** Returns the (lazily created) PII connection. Models can be registered before it opens. */
 export function piiConnection(): Connection {
   g._piiConn ??= mongoose.createConnection(env().MONGODB_PII_URI, {
-    dbName: PII_DB_NAME,
+    dbName: env().MONGODB_PII_DB,
     maxPoolSize: 5,
     serverSelectionTimeoutMS: 5_000,
     autoIndex: env().NODE_ENV !== "production",
