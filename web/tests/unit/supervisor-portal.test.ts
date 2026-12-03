@@ -50,7 +50,7 @@ describe("test database setting", () => {
 
 // ---- Section 5 of the supervisor-portal prompt: the duty check and allocation --------------------
 import { chooseCounsellor, type Candidate } from "@/core/allocation/choose";
-import { checkGoOnDuty, overrideWindow } from "@/core/shifts/service";
+import { checkGoOnDuty, overrideWindow, shiftsOn, swapPlan } from "@/core/shifts/service";
 import { indiaMidnight, SHIFT_TIMES, windowsFor } from "@/core/shifts/times";
 
 const at = (date: string, hhmm: string) => {
@@ -145,5 +145,28 @@ describe("shift types (supervisor portal 3.3)", () => {
     expect(late?.end.toISOString()).toBe("2026-12-07T20:30:00.000Z");
     // An unknown key (a type that no longer exists) is skipped rather than breaking the rota.
     expect(windowsFor([{ shift: "GONE", weekdays: [1], validFrom: mon }], [], new Date("2026-12-07T13:00:00Z"), 1, times)).toEqual([]);
+  });
+});
+
+describe("swap two people's shifts for one date (supervisor portal 3.3)", () => {
+  const mon = "2026-12-07";
+  it("each takes the other's shift; someone taking over a day off gets whole-day leave", () => {
+    expect(swapPlan(["MORNING"], ["NIGHT"])).toEqual({ ok: true, forA: [{ kind: "CHANGE", shift: "NIGHT" }], forB: [{ kind: "CHANGE", shift: "MORNING" }] });
+    expect(swapPlan(["EVENING"], [])).toEqual({ ok: true, forA: [{ kind: "LEAVE" }], forB: [{ kind: "CHANGE", shift: "EVENING" }] });
+  });
+  it("refuses a swap that changes nothing", () => {
+    expect(swapPlan([], []).ok).toBe(false);
+    expect(swapPlan(["MORNING"], ["MORNING"]).ok).toBe(false);
+  });
+  it("after the swap, the rota gives each person the other's shift on that date only", () => {
+    const a = [{ shift: "MORNING", weekdays: [1], validFrom: "2026-11-30" }];
+    const b = [{ shift: "NIGHT", weekdays: [1], validFrom: "2026-11-30" }];
+    expect(shiftsOn(a, [], mon)).toEqual(["MORNING"]);
+    const plan = swapPlan(shiftsOn(a, [], mon), shiftsOn(b, [], mon));
+    if (!plan.ok) throw new Error("expected a swap");
+    const asExceptions = (items: typeof plan.forA) => items.map((i) => ({ date: mon, kind: i.kind, shift: i.kind === "CHANGE" ? i.shift : null }));
+    expect(shiftsOn(a, asExceptions(plan.forA), mon)).toEqual(["NIGHT"]);
+    expect(shiftsOn(b, asExceptions(plan.forB), mon)).toEqual(["MORNING"]);
+    expect(shiftsOn(a, asExceptions(plan.forA), "2026-12-14")).toEqual(["MORNING"]);
   });
 });

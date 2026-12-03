@@ -518,7 +518,8 @@
         "LEAVE": "Leave",
         "CHANGE": "Different shift",
         "EXTRA": "Extra shift",
-        "EXTENSION": "Extension"
+        "EXTENSION": "Extension",
+        "SWAP": "Swap with someone"
       },
       "shift": "Shift",
       "wholeDay": "Whole day",
@@ -567,7 +568,10 @@
         "invalid": "Check the name and times: a shift lasts 1 to 16 hours, the name must be new, and one shift type must stay active.",
         "empty": "No shift types yet.",
         "failed": "That did not work. Please try again."
-      }
+      },
+      "swapWith": "Swap with",
+      "swapped": "Shifts swapped for {date}.",
+      "swapFailed": "That swap is not possible: both people need the same role, at least one must work that day, and neither may already have leave or a change on that date."
     },
     "assign": {
       "rules": {

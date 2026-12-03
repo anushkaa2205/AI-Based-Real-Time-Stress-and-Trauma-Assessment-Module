@@ -3,7 +3,7 @@
  * rota; staff see and extend their own shift. Times come from the pure helpers in `times.ts`.
  * Audit entries carry ids, kinds and numbers only: never a reason text, never case text (rule 9).
  */
-import { Types } from "mongoose";
+import mongoose, { Types } from "mongoose";
 import type { MyShiftDto, ShiftStaffItem, ShiftWindowDto, ExceptionCreate } from "@/contracts/shifts";
 import { VICTIM_LANGS } from "@/contracts/interaction";
 import { record } from "@/core/audit/record";
@@ -14,6 +14,7 @@ import { ApiError } from "@/lib/problem";
 import { SHIFT_ROLES, ShiftException, ShiftPattern, User, type Role, type Shift, type ShiftExceptionKind } from "@/models";
 import {
   MAX_EXTRA_SHIFT_MIN,
+  SHIFT_TIMES,
   addDays,
   canExtend,
   coverageEnd,
@@ -26,6 +27,7 @@ import {
   windowsFor,
   type ShiftExceptionInput,
   type ShiftPatternInput,
+  type ShiftTimes,
   type ShiftWindow,
 } from "./times";
 
@@ -293,6 +295,58 @@ export async function deleteException(supervisorId: string, id: string): Promise
   const doc = await ShiftException.findByIdAndDelete(id).lean();
   if (!doc) throw new ApiError("NOT_FOUND");
   await record({ actorType: "USER", actorId: supervisorId, action: "shift.exception.delete", entityType: "user", entityId: String(doc.userId), metadata: { exceptionId: id, kind: doc.kind, date: doc.date } });
+}
+
+// ---- Supervisor portal 3.3: swap two people's shifts for one date ---------------------------------
+
+export type SwapItem = { kind: "CHANGE"; shift: Shift } | { kind: "LEAVE" };
+
+/** Pure: the shifts someone works on a date, from their patterns and changes (extra shifts left out). */
+export function shiftsOn(patterns: readonly ShiftPatternInput[], exceptions: readonly ShiftExceptionInput[], date: string, times: ShiftTimes = SHIFT_TIMES): Shift[] {
+  const noon = new Date(indiaMidnight(date).getTime() + 12 * 3_600_000);
+  return [...new Set(windowsFor(patterns, exceptions, noon, 0, times).filter((w) => w.date === date && w.shift !== "EXTRA").map((w) => w.shift as Shift))];
+}
+
+/**
+ * Pure: each person takes the other's shifts that day. Someone who takes over a day off gets whole-day leave.
+ * Stored as ordinary single-day changes, so duty, allocation and coverage need no new rule.
+ */
+export function swapPlan(a: readonly Shift[], b: readonly Shift[]): { ok: true; forA: SwapItem[]; forB: SwapItem[] } | { ok: false; detail: string } {
+  if (!a.length && !b.length) return { ok: false, detail: "Neither person has a shift that day" };
+  if (a.length === b.length && a.every((s) => b.includes(s))) return { ok: false, detail: "They already work the same shifts that day" };
+  const take = (other: readonly Shift[]): SwapItem[] => (other.length ? other.map((shift) => ({ kind: "CHANGE" as const, shift })) : [{ kind: "LEAVE" as const }]);
+  return { ok: true, forA: take(b), forB: take(a) };
+}
+
+export async function swapShifts(supervisorId: string, body: { userA: string; userB: string; date: string; reason: string }): Promise<{ forA: SwapItem[]; forB: SwapItem[] }> {
+  if (body.userA === body.userB) throw new ApiError("VALIDATION_FAILED", "Choose two different people");
+  const [a, b] = await Promise.all([shiftWorker(body.userA), shiftWorker(body.userB)]);
+  if (a.role !== b.role) throw new ApiError("VALIDATION_FAILED", "Shifts can only be swapped between people with the same role");
+  const ids = [new Types.ObjectId(body.userA), new Types.ObjectId(body.userB)] as const;
+  const times = await shiftTimes();
+  const [patterns, exceptions] = await Promise.all([
+    ShiftPattern.find({ userId: { $in: ids } }).lean(),
+    ShiftException.find({ userId: { $in: ids }, date: { $gte: addDays(body.date, -1), $lte: body.date } }).lean(),
+  ]);
+  if (exceptions.some((e) => e.date === body.date && (e.kind === "CHANGE" || e.kind === "LEAVE"))) {
+    throw new ApiError("SHIFT_CONFLICT", "Remove the leave or change already on that date first");
+  }
+  const of = (id: Types.ObjectId) =>
+    shiftsOn(toPatternInputs(patterns.filter((p) => String(p.userId) === String(id))), toExceptionInputs(exceptions.filter((e) => String(e.userId) === String(id))), body.date, times);
+  const plan = swapPlan(of(ids[0]), of(ids[1]));
+  if (!plan.ok) throw new ApiError("VALIDATION_FAILED", plan.detail);
+  const row = (userId: Types.ObjectId) => (i: SwapItem) => ({ userId, date: body.date, kind: i.kind, shift: i.kind === "CHANGE" ? i.shift : undefined, reason: body.reason, createdById: supervisorId });
+  const docs = [...plan.forA.map(row(ids[0])), ...plan.forB.map(row(ids[1]))];
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      await ShiftException.insertMany(docs, { session });
+    });
+  } finally {
+    await session.endSession();
+  }
+  await record({ actorType: "USER", actorId: supervisorId, action: "shift.swap", entityType: "user", entityId: body.userA, metadata: { otherUserId: body.userB, date: body.date } });
+  return { forA: plan.forA, forB: plan.forB };
 }
 
 // ---- Supervisor: who is planned, and the coverage strip -----------------------------------------

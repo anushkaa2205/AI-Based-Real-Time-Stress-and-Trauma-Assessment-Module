@@ -81,7 +81,7 @@ export function RotaEditor() {
   const [grids, setGrids] = useState<Record<string, WeekGrid>>({});
   const [exceptions, setExceptions] = useState<ExceptionRow[] | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const [kind, setKind] = useState<"LEAVE" | "CHANGE" | "EXTRA">("LEAVE");
+  const [kind, setKind] = useState<"LEAVE" | "CHANGE" | "EXTRA" | "SWAP">("LEAVE");
   // Supervisor portal 3.5: a one-off "let this person go on duty now" (logged).
   const [overrideFor, setOverrideFor] = useState<string | null>(null);
   // Supervisor portal 3.3: shift types come from the server (built-in names while loading).
@@ -155,6 +155,16 @@ export function RotaEditor() {
     const userId = String(f.get("userId") ?? "");
     const date = String(f.get("date") ?? "");
     const shift = String(f.get("shift") ?? "");
+    if (kind === "SWAP") {
+      const form = e.currentTarget;
+      const swap = { userA: userId, userB: String(f.get("otherId") ?? ""), date, reason: String(f.get("reason") ?? "") };
+      const r = await fetch("/api/v1/staff/shifts/swap", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(swap) }).catch(() => null);
+      if (r?.ok) {
+        form.reset();
+        changed(t("swapped", { date }));
+      } else setMsg(r && r.status < 500 ? t("swapFailed") : t("failed"));
+      return;
+    }
     const body =
       kind === "EXTRA"
         ? { kind, userId, date, ...extraWindow(date, String(f.get("start") ?? ""), String(f.get("end") ?? "")), reason: String(f.get("reason") ?? "") }
@@ -305,7 +315,7 @@ export function RotaEditor() {
             <label className="flex flex-col gap-1">
               {t("kind")}
               <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className="field min-h-9 w-auto">
-                {(["LEAVE", "CHANGE", "EXTRA"] as const).map((k) => (
+                {(["LEAVE", "CHANGE", "EXTRA", "SWAP"] as const).map((k) => (
                   <option key={k} value={k}>
                     {t(`kinds.${k}`)}
                   </option>
@@ -316,7 +326,24 @@ export function RotaEditor() {
               {t("date")}
               <input type="date" name="date" required min={today} defaultValue={today} className="field min-h-9 w-auto" />
             </label>
-            {kind !== "EXTRA" ? (
+            {kind === "SWAP" ? (
+              <>
+                <label className="flex flex-col gap-1">
+                  {t("swapWith")}
+                  <select name="otherId" required className="field min-h-9 w-auto" data-testid="swap-with">
+                    {people.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({roles(p.role)})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex min-w-48 flex-1 flex-col gap-1">
+                  {t("reason")}
+                  <input name="reason" required minLength={5} maxLength={200} className="field min-h-9" />
+                </label>
+              </>
+            ) : kind !== "EXTRA" ? (
               <label className="flex flex-col gap-1">
                 {t("shift")}
                 <select name="shift" required={kind === "CHANGE"} className="field min-h-9 w-auto">

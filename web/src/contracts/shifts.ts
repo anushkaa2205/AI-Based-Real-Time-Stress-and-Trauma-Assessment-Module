@@ -136,3 +136,6 @@ export const ShiftTypeCreate = z.object({ name: z.string().trim().min(2).max(40)
 export const ShiftTypePatch = z
   .object({ name: z.string().trim().min(2).max(40).optional(), start: HHMM.optional(), end: HHMM.optional(), isArchived: z.boolean().optional() })
   .refine((b) => Object.keys(b).length > 0, { message: "nothing to change" });
+
+/** POST /shifts/swap (supervisor portal 3.3): two people with the same role swap their shifts for one date. */
+export const SwapRequest = z.object({ userA: ObjectIdStr, userB: ObjectIdStr, date: IndiaDate, reason: Reason });
