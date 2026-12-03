@@ -5,7 +5,7 @@
  * shown once, at creation. Pure helpers plus a hash check that is constant-time.
  */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { API_SCOPES } from "@/models/enums";
+import { API_SCOPES } from "../../models/enums"; // relative, not "@/": e2e helpers import this file and Playwright cannot resolve the alias here
 
 /** indicators:read (task M.5): indicators with their evidence; granted only to systems that need it */
 /** status:read (task N.3): case status and arranged support, for a tracking page in the calling system */

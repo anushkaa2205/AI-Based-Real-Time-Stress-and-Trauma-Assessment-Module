@@ -20,7 +20,7 @@ import { QUEUE_SORT } from "@/core/cases/queue";
 import { caseEventData } from "@/core/pipeline/score";
 import { rotaFor } from "@/core/shifts/service";
 import { indiaDate, indiaMidnight } from "@/core/shifts/times";
-import { SUPERVISORS, queueChannelsFor, userChannel } from "@/lib/realtime/channels";
+import { SUPERVISORS, queueChannelsFor, userChannel, type OutboundEvent } from "@/lib/realtime/channels";
 import { publish } from "@/lib/realtime/publish";
 import { Case, CaseAssignment, Interaction, Job, OPEN_CASE_STATUSES, SHIFT_ROLES, User, type AllocationRule, type AssignmentEndReason, type AssignmentTrigger, type RiskBand } from "@/models";
 import { openCheckAt, shiftEndDecision, shouldReassignUnopened } from "./timeouts";
@@ -354,31 +354,57 @@ export async function checkUnopened(payload: { caseId?: string; counsellorId?: s
 
 /** Takes a case back from its holder into the shared pool (only if they still hold it). Audited. */
 export async function unassignToPool(caseId: string, holder: string, reason: "OFF_DUTY" | "NOT_OPENED" | "MANUAL", now = new Date(), byUserId: string | null = null): Promise<boolean> {
+  return (await unassignManyToPool([caseId], holder, reason, now, byUserId)) === 1;
+}
+
+/**
+ * Takes several cases back from one holder into the pool in ONE transaction (only those they still hold), one audit
+ * entry each, then one publish for all of them. Returns how many were released.
+ */
+export async function unassignManyToPool(caseIds: readonly string[], holder: string, reason: "OFF_DUTY" | "NOT_OPENED" | "MANUAL", now = new Date(), byUserId: string | null = null): Promise<number> {
+  if (!caseIds.length) return 0;
+  const holderId = new Types.ObjectId(holder);
   const session = await mongoose.startSession();
-  let done = false;
+  let released: string[] = [];
   try {
     await session.withTransaction(async () => {
-      const res = await Case.updateOne(
-        { _id: caseId, assignedCounsellorId: new Types.ObjectId(holder) },
-        { $unset: { assignedCounsellorId: "" }, $set: { assignment: { waitingReason: reason } } },
-        { session },
-      );
-      done = res.modifiedCount === 1;
-      if (!done) return;
-      await CaseAssignment.updateMany({ caseId, endedAt: null }, { $set: { endedAt: now, endReason: reason } }, { session });
-      await record(
-        { actorType: byUserId ? "USER" : "SYSTEM", actorId: byUserId ?? "allocation", action: "case.unassign", entityType: "case", entityId: caseId, metadata: { counsellorId: holder, reason } },
-        session,
-      );
+      released = [];
+      const held = await Case.find({ _id: { $in: caseIds.map((id) => new Types.ObjectId(id)) }, assignedCounsellorId: holderId }, { _id: 1 }, { session }).lean();
+      const ids = held.map((c) => c._id);
+      if (!ids.length) return;
+      await Case.updateMany({ _id: { $in: ids }, assignedCounsellorId: holderId }, { $unset: { assignedCounsellorId: "" }, $set: { assignment: { waitingReason: reason } } }, { session });
+      await CaseAssignment.updateMany({ caseId: { $in: ids }, endedAt: null }, { $set: { endedAt: now, endReason: reason } }, { session });
+      for (const id of ids) {
+        await record(
+          { actorType: byUserId ? "USER" : "SYSTEM", actorId: byUserId ?? "allocation", action: "case.unassign", entityType: "case", entityId: String(id), metadata: { counsellorId: holder, reason } },
+          session,
+        );
+      }
+      released = ids.map(String);
     });
   } finally {
     await session.endSession();
   }
-  if (done) {
-    await publishCase(caseId, holder);
-    await tellSupervisorsWaiting(caseId, reason, now);
+  if (released.length) await publishReleased(released, holder, reason, now);
+  return released.length;
+}
+
+/** After commit: `case.updated` to the queues and the previous holder, and (for a staffing gap) one notice each to supervisors. */
+async function publishReleased(caseIds: readonly string[], holder: string, reason: string, now: Date): Promise<void> {
+  try {
+    const cases = await Case.find({ _id: { $in: caseIds.map((id) => new Types.ObjectId(id)) } });
+    const events: OutboundEvent[] = [];
+    for (const c of cases) {
+      const data = caseEventData(c.toObject());
+      for (const channel of [...queueChannelsFor(c.districtId ? String(c.districtId) : null, null), userChannel(holder)]) events.push({ channel, event: "case.updated", data });
+      if (shouldTellSupervisors(reason)) {
+        events.push({ channel: SUPERVISORS, event: "allocation.unassigned", data: { caseId: String(c._id), docketNumber: c.docketNumber, band: (c.currentBand ?? null) as RiskBand | null, reason, at: now.toISOString() } });
+      }
+    }
+    await publish(events);
+  } catch (err) {
+    console.error("[allocation] could not publish released cases:", (err as Error)?.name ?? "unknown");
   }
-  return done;
 }
 
 /**
@@ -394,6 +420,13 @@ export async function releaseUnopened(counsellorId: string, now = new Date()): P
   })
     .select("_id")
     .lean();
+  if (!rows.length) return 0;
+  // Nobody else could take them (no other counsellor on duty): release them all at once, not one try each.
+  const someoneElse = await User.exists({ role: "COUNSELLOR", isActive: true, isOnDuty: true, _id: { $ne: new Types.ObjectId(counsellorId) } });
+  if (!someoneElse) {
+    await unassignManyToPool(rows.map((r) => String(r._id)), counsellorId, "OFF_DUTY", now);
+    return rows.length;
+  }
   for (const r of rows) {
     const id = String(r._id);
     const moved = await allocateCase(id, { trigger: "OFF_DUTY", expectedHolder: counsellorId, endReason: "OFF_DUTY", now });

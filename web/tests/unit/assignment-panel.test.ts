@@ -53,3 +53,15 @@ describe("who may assign", () => {
     expect(AssignRequest.safeParse({}).success).toBe(false);
   });
 });
+
+describe("the decided-by line refreshes live", () => {
+  it("reloads only for this case's case.updated or allocation.unassigned", async () => {
+    const { concernsAssignment } = await import("@/components/staff/assignment-panel");
+    const id = "0123456789abcdef01234567";
+    expect(concernsAssignment({ event: "case.updated", data: { caseId: id } }, id)).toBe(true);
+    expect(concernsAssignment({ event: "allocation.unassigned", data: { caseId: id } }, id)).toBe(true);
+    expect(concernsAssignment({ event: "case.updated", data: { caseId: "fedcba9876543210fedcba98" } }, id)).toBe(false);
+    expect(concernsAssignment({ event: "alert.created", data: { caseId: id } }, id)).toBe(false);
+    expect(concernsAssignment({ event: "case.updated", data: null }, id)).toBe(false);
+  });
+});

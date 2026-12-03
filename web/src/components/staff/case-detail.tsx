@@ -180,7 +180,7 @@ function Timeline({ points }: { points: Assessment[] }) {
   );
 }
 
-export function CaseDetailView({ caseId }: { caseId: string }) {
+export function CaseDetailView({ caseId, assignmentChannels }: { caseId: string; assignmentChannels?: string[] }) {
   const [c, setC] = useState<CaseDetail | null>(null);
   const [timeline, setTimeline] = useState<Assessment[]>([]);
   const [indicators, setIndicators] = useState<Indicator[]>([]);
@@ -320,7 +320,7 @@ export function CaseDetailView({ caseId }: { caseId: string }) {
         <span className="text-sm text-ink-2">{c.assignedTo ? t("assignedTo", { name: c.assignedTo.name }) : t("unassigned")}</span>
       </PageHeader>
       {/* A.8: who holds the case and why; the supervisor's "Assign to" menu. */}
-      <AssignmentPanel caseId={caseId} onChanged={() => void load()} />
+      <AssignmentPanel caseId={caseId} onChanged={() => void load()} liveChannels={assignmentChannels} />
       {msg && (
         <p role="status" data-testid="case-message" className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink-2">
           {msg}
