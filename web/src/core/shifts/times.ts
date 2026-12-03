@@ -237,3 +237,39 @@ export function coverageFor(people: readonly CoveragePerson[], date: string, opt
     return { hour, counsellors: counsellors.length, operators: present.filter((p) => p.role === "OPERATOR").length, supervisors, languages, gaps };
   });
 }
+
+// ---- Supervisor portal 3.3: rota warnings ---------------------------------------------------------
+
+/** Shifts may overlap by the handover; more than that is two shifts at once. */
+export const HANDOVER_MIN = 30;
+/** Less rest than this between two shifts (e.g. night then morning, or two shifts back to back) is flagged. */
+export const MIN_REST_MIN = 8 * 60;
+
+export type RotaWarningKind = "OVERLAP" | "SHORT_REST";
+export interface RotaWarning {
+  kind: RotaWarningKind;
+  /** India date of the later shift */
+  date: string;
+}
+
+/**
+ * Pure: warnings for one person's planned windows, for shifts starting in [from, to). Warnings only: the supervisor
+ * may still save the rota (an agreed double shift is allowed).
+ */
+export function rotaWarnings(windows: readonly ShiftWindow[], from: Date, to: Date): RotaWarning[] {
+  const sorted = [...windows].sort((a, b) => a.start.getTime() - b.start.getTime());
+  const out: RotaWarning[] = [];
+  const seen = new Set<string>();
+  for (let i = 1; i < sorted.length; i++) {
+    const next = sorted[i]!;
+    if (next.start < from || next.start >= to) continue;
+    // Compare with the latest end so far, so a long shift that covers a short one is still seen.
+    const end = Math.max(...sorted.slice(0, i).map((w) => w.end.getTime()));
+    const gapMin = (next.start.getTime() - end) / MIN;
+    const kind: RotaWarningKind | null = gapMin < -HANDOVER_MIN ? "OVERLAP" : gapMin < MIN_REST_MIN ? "SHORT_REST" : null;
+    if (!kind || seen.has(kind + next.date)) continue;
+    seen.add(kind + next.date);
+    out.push({ kind, date: next.date });
+  }
+  return out;
+}

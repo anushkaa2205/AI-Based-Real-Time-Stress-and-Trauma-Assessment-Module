@@ -571,7 +571,9 @@
       },
       "swapWith": "Swap with",
       "swapped": "Shifts swapped for {date}.",
-      "swapFailed": "That swap is not possible: both people need the same role, at least one must work that day, and neither may already have leave or a change on that date."
+      "swapFailed": "That swap is not possible: both people need the same role, at least one must work that day, and neither may already have leave or a change on that date.",
+      "warnOverlap": "Two shifts overlap on {date}",
+      "warnShortRest": "Less than 8 hours' rest before the shift on {date}"
     },
     "assign": {
       "rules": {

@@ -72,6 +72,8 @@ export const ShiftStaffItem = z.object({
   isOnDuty: z.boolean(),
   current: ShiftWindowDto.nullable(),
   hasPattern: z.boolean(),
+  /** supervisor portal 3.3: overlapping shifts or too little rest in the next two weeks */
+  warnings: z.array(z.object({ kind: z.enum(["OVERLAP", "SHORT_REST"]), date: IndiaDate })),
 });
 export type ShiftStaffItem = z.infer<typeof ShiftStaffItem>;
 

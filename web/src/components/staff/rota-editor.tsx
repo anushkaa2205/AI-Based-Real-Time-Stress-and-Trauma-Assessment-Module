@@ -185,6 +185,7 @@ export function RotaEditor() {
   }
 
   const name = (id: string) => people?.find((p) => p.id === id)?.name ?? "–";
+  const dayLabel = (date: string) => indiaMidnight(date).toLocaleDateString(`${locale}-IN`, { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
   const time = (iso: string) => new Date(iso).toLocaleTimeString(`${locale}-IN`, { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
   const describe = (x: ExceptionRow) =>
     x.kind === "EXTRA" && x.start && x.end
@@ -235,6 +236,11 @@ export function RotaEditor() {
                         {roles(p.role)} · {p.languages.join(", ").toUpperCase() || "–"}
                       </span>
                       <span className="block text-xs text-ink-3">{p.hasPattern ? (p.current ? t("onShift") : t("offShift")) : t("noPattern")}</span>
+                      {p.warnings.map((w) => (
+                        <span key={w.kind + w.date} className="mt-1 block text-xs font-medium text-danger" data-testid="rota-warning">
+                          {t(w.kind === "OVERLAP" ? "warnOverlap" : "warnShortRest", { date: dayLabel(w.date) })}
+                        </span>
+                      ))}
                       {p.hasPattern && !p.current && overrideFor !== p.id && (
                         <button type="button" className="mt-1 text-xs underline" onClick={() => setOverrideFor(p.id)} data-testid="override-open">
                           {t("overrideOpen")}

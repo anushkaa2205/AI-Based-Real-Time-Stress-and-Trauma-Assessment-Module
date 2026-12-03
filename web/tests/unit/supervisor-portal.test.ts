@@ -51,7 +51,7 @@ describe("test database setting", () => {
 // ---- Section 5 of the supervisor-portal prompt: the duty check and allocation --------------------
 import { chooseCounsellor, type Candidate } from "@/core/allocation/choose";
 import { checkGoOnDuty, overrideWindow, shiftsOn, swapPlan } from "@/core/shifts/service";
-import { indiaMidnight, SHIFT_TIMES, windowsFor } from "@/core/shifts/times";
+import { indiaMidnight, rotaWarnings, SHIFT_TIMES, windowsFor } from "@/core/shifts/times";
 
 const at = (date: string, hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
@@ -168,5 +168,25 @@ describe("swap two people's shifts for one date (supervisor portal 3.3)", () => 
     expect(shiftsOn(a, asExceptions(plan.forA), mon)).toEqual(["NIGHT"]);
     expect(shiftsOn(b, asExceptions(plan.forB), mon)).toEqual(["MORNING"]);
     expect(shiftsOn(a, asExceptions(plan.forA), "2026-12-14")).toEqual(["MORNING"]);
+  });
+});
+
+describe("rota warnings (supervisor portal 3.3)", () => {
+  const from = new Date("2026-12-06T18:30:00Z"); // Monday 7 Dec, India midnight
+  const to = new Date(from.getTime() + 7 * 86_400_000);
+  const plan = (rows: { shift: string; weekdays: number[] }[]) => windowsFor(rows.map((r) => ({ ...r, validFrom: "2026-11-30" })), [], from, 7);
+  it("night then morning the next day is too little rest", () => {
+    const w = rotaWarnings(plan([{ shift: "NIGHT", weekdays: [1] }, { shift: "MORNING", weekdays: [2] }]), from, to);
+    expect(w).toEqual([{ kind: "SHORT_REST", date: "2026-12-08" }]);
+  });
+  it("a normal week has no warnings; evening then morning (7.5 hours) is flagged too", () => {
+    expect(rotaWarnings(plan([{ shift: "MORNING", weekdays: [1, 2, 3, 4, 5] }]), from, to)).toEqual([]);
+    expect(rotaWarnings(plan([{ shift: "MORNING", weekdays: [1] }, { shift: "EVENING", weekdays: [2] }]), from, to)).toEqual([]);
+    expect(rotaWarnings(plan([{ shift: "EVENING", weekdays: [1] }, { shift: "MORNING", weekdays: [2] }]), from, to)).toEqual([{ kind: "SHORT_REST", date: "2026-12-08" }]);
+  });
+  it("an extra shift inside a planned one is an overlap", () => {
+    const planned = plan([{ shift: "MORNING", weekdays: [1] }]);
+    const extra = { shift: "EXTRA" as const, date: "2026-12-07", start: new Date("2026-12-07T03:30:00Z"), end: new Date("2026-12-07T06:30:00Z"), extendedBy: 0 };
+    expect(rotaWarnings([...planned, extra], from, to)).toEqual([{ kind: "OVERLAP", date: "2026-12-07" }]);
   });
 });

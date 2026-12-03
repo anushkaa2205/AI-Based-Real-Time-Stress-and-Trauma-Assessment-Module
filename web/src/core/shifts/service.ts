@@ -24,6 +24,7 @@ import {
   indiaDate,
   indiaMidnight,
   nextShiftStart,
+  rotaWarnings,
   windowsFor,
   type ShiftExceptionInput,
   type ShiftPatternInput,
@@ -164,7 +165,11 @@ function toExceptionInputs(rows: readonly { date: string; kind: string; shift?: 
 }
 
 /** Each person's windows from the day before `around` to `days` days after, plus whether they have a pattern. */
-export async function rotaFor(userIds: readonly Types.ObjectId[], around: Date, days = LOOKAHEAD_DAYS): Promise<Map<string, { windows: ShiftWindow[]; hasPattern: boolean }>> {
+export async function rotaFor(
+  userIds: readonly Types.ObjectId[],
+  around: Date,
+  days = LOOKAHEAD_DAYS,
+): Promise<Map<string, { windows: ShiftWindow[]; hasPattern: boolean; planned: ShiftWindow[] }>> {
   const from = addDays(indiaDate(around), -1);
   const to = addDays(indiaDate(around), days + 1);
   // Supervisor portal 3.3: the current shift types (edited by supervisors), the same for every caller.
@@ -175,14 +180,16 @@ export async function rotaFor(userIds: readonly Types.ObjectId[], around: Date, 
     // Supervisor portal 3.5: one-off overrides still running or starting soon count as extra windows.
     DutyOverride.find({ userId: { $in: userIds }, validUntil: { $gt: new Date(around.getTime() - 86_400_000) } }).lean(),
   ]);
-  const out = new Map<string, { windows: ShiftWindow[]; hasPattern: boolean }>();
+  const out = new Map<string, { windows: ShiftWindow[]; hasPattern: boolean; planned: ShiftWindow[] }>();
   for (const id of userIds) {
     const key = String(id);
     const p = patterns.filter((x) => String(x.userId) === key);
     const e = exceptions.filter((x) => String(x.userId) === key);
     const o = overrides.filter((x) => String(x.userId) === key).map(overrideWindow);
-    const windows = [...windowsFor(toPatternInputs(p), toExceptionInputs(e), around, days, times), ...o].sort((a, b) => a.start.getTime() - b.start.getTime());
-    out.set(key, { windows, hasPattern: p.length > 0 });
+    const planned = windowsFor(toPatternInputs(p), toExceptionInputs(e), around, days, times);
+    const windows = [...planned, ...o].sort((a, b) => a.start.getTime() - b.start.getTime());
+    // `planned` leaves out one-off duty overrides (supervisor portal 3.3 warnings look at the rota only).
+    out.set(key, { windows, hasPattern: p.length > 0, planned });
   }
   return out;
 }
@@ -357,15 +364,19 @@ async function shiftPeople() {
 
 export async function shiftStaff(now = new Date()): Promise<{ items: ShiftStaffItem[] }> {
   const people = await shiftPeople();
-  const rota = await rotaFor(people.map((p) => p._id), now);
+  // Supervisor portal 3.3: warnings over the next two weeks.
+  const rota = await rotaFor(people.map((p) => p._id), now, WARNING_DAYS);
+  const until = new Date(now.getTime() + WARNING_DAYS * 86_400_000);
   return {
     items: people.map((p) => {
       const r = rota.get(String(p._id))!;
       const cur = currentWindow(r.windows, now);
-      return { id: String(p._id), name: p.name, role: p.role as Role, languages: p.languages ?? [], isOnDuty: p.isOnDuty === true, current: cur ? windowDto(cur) : null, hasPattern: r.hasPattern };
+      return { id: String(p._id), name: p.name, role: p.role as Role, languages: p.languages ?? [], isOnDuty: p.isOnDuty === true, current: cur ? windowDto(cur) : null, hasPattern: r.hasPattern, warnings: rotaWarnings(r.planned, now, until) };
     }),
   };
 }
+
+const WARNING_DAYS = 14;
 
 /** The 24 India-time hours of a date (§2.4). */
 export async function coverage(date: string) {
