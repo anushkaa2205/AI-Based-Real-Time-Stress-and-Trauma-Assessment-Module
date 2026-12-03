@@ -13,6 +13,7 @@ export interface StaffPage {
 }
 
 export const STAFF_PAGES = {
+  dashboard: { href: "/supervisor", label: "Dashboard", roles: rolesFor("supervisor.dashboard") }, // supervisor portal part 4
   operator: { href: "/operator", label: "Operator console", roles: ["OPERATOR", "NHAA_SUPERVISOR"] },
   counsellor: { href: "/counsellor", label: "Case queue", roles: ["COUNSELLOR", "NHAA_SUPERVISOR"] },
   approvals: { href: "/approvals", label: "Approvals", roles: ["COUNSELLOR", "NHAA_SUPERVISOR"] },
@@ -31,7 +32,7 @@ export type StaffPageKey = keyof typeof STAFF_PAGES;
 
 export const ROLE_HOME: Record<Role, StaffPageKey> = {
   OPERATOR: "operator",
-  NHAA_SUPERVISOR: "counsellor",
+  NHAA_SUPERVISOR: "dashboard", // supervisor portal part 4
   COUNSELLOR: "counsellor",
   DISTRICT_OFFICER: "district",
   POLICE_LIAISON: "police",

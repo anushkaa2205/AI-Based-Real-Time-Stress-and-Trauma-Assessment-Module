@@ -32,6 +32,7 @@ const MATRIX: Record<Action, string> = {
   "shift.self": "F F F - - - - - - -",
   "shift.manage": "- F - - - - - - - -",
   "case.assign": "- F - - - - - - - -",
+  "supervisor.dashboard": "- F - - - - - - - -",
   "staff.manage": "- F - - - - - - F -", // staff accounts (2 Dec 2026): counsellor and operator accounts only
   "analytics.read": "- F - C - - C F - -",
   "identity.read": "- F C - - - - - - -",

@@ -5,7 +5,13 @@
 import { describe, expect, it } from "vitest";
 import { wouldLeaveNoSupervisor } from "@/core/admin/users";
 import { can } from "@/core/policies/rbac";
-import { navFor } from "@/lib/staff-nav";
+import fs from "node:fs";
+import path from "node:path";
+import { addNotice, noticeFromEvent } from "@/components/staff/notices";
+import { waitedFor } from "@/components/staff/supervisor-dashboard";
+import { countByBand, gapRanges } from "@/core/supervisor/dashboard";
+import type { CoverageGap } from "@/core/shifts/times";
+import { homeFor, navFor } from "@/lib/staff-nav";
 import { ROLES } from "@/models/enums";
 import { hhmm, keyFromName, mergeTypes, parseHHMM, toTimes } from "@/core/shifts/shift-types";
 
@@ -235,5 +241,51 @@ describe("My shifts (supervisor portal 3.3)", () => {
     const w = windowsFor([{ shift: "MORNING", weekdays: [1, 3], validFrom: "2026-11-30" }], [], now, 7);
     const list = upcomingShifts(w, now, new Date(now.getTime() + 6 * 86_400_000));
     expect(list.map((x) => x.date)).toEqual(["2026-12-07", "2026-12-09"]);
+  });
+});
+
+describe("supervisor dashboard (supervisor portal part 4)", () => {
+  it("only supervisors open the dashboard, and it is their home page", () => {
+    expect(can(u("NHAA_SUPERVISOR"), "supervisor.dashboard")).toBe(true);
+    for (const role of ["COUNSELLOR", "OPERATOR", "POLICE_LIAISON", "DISTRICT_OFFICER"] as const) expect(can(u(role), "supervisor.dashboard"), role).toBe(false);
+    expect(homeFor("NHAA_SUPERVISOR")).toBe("/supervisor");
+  });
+  it("joins rota gap hours with the same gaps into ranges", () => {
+    const few = { kind: "FEW_COUNSELLORS" as const, have: 1, need: 2 };
+    const hour = (h: number, gaps: CoverageGap[]) => ({ hour: h, counsellors: 0, operators: 0, supervisors: 0, languages: {}, gaps });
+    expect(gapRanges([hour(0, [few]), hour(1, [few]), hour(2, []), hour(3, [{ kind: "NO_SUPERVISOR" }]), hour(4, [few])])).toEqual([
+      { from: 0, to: 1, gaps: [few] },
+      { from: 3, to: 3, gaps: [{ kind: "NO_SUPERVISOR" }] },
+      { from: 4, to: 4, gaps: [few] },
+    ]);
+  });
+  it("counts waiting cases by band; not assessed counts as none", () => {
+    expect(countByBand(["CRITICAL", "CRITICAL", "LOW", null, undefined])).toEqual({ CRITICAL: 2, HIGH: 0, MODERATE: 0, LOW: 1, none: 2 });
+  });
+  it("shows how long something waited in the largest whole unit", () => {
+    const now = new Date("2026-12-07T12:00:00Z");
+    expect(waitedFor("2026-12-07T11:35:00Z", now)).toEqual({ unit: "minutes", n: 25 });
+    expect(waitedFor("2026-12-07T02:00:00Z", now)).toEqual({ unit: "hours", n: 10 });
+    expect(waitedFor("2026-12-04T12:00:00Z", now)).toEqual({ unit: "days", n: 3 });
+  });
+});
+
+describe("notification bell (supervisor portal part 4)", () => {
+  it("turns supervisor events into updates and ignores others", () => {
+    expect(noticeFromEvent("staff.shiftEnded", { userId: "u1", name: "Asha", role: "COUNSELLOR", openCases: 2, at: "t" })).toEqual({ kind: "SHIFT_ENDED", userId: "u1", name: "Asha", openCases: 2, at: "t" });
+    expect(noticeFromEvent("allocation.unassigned", { caseId: "c1", docketNumber: "D-1", band: "HIGH", reason: "ALL_AT_LIMIT", at: "t" })).toMatchObject({ kind: "WAITING", caseId: "c1" });
+    expect(noticeFromEvent("case.updated", { caseId: "c1" })).toBeNull();
+  });
+  it("keeps one update per case or person, newest first", () => {
+    const a = noticeFromEvent("staff.offDutyWithCases", { userId: "u1", name: "Asha", openCases: 3, at: "1" })!;
+    const b = noticeFromEvent("allocation.unassigned", { caseId: "c1", docketNumber: "D-1", band: null, reason: "OFF_DUTY", at: "2" })!;
+    const a2 = { ...a, openCases: 1, at: "3" };
+    expect(addNotice(addNotice(addNotice([], a), b), a2)).toEqual([a2, b]);
+  });
+  it("no sound is left in the staff pages", () => {
+    const dir = path.join(process.cwd(), "src");
+    const files = (fs.readdirSync(dir, { recursive: true }) as string[]).filter((f) => /\.(ts|tsx)$/.test(f) && !f.includes("audio"));
+    const noisy = files.filter((f) => /AudioContext|new Audio\(|createOscillator/.test(fs.readFileSync(path.join(dir, f), "utf8")));
+    expect(noisy).toEqual([]);
   });
 });

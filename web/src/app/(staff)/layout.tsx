@@ -1,6 +1,6 @@
 /**
  * Staff shell (task 1.11, restyled in N.10): dark sidebar with the wordmark, role and icon navigation;
- * live alert banner and real time (tasks 5.1, 5.6). Phase P (task P.8): labels in the site language and
+ * notification bell (alerts and live updates; supervisor portal part 4, replacing the banner of task 5.6) and real time (task 5.1). Phase P (task P.8): labels in the site language and
  * the language switcher in the top bar (FR-LANG-07).
  */
 import Link from "next/link";
@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { Wordmark } from "@/components/public/wordmark";
-import { AlertBanner } from "@/components/staff/alert-banner";
+import { NotificationBell } from "@/components/staff/notification-bell";
 import { RealtimeProvider, type RealtimeConfig } from "@/components/realtime/realtime-provider";
 import { access } from "@/core/policies/rbac";
 import { env } from "@/lib/env";
@@ -19,7 +19,6 @@ import { SHIFT_ROLES } from "@/models/enums";
 import { DutyToggle } from "./duty-toggle";
 import { SignOutButton } from "./sign-out-button";
 import { StaffNavLinks } from "./staff-nav-links";
-import { WaitingNotice } from "@/components/staff/waiting-notice"; // AL-D9
 
 export default async function StaffLayout({ children }: { children: React.ReactNode }) {
   const user = await currentStaff();
@@ -80,11 +79,16 @@ export default async function StaffLayout({ children }: { children: React.ReactN
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center justify-end gap-2 border-b border-line bg-surface px-4 py-2 md:px-8" data-testid="staff-topbar">
+            {(showAlerts || user.role === "NHAA_SUPERVISOR") && (
+              <NotificationBell
+                alertChannels={alertChannels}
+                noticeChannels={user.role === "NHAA_SUPERVISOR" ? [SUPERVISORS] : []}
+                showAlerts={showAlerts}
+                caseHref={canOpen(user.role, "counsellor") ? "/counsellor/case" : null}
+              />
+            )}
             <LanguageSwitcher />
           </div>
-          {showAlerts && <AlertBanner channels={alertChannels} caseHref={canOpen(user.role, "counsellor") ? "/counsellor/case" : null} />}
-          {/* AL-D9: supervisors are told at once when a case is left waiting with no counsellor. */}
-          {user.role === "NHAA_SUPERVISOR" && <WaitingNotice caseHref={canOpen(user.role, "counsellor") ? "/counsellor/case" : null} />}
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 md:px-8 md:py-7">{children}</main>
         </div>
       </div>

@@ -2,7 +2,7 @@
  * AL-D9 (hasini_allocation.md §3.6): supervisors are told when a case is left waiting with no counsellor.
  */
 import { describe, expect, it } from "vitest";
-import { WAITING_SHOWN, addWaiting, type WaitingItem } from "@/components/staff/waiting-notice";
+import { WAITING_SHOWN, addWaiting, type WaitingItem } from "@/components/staff/notices";
 import { shouldTellSupervisors } from "@/core/allocation/service";
 import { SUPERVISORS, parseChannel } from "@/lib/realtime/channels";
 import bn from "../../messages/bn.json";
