@@ -470,7 +470,7 @@
       "cancel": "Cancel",
       "extended": "Your shift now ends at {time}.",
       "ended": "Your shift has ended",
-      "endedHint": "Finish what you are doing; you will be switched off duty.",
+      "endedHint": "Finish what you are doing. You will get no new cases until your next shift.",
       "offShift": "You're not scheduled for a shift right now. Contact your supervisor.",
       "failed": "That did not work. Please try again."
     },
@@ -541,7 +541,33 @@
       "overrideGrant": "Allow",
       "overrideDone": "{name} may go on duty now.",
       "overrideReason": "Give a reason of at least 5 characters.",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "types": {
+        "title": "Shift types",
+        "hint": "Times are India time. An end time earlier than the start means the shift ends the next day. Archived shift types cannot be given to anyone new; rotas that already use them keep working.",
+        "name": "Name",
+        "start": "Starts",
+        "end": "Ends",
+        "status": "Status",
+        "overnight": "ends next day",
+        "builtIn": "built-in",
+        "active": "Active",
+        "archived": "Archived",
+        "edit": "Edit",
+        "save": "Save",
+        "cancel": "Cancel",
+        "archive": "Archive",
+        "restore": "Restore",
+        "addTitle": "Add a shift type",
+        "add": "Add shift type",
+        "added": "Shift type added.",
+        "saved": "Shift type saved.",
+        "archivedDone": "Shift type archived.",
+        "restored": "Shift type restored.",
+        "invalid": "Check the name and times: a shift lasts 1 to 16 hours, the name must be new, and one shift type must stay active.",
+        "empty": "No shift types yet.",
+        "failed": "That did not work. Please try again."
+      }
     },
     "assign": {
       "rules": {

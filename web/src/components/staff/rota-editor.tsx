@@ -11,6 +11,8 @@ import type { ShiftStaffItem } from "@/contracts/shifts";
 import { addDays, indiaDate, indiaMidnight } from "@/core/shifts/times";
 import { SHIFTS, type Shift } from "@/models/enums";
 import { ROTA_CHANGED } from "./coverage-strip";
+import { forgetShiftTypes, shiftLabel, useShiftTypes } from "./shift-label";
+import { SHIFT_TYPES_CHANGED } from "./shift-types-editor";
 import { EmptyState, TableSkeleton } from "./page-header";
 
 /** Monday first, as staff read a week; values are JS weekdays (0 = Sunday). */
@@ -35,7 +37,14 @@ export function gridFromPatterns(patterns: readonly PatternRow[], today: string)
 
 /** Pure: the grid as patterns, one per shift used, starting `validFrom`. An empty grid = no schedule. */
 export function patternsFromGrid(grid: WeekGrid, validFrom: string): { shift: Shift; weekdays: number[]; validFrom: string }[] {
-  return SHIFTS.map((shift) => ({ shift, weekdays: WEEK.filter((d) => grid[d] === shift).sort(), validFrom })).filter((p) => p.weekdays.length > 0);
+  // Built-in types first (in their usual order), then added ones by key (supervisor portal 3.3).
+  const used = [...new Set(WEEK.map((d) => grid[d]).filter((s): s is Shift => !!s))];
+  const order = (s: Shift) => {
+    const i = (SHIFTS as readonly string[]).indexOf(s);
+    return i < 0 ? SHIFTS.length : i;
+  };
+  used.sort((a, b) => order(a) - order(b) || (a < b ? -1 : 1));
+  return used.map((shift) => ({ shift, weekdays: WEEK.filter((d) => grid[d] === shift).sort(), validFrom }));
 }
 
 /** Pure: an extra shift given as India date + "HH:MM" times; an end at or before the start is the next day. */
@@ -75,6 +84,19 @@ export function RotaEditor() {
   const [kind, setKind] = useState<"LEAVE" | "CHANGE" | "EXTRA">("LEAVE");
   // Supervisor portal 3.5: a one-off "let this person go on duty now" (logged).
   const [overrideFor, setOverrideFor] = useState<string | null>(null);
+  // Supervisor portal 3.3: shift types come from the server (built-in names while loading).
+  const [typesVersion, setTypesVersion] = useState(0);
+  const types = useShiftTypes(true, typesVersion);
+  const label = (k: string) => shiftLabel(k, types, (key) => sh(`names.${key}`));
+  const usable: Shift[] = types ? types.filter((x) => !x.isArchived).map((x) => x.key) : [...SHIFTS];
+  useEffect(() => {
+    const reload = () => {
+      forgetShiftTypes();
+      setTypesVersion((v) => v + 1);
+    };
+    window.addEventListener(SHIFT_TYPES_CHANGED, reload);
+    return () => window.removeEventListener(SHIFT_TYPES_CHANGED, reload);
+  }, []);
   const today = indiaDate(new Date());
 
   const load = useCallback(async () => {
@@ -158,9 +180,9 @@ export function RotaEditor() {
     x.kind === "EXTRA" && x.start && x.end
       ? `${time(x.start)}–${time(x.end)}`
       : x.kind === "EXTENSION"
-        ? `${x.shift ? sh(`names.${x.shift}`) : ""} ${t("extendedBy", { minutes: x.minutes ?? 0 })}`
+        ? `${x.shift ? label(x.shift) : ""} ${t("extendedBy", { minutes: x.minutes ?? 0 })}`
         : x.shift
-          ? sh(`names.${x.shift}`)
+          ? label(x.shift)
           : t("wholeDay");
 
   return (
@@ -244,9 +266,10 @@ export function RotaEditor() {
                           className="field min-h-9 w-auto text-xs"
                         >
                           <option value="">{t("off")}</option>
-                          {SHIFTS.map((s) => (
+                          {/* an archived type stays listed where it is already used */}
+                          {[...usable, ...(grids[p.id]?.[d] && !usable.includes(grids[p.id]![d] as Shift) ? [grids[p.id]![d] as Shift] : [])].map((s) => (
                             <option key={s} value={s}>
-                              {sh(`names.${s}`)}
+                              {label(s)}
                             </option>
                           ))}
                         </select>
@@ -298,9 +321,9 @@ export function RotaEditor() {
                 {t("shift")}
                 <select name="shift" required={kind === "CHANGE"} className="field min-h-9 w-auto">
                   {kind === "LEAVE" && <option value="">{t("wholeDay")}</option>}
-                  {SHIFTS.map((s) => (
+                  {usable.map((s) => (
                     <option key={s} value={s}>
-                      {sh(`names.${s}`)}
+                      {label(s)}
                     </option>
                   ))}
                 </select>

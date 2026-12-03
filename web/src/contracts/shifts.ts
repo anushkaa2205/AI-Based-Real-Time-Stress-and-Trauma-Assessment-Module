@@ -3,11 +3,12 @@
  * Times are ISO instants; dates are India dates "YYYY-MM-DD"; reasons are staff wording, never case text.
  */
 import { z } from "zod";
-import { SHIFTS } from "@/models/enums";
+import { SHIFT_KEY_PATTERN } from "@/models/enums";
 import { ObjectIdStr, Role } from "./common";
 
 export const IndiaDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date YYYY-MM-DD");
-export const Shift = z.enum(SHIFTS);
+/** A shift type key (supervisor portal 3.3: built-in or added by a supervisor; checked against the shift types on write). */
+export const Shift = z.string().regex(SHIFT_KEY_PATTERN, "unknown shift");
 const Reason = z.string().trim().min(5, "give a reason of at least 5 characters").max(200);
 
 export const ShiftWindowDto = z.object({
@@ -128,3 +129,10 @@ export const DutyOverrideRequest = z.object({
   minutes: z.number().int().min(15).max(720).default(240),
   reason: Reason,
 });
+
+/** Shift types (supervisor portal 3.3). Times are "HH:MM" India time; an end at or before the start is the next day. */
+const HHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "use HH:MM (24-hour)");
+export const ShiftTypeCreate = z.object({ name: z.string().trim().min(2).max(40), start: HHMM, end: HHMM });
+export const ShiftTypePatch = z
+  .object({ name: z.string().trim().min(2).max(40).optional(), start: HHMM.optional(), end: HHMM.optional(), isArchived: z.boolean().optional() })
+  .refine((b) => Object.keys(b).length > 0, { message: "nothing to change" });

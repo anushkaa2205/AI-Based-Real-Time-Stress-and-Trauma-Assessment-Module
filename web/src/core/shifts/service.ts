@@ -8,6 +8,7 @@ import type { MyShiftDto, ShiftStaffItem, ShiftWindowDto, ExceptionCreate } from
 import { VICTIM_LANGS } from "@/contracts/interaction";
 import { record } from "@/core/audit/record";
 import { DutyOverride } from "@/models/duty-override";
+import { assertUsableShift, shiftTimes } from "./shift-types";
 import { activeConfig } from "@/core/scoring/activeConfig";
 import { ApiError } from "@/lib/problem";
 import { SHIFT_ROLES, ShiftException, ShiftPattern, User, type Role, type Shift, type ShiftExceptionKind } from "@/models";
@@ -164,6 +165,8 @@ function toExceptionInputs(rows: readonly { date: string; kind: string; shift?: 
 export async function rotaFor(userIds: readonly Types.ObjectId[], around: Date, days = LOOKAHEAD_DAYS): Promise<Map<string, { windows: ShiftWindow[]; hasPattern: boolean }>> {
   const from = addDays(indiaDate(around), -1);
   const to = addDays(indiaDate(around), days + 1);
+  // Supervisor portal 3.3: the current shift types (edited by supervisors), the same for every caller.
+  const times = await shiftTimes();
   const [patterns, exceptions, overrides] = await Promise.all([
     ShiftPattern.find({ userId: { $in: userIds } }).lean(),
     ShiftException.find({ userId: { $in: userIds }, date: { $gte: from, $lte: to } }).lean(),
@@ -176,7 +179,7 @@ export async function rotaFor(userIds: readonly Types.ObjectId[], around: Date, 
     const p = patterns.filter((x) => String(x.userId) === key);
     const e = exceptions.filter((x) => String(x.userId) === key);
     const o = overrides.filter((x) => String(x.userId) === key).map(overrideWindow);
-    const windows = [...windowsFor(toPatternInputs(p), toExceptionInputs(e), around, days), ...o].sort((a, b) => a.start.getTime() - b.start.getTime());
+    const windows = [...windowsFor(toPatternInputs(p), toExceptionInputs(e), around, days, times), ...o].sort((a, b) => a.start.getTime() - b.start.getTime());
     out.set(key, { windows, hasPattern: p.length > 0 });
   }
   return out;
@@ -225,6 +228,9 @@ export async function listPatterns(userId?: string) {
 export async function putPatterns(supervisorId: string, userId: string, patterns: readonly { shift: Shift; weekdays: number[]; validFrom: string; validTo?: string | null }[]) {
   await shiftWorker(userId);
   const uid = new Types.ObjectId(userId);
+  // An archived shift type cannot be given to anyone new; someone who already has it may keep it.
+  const had = new Set((await ShiftPattern.find({ userId: uid }).select("shift").lean()).map((p) => p.shift));
+  for (const p of patterns) if (!had.has(p.shift)) await assertUsableShift(p.shift);
   await ShiftPattern.deleteMany({ userId: uid });
   if (patterns.length) {
     await ShiftPattern.insertMany(
@@ -254,6 +260,7 @@ export async function listExceptions(q: { from: string; to: string; userId?: str
 
 export async function createException(supervisorId: string, body: ExceptionCreate) {
   await shiftWorker(body.userId);
+  if ("shift" in body && body.shift) await assertUsableShift(body.shift);
   const start = body.kind === "EXTRA" ? new Date(body.start) : null;
   const end = body.kind === "EXTRA" ? new Date(body.end) : null;
   const existing = (await ShiftException.find({ userId: body.userId, date: { $gte: addDays(body.date, -1), $lte: addDays(body.date, 1) } }).lean()) as Lean<ExistingException>[];

@@ -9,6 +9,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { MyShiftDto } from "@/contracts/shifts";
+import { shiftLabel, useShiftTypes } from "@/components/staff/shift-label";
 
 const REFRESH_MS = 60_000;
 
@@ -33,6 +34,8 @@ export function DutyToggle({ initial }: { initial: boolean }) {
   const [extending, setExtending] = useState(false);
   const t = useTranslations("staff.shell");
   const s = useTranslations("staff.shift");
+  // Supervisor portal 3.3: a renamed or added shift shows the name the supervisor gave it.
+  const types = useShiftTypes(!!shift?.current && shift.current.shift !== "EXTRA");
 
   const loadShift = useCallback(async () => {
     const res = await fetch("/api/v1/staff/me/shift", { cache: "no-store" }).catch(() => null);
@@ -90,7 +93,7 @@ export function DutyToggle({ initial }: { initial: boolean }) {
   }
 
   let line: string | null = null;
-  if (shift?.current && shift.coverEnd) line = shift.windDown ? s("windDown", { time: clock(shift.coverEnd, locale) }) : s("current", { shift: s(`names.${shift.current.shift}`), time: clock(shift.coverEnd, locale) });
+  if (shift?.current && shift.coverEnd) line = shift.windDown ? s("windDown", { time: clock(shift.coverEnd, locale) }) : s("current", { shift: shiftLabel(shift.current.shift, types, (k) => s(`names.${k}`)), time: clock(shift.coverEnd, locale) });
   else if (shift?.enforced && !onDuty) line = shift.next ? s("next", { when: when(shift.next, locale) }) : s("noShift");
 
   return (

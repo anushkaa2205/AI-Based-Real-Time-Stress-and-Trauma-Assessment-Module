@@ -79,7 +79,9 @@ describe("contracts", () => {
     expect(PutPatternsRequest.safeParse({ patterns: [{ shift: "MORNING", weekdays: [1, 2], validFrom: MON }] }).success).toBe(true);
     expect(PutPatternsRequest.safeParse({ patterns: [{ shift: "MORNING", weekdays: [7], validFrom: MON }] }).success).toBe(false);
     expect(PutPatternsRequest.safeParse({ patterns: [{ shift: "MORNING", weekdays: [1], validFrom: TUE, validTo: MON }] }).success).toBe(false);
-    expect(PutPatternsRequest.safeParse({ patterns: [{ shift: "LUNCH", weekdays: [1], validFrom: MON }] }).success).toBe(false);
+    // Supervisor portal 3.3: any well-formed key passes the contract; the service checks it against the shift types.
+    expect(PutPatternsRequest.safeParse({ patterns: [{ shift: "LATE_EVENING", weekdays: [1], validFrom: MON }] }).success).toBe(true);
+    expect(PutPatternsRequest.safeParse({ patterns: [{ shift: "lunch", weekdays: [1], validFrom: MON }] }).success).toBe(false);
   });
   it("exceptions: a supervisor cannot create an EXTENSION; an extra shift needs times and a reason", () => {
     const userId = "6aff27710542c5ad231f3e07";

@@ -5,7 +5,7 @@
  */
 import { Schema } from "mongoose";
 import { getModel, ObjectId, base } from "./_shared";
-import { SHIFT_EXCEPTION_KINDS, SHIFTS } from "./enums";
+import { SHIFT_EXCEPTION_KINDS, SHIFT_KEY_PATTERN } from "./enums";
 
 const ShiftExceptionSchema = new Schema(
   {
@@ -13,7 +13,7 @@ const ShiftExceptionSchema = new Schema(
     /** India date "YYYY-MM-DD" (for a night shift: the date it starts) */
     date: { type: String, required: true },
     kind: { type: String, enum: SHIFT_EXCEPTION_KINDS, required: true },
-    shift: { type: String, enum: SHIFTS },
+    shift: { type: String, match: SHIFT_KEY_PATTERN }, // a shift type key (supervisor portal 3.3)
     start: Date,
     end: Date,
     minutes: Number,

@@ -7,6 +7,7 @@ import { wouldLeaveNoSupervisor } from "@/core/admin/users";
 import { can } from "@/core/policies/rbac";
 import { navFor } from "@/lib/staff-nav";
 import { ROLES } from "@/models/enums";
+import { hhmm, keyFromName, mergeTypes, parseHHMM, toTimes } from "@/core/shifts/shift-types";
 
 const u = (role: (typeof ROLES)[number]) => ({ id: "u", role, districtId: null, stateId: null });
 
@@ -50,7 +51,7 @@ describe("test database setting", () => {
 // ---- Section 5 of the supervisor-portal prompt: the duty check and allocation --------------------
 import { chooseCounsellor, type Candidate } from "@/core/allocation/choose";
 import { checkGoOnDuty, overrideWindow } from "@/core/shifts/service";
-import { indiaMidnight, windowsFor } from "@/core/shifts/times";
+import { indiaMidnight, SHIFT_TIMES, windowsFor } from "@/core/shifts/times";
 
 const at = (date: string, hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
@@ -104,5 +105,45 @@ describe("allocation skips counsellors who are off shift (prompt section 5)", ()
     const facts = { caseId: "c", language: "en", band: "LOW" as const, districtId: null, previousCounsellorId: null, excludeCounsellorIds: [] };
     expect(chooseCounsellor(facts, [off, on], now, () => 0).counsellorId).toBe("on");
     expect(chooseCounsellor(facts, [off], now, () => 0)).toMatchObject({ counsellorId: null });
+  });
+});
+
+describe("shift types (supervisor portal 3.3)", () => {
+  it("reads HH:MM times; an end at or before the start is the next day; 1 to 16 hours", () => {
+    expect(parseHHMM("06:00")).toBe(360);
+    expect(parseHHMM("24:00")).toBeNull();
+    expect(toTimes("09:00", "17:30")).toEqual({ startMin: 540, endMin: 1050 });
+    expect(toTimes("22:00", "06:30")).toEqual({ startMin: 1320, endMin: 1830 });
+    expect(() => toTimes("09:00", "09:30")).toThrow();
+    expect(() => toTimes("06:00", "23:00")).toThrow();
+    expect(hhmm(1830)).toBe("06:30");
+  });
+  it("makes a key from a name", () => {
+    expect(keyFromName("Late evening")).toBe("LATE_EVENING");
+    expect(keyFromName(" 2nd night ")).toBe("S_2ND_NIGHT");
+    expect(() => keyFromName("!!")).toThrow();
+  });
+  it("built-in defaults apply until edited; saved edits and new types are merged; archived types sort last but keep their times", () => {
+    const plain = mergeTypes([]);
+    expect(plain.times).toEqual(SHIFT_TIMES);
+    expect(plain.list.map((t) => t.key)).toEqual(["MORNING", "EVENING", "NIGHT"]);
+    const { times, list } = mergeTypes([
+      { key: "MORNING", label: "Early", startMin: 420, endMin: 930, isArchived: true },
+      { key: "LATE", label: "Late", startMin: 1080, endMin: 1560 },
+    ]);
+    expect(times.MORNING).toEqual({ startMin: 420, endMin: 930 });
+    expect(times.LATE).toEqual({ startMin: 1080, endMin: 1560 });
+    expect(list.map((t) => t.key)).toEqual(["EVENING", "LATE", "NIGHT", "MORNING"]);
+    expect(list.find((t) => t.key === "LATE")).toMatchObject({ name: "Late", start: "18:00", end: "02:00", crossesMidnight: true, builtIn: false });
+    expect(list.find((t) => t.key === "EVENING")!.name).toBeNull();
+  });
+  it("the rota uses the current times, including an overnight custom shift", () => {
+    const times = { ...SHIFT_TIMES, LATE: { startMin: 1080, endMin: 1560 } };
+    const mon = "2026-12-07";
+    const w = windowsFor([{ shift: "LATE", weekdays: [1], validFrom: mon }], [], new Date("2026-12-07T13:00:00Z"), 1, times);
+    const late = w.find((x) => x.start.toISOString() === "2026-12-07T12:30:00.000Z");
+    expect(late?.end.toISOString()).toBe("2026-12-07T20:30:00.000Z");
+    // An unknown key (a type that no longer exists) is skipped rather than breaking the rota.
+    expect(windowsFor([{ shift: "GONE", weekdays: [1], validFrom: mon }], [], new Date("2026-12-07T13:00:00Z"), 1, times)).toEqual([]);
   });
 });

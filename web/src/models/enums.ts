@@ -92,8 +92,12 @@ export type IndicatorStatus = (typeof INDICATOR_STATUSES)[number];
 
 
 // Staff shifts (hasini_allocation.md §2, task A.1, FR-CASE-02). India time; the night shift belongs to the date it starts.
+/** The built-in shift types (supervisor portal 3.3: a supervisor can retime, rename, archive and add more). */
 export const SHIFTS = ["MORNING", "EVENING", "NIGHT"] as const;
-export type Shift = (typeof SHIFTS)[number];
+export type BuiltInShift = (typeof SHIFTS)[number];
+/** A shift type's key: a built-in one or one a supervisor added (upper case, e.g. "LATE_EVENING"). */
+export type Shift = string;
+export const SHIFT_KEY_PATTERN = /^[A-Z][A-Z0-9_]{1,23}$/;
 /** One-off rota changes: LEAVE (no shift), CHANGE (another shift), EXTRA (supervisor-added window), EXTENSION (+30/+60 min, once per shift). */
 export const SHIFT_EXCEPTION_KINDS = ["LEAVE", "CHANGE", "EXTRA", "EXTENSION"] as const;
 export type ShiftExceptionKind = (typeof SHIFT_EXCEPTION_KINDS)[number];

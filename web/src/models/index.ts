@@ -21,6 +21,7 @@ import { Referral } from "./referral";
 import { ScoringConfig } from "./scoring-config";
 import { ShiftException } from "./shift-exception";
 import { ShiftPattern } from "./shift-pattern";
+import { ShiftType } from "./shift-type";
 import { State } from "./state";
 import { StoredAudio } from "./stored-audio";
 import { Subject } from "./subject";
@@ -55,6 +56,7 @@ export {
   ScoringConfig,
   ShiftException,
   ShiftPattern,
+  ShiftType,
   State,
   StoredAudio,
   Subject,
@@ -91,4 +93,5 @@ export const ASSESS_MODELS = [
   RateLimit,
   PasswordReset,
   DutyOverride,
+  ShiftType,
 ] as const;
