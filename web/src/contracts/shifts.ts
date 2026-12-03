@@ -121,3 +121,10 @@ export const UnassignedListDto = z.object({
   counsellors: z.array(z.object({ id: z.string(), name: z.string(), isOnDuty: z.boolean(), languages: z.array(z.string()), openCases: z.number() })),
 });
 export type UnassignedListDto = z.infer<typeof UnassignedListDto>;
+
+/** POST /shifts/duty-override (supervisor portal 3.5): let this person go on duty now, for this long. */
+export const DutyOverrideRequest = z.object({
+  userId: ObjectIdStr,
+  minutes: z.number().int().min(15).max(720).default(240),
+  reason: Reason,
+});

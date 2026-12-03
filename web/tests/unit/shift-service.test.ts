@@ -112,8 +112,15 @@ describe("checkGoOnDuty (task A.3, §2.3; AL-D21: only people with a schedule ar
   it("scheduled, but on leave with nothing else planned in view: refused, no next start", () => {
     expect(checkGoOnDuty("OPERATOR", [], scheduled, at(MON, "10:00"))).toEqual({ ok: false, code: "OFF_SHIFT", next: null });
   });
-  it("every shift role with a schedule is checked: counsellor, operator and supervisor", () => {
-    for (const role of ["COUNSELLOR", "OPERATOR", "NHAA_SUPERVISOR"] as const) expect(checkGoOnDuty(role, [], scheduled, at(MON, "10:00")).ok).toBe(false);
+  it("counsellors and operators with a schedule are checked; supervisors may always go on duty (supervisor portal 3.5)", () => {
+    for (const role of ["COUNSELLOR", "OPERATOR"] as const) expect(checkGoOnDuty(role, [], scheduled, at(MON, "10:00")).ok).toBe(false);
+    expect(checkGoOnDuty("NHAA_SUPERVISOR", [], scheduled, at(MON, "10:00"))).toEqual({ ok: true });
+  });
+  it("early grace: may go on duty up to graceMin before the shift starts, not earlier", () => {
+    const w = windowsFor(morning, [], at(MON, "05:50"));
+    expect(checkGoOnDuty("COUNSELLOR", w, { hasPattern: true, graceMin: 15 }, at(MON, "05:50")).ok).toBe(true);
+    expect(checkGoOnDuty("COUNSELLOR", w, { hasPattern: true, graceMin: 15 }, at(MON, "05:44")).ok).toBe(false);
+    expect(checkGoOnDuty("COUNSELLOR", w, { hasPattern: true, graceMin: 0 }, at(MON, "05:59")).ok).toBe(false);
   });
   it("no schedule at all: switches on as before, at any time, for every shift role", () => {
     for (const role of ["COUNSELLOR", "OPERATOR", "NHAA_SUPERVISOR"] as const) {

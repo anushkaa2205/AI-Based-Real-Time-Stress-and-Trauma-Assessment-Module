@@ -22,8 +22,8 @@ import { rotaFor } from "@/core/shifts/service";
 import { indiaDate, indiaMidnight } from "@/core/shifts/times";
 import { SUPERVISORS, queueChannelsFor, userChannel } from "@/lib/realtime/channels";
 import { publish } from "@/lib/realtime/publish";
-import { Case, CaseAssignment, Interaction, Job, OPEN_CASE_STATUSES, SHIFT_ROLES, User, type AllocationRule, type AssignmentEndReason, type AssignmentTrigger, type RiskBand } from "@/models";
-import { openCheckAt, shiftEndDecision, shouldReassignUnopened } from "./timeouts";
+import { Case, CaseAssignment, Job, OPEN_CASE_STATUSES, SHIFT_ROLES, User, type AllocationRule, type AssignmentEndReason, type AssignmentTrigger, type RiskBand } from "@/models";
+import { openCheckAt, shiftEndedAt, shouldReassignUnopened } from "./timeouts";
 import { counsellorOptions } from "./unassigned";
 import { activeConfig } from "@/core/scoring/activeConfig";
 import type { AllocationPolicyConfig } from "@/core/scoring/types";
@@ -402,14 +402,6 @@ export async function releaseUnopened(counsellorId: string, now = new Date()): P
   return rows.length;
 }
 
-/** Work in hand (AL-D8): an operator on a live call; a counsellor with a case they opened recently that is still live. */
-async function hasWorkInHand(user: { _id: Types.ObjectId; role: string }, now: Date): Promise<boolean> {
-  if (user.role === "OPERATOR") return (await Interaction.exists({ operatorId: user._id, status: "ACTIVE" })) !== null;
-  if (user.role !== "COUNSELLOR") return false;
-  const since = new Date(now.getTime() - 15 * 60_000);
-  const recent = await Case.find({ assignedCounsellorId: user._id, "assignment.openedAt": { $gte: since } }).distinct("_id");
-  return recent.length > 0 && (await Interaction.exists({ caseId: { $in: recent }, status: "ACTIVE" })) !== null;
-}
 
 /** How often the shift sweep runs. */
 export const SWEEP_EVERY_MS = 60_000;
@@ -418,6 +410,19 @@ export const SWEEP_EVERY_MS = 60_000;
  * Job `shift.sweep` (every minute): switches people off duty when their shift has ended (unless they have work
  * in hand, up to the hard stop), releases their unopened cases, and retries waiting unassigned cases (§3.2).
  */
+/** Tells supervisors that a counsellor whose shift ended, or who went off duty, still holds open cases (supervisor portal 3.1). */
+export async function tellSupervisorsAboutOpenCases(userId: string, event: "staff.shiftEnded" | "staff.offDutyWithCases", now = new Date()): Promise<number> {
+  const openCases = await Case.countDocuments({ assignedCounsellorId: new Types.ObjectId(userId), status: { $in: OPEN_CASE_STATUSES } });
+  if (!openCases) return 0;
+  const u = await User.findById(userId).select("name role").lean();
+  try {
+    await publish([{ channel: SUPERVISORS, event, data: { userId, name: u?.name ?? "", role: u?.role ?? "COUNSELLOR", openCases, at: now.toISOString() } }]);
+  } catch {
+    /* the next sweep or page load shows it anyway */
+  }
+  return openCases;
+}
+
 export async function shiftSweep(now = new Date()): Promise<{ done: true }> {
   const onDuty = await User.find({ role: { $in: SHIFT_ROLES }, isActive: true, isOnDuty: true }).select("role").lean();
   if (onDuty.length) {
@@ -426,12 +431,16 @@ export async function shiftSweep(now = new Date()): Promise<{ done: true }> {
       const id = String(u._id);
       const r = rota.get(id)!;
       if (!r.hasPattern) continue;
-      const decision = shiftEndDecision({ role: u.role, isOnDuty: true, hasPattern: true, windows: r.windows, busy: await hasWorkInHand(u, now) }, now);
-      if (decision !== "OFF") continue;
-      const res = await User.updateOne({ _id: u._id, isOnDuty: true }, { $set: { isOnDuty: false } });
+      const endedAt = shiftEndedAt({ isOnDuty: true, hasPattern: true, windows: r.windows }, now);
+      if (!endedAt) continue;
+      // Once per ended shift: they stay on duty (never switched off mid-case) but get no new cases.
+      const res = await User.updateOne({ _id: u._id, shiftEndNoticeFor: { $ne: endedAt } }, { $set: { shiftEndNoticeFor: endedAt } });
       if (res.modifiedCount !== 1) continue;
-      await record({ actorType: "SYSTEM", actorId: "shifts", action: "staff.duty", entityType: "user", entityId: id, metadata: { isOnDuty: false, reason: "SHIFT_END" } });
-      if (u.role === "COUNSELLOR") await releaseUnopened(id, now);
+      await record({ actorType: "SYSTEM", actorId: "shifts", action: "staff.shiftEnded", entityType: "user", entityId: id, metadata: { endedAt: endedAt.toISOString() } });
+      if (u.role === "COUNSELLOR") {
+        await releaseUnopened(id, now);
+        await tellSupervisorsAboutOpenCases(id, "staff.shiftEnded", now);
+      }
     }
   }
   await allocateWaiting("SWEEP", now, 20);

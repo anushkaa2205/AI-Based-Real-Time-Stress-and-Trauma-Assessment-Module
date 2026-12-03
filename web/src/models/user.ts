@@ -21,6 +21,8 @@ const UserSchema = new Schema(
     mustChangePassword: { type: Boolean, default: false },
     passwordChangedAt: Date,
     createdBy: { type: ObjectId, ref: "User" },
+    // Supervisor portal 3.5: the end of the last shift the supervisor was told about (so the notice is sent once)
+    shiftEndNoticeFor: Date,
   },
   base,
 );

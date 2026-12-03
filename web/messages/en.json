@@ -471,7 +471,7 @@
       "extended": "Your shift now ends at {time}.",
       "ended": "Your shift has ended",
       "endedHint": "Finish what you are doing; you will be switched off duty.",
-      "offShift": "You can go on duty only during your shift.",
+      "offShift": "You're not scheduled for a shift right now. Contact your supervisor.",
       "failed": "That did not work. Please try again."
     },
     "rota": {
@@ -533,7 +533,15 @@
       "clash": "That clashes with another change on that date.",
       "emptyExceptions": "No changes in the next 14 days.",
       "extendedBy": "+{minutes} min",
-      "failed": "That did not work. Please try again."
+      "failed": "That did not work. Please try again.",
+      "overrideOpen": "Let on duty now",
+      "overrideFor": "For",
+      "overrideHours": "{h} h",
+      "overrideReasonLabel": "Reason (logged)",
+      "overrideGrant": "Allow",
+      "overrideDone": "{name} may go on duty now.",
+      "overrideReason": "Give a reason of at least 5 characters.",
+      "cancel": "Cancel"
     },
     "assign": {
       "rules": {

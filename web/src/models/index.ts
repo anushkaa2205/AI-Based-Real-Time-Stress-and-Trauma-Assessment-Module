@@ -8,6 +8,7 @@ import { CaseAssignment } from "./case-assignment";
 import { CaseNote } from "./case-note";
 import { DailyStat } from "./daily-stat";
 import { District } from "./district";
+import { DutyOverride } from "./duty-override";
 import { FollowUp } from "./follow-up";
 import { Indicator } from "./indicator";
 import { Interaction } from "./interaction";
@@ -41,6 +42,7 @@ export {
   CaseNote,
   DailyStat,
   District,
+  DutyOverride,
   FollowUp,
   Indicator,
   Interaction,
@@ -88,4 +90,5 @@ export const ASSESS_MODELS = [
   DailyStat,
   RateLimit,
   PasswordReset,
+  DutyOverride,
 ] as const;

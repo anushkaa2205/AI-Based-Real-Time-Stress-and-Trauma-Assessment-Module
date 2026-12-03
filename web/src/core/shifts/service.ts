@@ -7,6 +7,7 @@ import { Types } from "mongoose";
 import type { MyShiftDto, ShiftStaffItem, ShiftWindowDto, ExceptionCreate } from "@/contracts/shifts";
 import { VICTIM_LANGS } from "@/contracts/interaction";
 import { record } from "@/core/audit/record";
+import { DutyOverride } from "@/models/duty-override";
 import { activeConfig } from "@/core/scoring/activeConfig";
 import { ApiError } from "@/lib/problem";
 import { SHIFT_ROLES, ShiftException, ShiftPattern, User, type Role, type Shift, type ShiftExceptionKind } from "@/models";
@@ -102,22 +103,50 @@ export function myShiftView(windows: readonly ShiftWindow[], isOnDuty: boolean, 
 export function checkGoOnDuty(
   role: Role,
   windows: readonly ShiftWindow[],
-  opts: { hasPattern: boolean },
+  opts: { hasPattern: boolean; graceMin?: number },
   now: Date,
 ): { ok: true } | { ok: false; code: "OFF_SHIFT"; next: Date | null } {
+  // Supervisor portal 3.5: supervisors may always go on duty; people with no rota as before.
+  if (role === "NHAA_SUPERVISOR") return { ok: true };
   if (!(SHIFT_ROLES as readonly string[]).includes(role) || !opts.hasPattern) return { ok: true };
   if (currentWindow(windows, now)) return { ok: true };
+  if (startsWithin(windows, now, opts.graceMin ?? 0)) return { ok: true };
   return { ok: false, code: "OFF_SHIFT", next: nextShiftStart(windows, now) };
 }
+
+/** Pure: whether a shift starts within the next `graceMin` minutes (the early grace, supervisor portal 3.5). */
+export function startsWithin(windows: readonly ShiftWindow[], now: Date, graceMin: number): boolean {
+  if (graceMin <= 0) return false;
+  const t = now.getTime();
+  return windows.some((w) => w.start.getTime() > t && w.start.getTime() - t <= graceMin * 60_000);
+}
+
+export const OFF_SHIFT_MESSAGE = "You're not scheduled for a shift right now. Contact your supervisor.";
 
 /** For `PATCH /me/duty { isOnDuty: true }`: refuses outside a shift (server-side, not only in the UI). */
 export async function assertMayGoOnDuty(user: { id: string; role: Role }, now = new Date()): Promise<void> {
   if (!(SHIFT_ROLES as readonly string[]).includes(user.role)) return;
   const rota = (await rotaFor([new Types.ObjectId(user.id)], now)).get(user.id)!;
-  const check = checkGoOnDuty(user.role, rota.windows, { hasPattern: rota.hasPattern }, now);
-  if (!check.ok) {
-    throw new ApiError("OFF_SHIFT", check.next ? `Your next shift starts at ${check.next.toISOString()}` : "No shift planned. Ask your supervisor.");
-  }
+  const graceMin = (await activeConfig()).allocationPolicy.earlyGraceMin;
+  const check = checkGoOnDuty(user.role, rota.windows, { hasPattern: rota.hasPattern, graceMin }, now);
+  if (!check.ok) throw new ApiError("OFF_SHIFT", OFF_SHIFT_MESSAGE);
+}
+
+/** Pure: a supervisor's one-off override as an extra window (it counts like a shift everywhere). */
+export function overrideWindow(o: { startsAt: Date; validUntil: Date }): ShiftWindow {
+  return { shift: "EXTRA", date: indiaDate(o.startsAt), start: new Date(o.startsAt), end: new Date(o.validUntil), extendedBy: 0 };
+}
+
+/** A supervisor lets someone go on duty now, for `minutes` (supervisor portal 3.5). Audited; the person is not switched on. */
+export async function grantDutyOverride(supervisorId: string, userId: string, body: { minutes: number; reason: string }, now = new Date()): Promise<{ validUntil: string }> {
+  if (!/^[a-f0-9]{24}$/.test(userId)) throw new ApiError("NOT_FOUND");
+  const u = await User.findById(userId).select("role isActive").lean();
+  if (!u || u.isActive === false) throw new ApiError("NOT_FOUND");
+  if (!(SHIFT_ROLES as readonly string[]).includes(u.role)) throw new ApiError("VALIDATION_FAILED", "Only counsellors, operators and supervisors go on duty");
+  const validUntil = new Date(now.getTime() + body.minutes * 60_000);
+  const o = await DutyOverride.create({ userId: new Types.ObjectId(userId), grantedById: new Types.ObjectId(supervisorId), startsAt: now, validUntil, reason: body.reason });
+  await record({ actorType: "USER", actorId: supervisorId, action: "staff.dutyOverride", entityType: "user", entityId: userId, metadata: { overrideId: String(o._id), minutes: body.minutes } });
+  return { validUntil: validUntil.toISOString() };
 }
 
 // ---- Loading the rota ---------------------------------------------------------------------------
@@ -135,16 +164,20 @@ function toExceptionInputs(rows: readonly { date: string; kind: string; shift?: 
 export async function rotaFor(userIds: readonly Types.ObjectId[], around: Date, days = LOOKAHEAD_DAYS): Promise<Map<string, { windows: ShiftWindow[]; hasPattern: boolean }>> {
   const from = addDays(indiaDate(around), -1);
   const to = addDays(indiaDate(around), days + 1);
-  const [patterns, exceptions] = await Promise.all([
+  const [patterns, exceptions, overrides] = await Promise.all([
     ShiftPattern.find({ userId: { $in: userIds } }).lean(),
     ShiftException.find({ userId: { $in: userIds }, date: { $gte: from, $lte: to } }).lean(),
+    // Supervisor portal 3.5: one-off overrides still running or starting soon count as extra windows.
+    DutyOverride.find({ userId: { $in: userIds }, validUntil: { $gt: new Date(around.getTime() - 86_400_000) } }).lean(),
   ]);
   const out = new Map<string, { windows: ShiftWindow[]; hasPattern: boolean }>();
   for (const id of userIds) {
     const key = String(id);
     const p = patterns.filter((x) => String(x.userId) === key);
     const e = exceptions.filter((x) => String(x.userId) === key);
-    out.set(key, { windows: windowsFor(toPatternInputs(p), toExceptionInputs(e), around, days), hasPattern: p.length > 0 });
+    const o = overrides.filter((x) => String(x.userId) === key).map(overrideWindow);
+    const windows = [...windowsFor(toPatternInputs(p), toExceptionInputs(e), around, days), ...o].sort((a, b) => a.start.getTime() - b.start.getTime());
+    out.set(key, { windows, hasPattern: p.length > 0 });
   }
   return out;
 }

@@ -73,6 +73,8 @@ export function RotaEditor() {
   const [exceptions, setExceptions] = useState<ExceptionRow[] | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [kind, setKind] = useState<"LEAVE" | "CHANGE" | "EXTRA">("LEAVE");
+  // Supervisor portal 3.5: a one-off "let this person go on duty now" (logged).
+  const [overrideFor, setOverrideFor] = useState<string | null>(null);
   const today = indiaDate(new Date());
 
   const load = useCallback(async () => {
@@ -99,6 +101,21 @@ export function RotaEditor() {
     window.dispatchEvent(new Event(ROTA_CHANGED));
     void load();
   };
+
+  async function grantOverride(e: FormEvent<HTMLFormElement>, person: ShiftStaffItem) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const res = await fetch("/api/v1/staff/shifts/duty-override", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: person.id, minutes: Number(f.get("minutes") ?? 240), reason: String(f.get("reason") ?? "").trim() }),
+    }).catch(() => null);
+    if (res?.ok) {
+      setOverrideFor(null);
+      setMsg(t("overrideDone", { name: person.name }));
+      void load();
+    } else setMsg(res?.status === 400 ? t("overrideReason") : t("failed"));
+  }
 
   async function save(person: ShiftStaffItem) {
     const res = await fetch(`/api/v1/staff/shifts/patterns/${person.id}`, {
@@ -186,6 +203,37 @@ export function RotaEditor() {
                         {roles(p.role)} · {p.languages.join(", ").toUpperCase() || "–"}
                       </span>
                       <span className="block text-xs text-ink-3">{p.hasPattern ? (p.current ? t("onShift") : t("offShift")) : t("noPattern")}</span>
+                      {p.hasPattern && !p.current && overrideFor !== p.id && (
+                        <button type="button" className="mt-1 text-xs underline" onClick={() => setOverrideFor(p.id)} data-testid="override-open">
+                          {t("overrideOpen")}
+                        </button>
+                      )}
+                      {overrideFor === p.id && (
+                        <form onSubmit={(e) => void grantOverride(e, p)} className="mt-2 flex flex-col gap-1.5" data-testid="override-form">
+                          <label className="flex flex-col text-xs">
+                            <span>{t("overrideFor")}</span>
+                            <select name="minutes" defaultValue="240" className="field min-h-8 w-auto text-xs">
+                              {[60, 120, 240, 480].map((m) => (
+                                <option key={m} value={m}>
+                                  {t("overrideHours", { h: m / 60 })}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="flex flex-col text-xs">
+                            <span>{t("overrideReasonLabel")}</span>
+                            <input name="reason" required minLength={5} maxLength={200} className="field min-h-8 text-xs" />
+                          </label>
+                          <div className="flex gap-2">
+                            <button type="submit" className="btn btn-sm btn-primary">
+                              {t("overrideGrant")}
+                            </button>
+                            <button type="button" className="btn btn-sm" onClick={() => setOverrideFor(null)}>
+                              {t("cancel")}
+                            </button>
+                          </div>
+                        </form>
+                      )}
                     </th>
                     {WEEK.map((d) => (
                       <td key={d}>
