@@ -6,10 +6,12 @@
       "firstComeFirstServed": 231,
       "riskOrder": 39
     },
+
     "avgWaitMinHigh": {
       "firstComeFirstServed": 224,
       "riskOrder": 160
     },
+    
     "avgWaitMinAll": {
       "firstComeFirstServed": 213.5,
       "riskOrder": 213.5

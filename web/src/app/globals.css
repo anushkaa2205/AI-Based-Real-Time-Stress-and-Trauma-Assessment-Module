@@ -50,6 +50,11 @@
   --color-night-2: var(--night-2);
   --color-marigold: var(--marigold);
   --color-marigold-deep: var(--marigold-deep);
+  --color-sage: var(--sage);
+  --color-sage-soft: var(--sage-soft);
+  --color-sand: var(--sand);
+  --color-sand-soft: var(--sand-soft);
+  --color-clay: var(--clay);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-ok: var(--ok);
@@ -82,6 +87,12 @@
   --night-2: #13262c;
   --marigold: #f2b544;
   --marigold-deep: #d99a1e;
+  /* Portal journey accents (2 Dec 2026): subtle only, never for text or warnings */
+  --sage: #a9c5b7;
+  --sage-soft: #eaf1ec;
+  --sand: #e6d9c9;
+  --sand-soft: #f4eee5;
+  --clay: #d9a98d;
   --danger: #b42318;
   --danger-soft: #fde9e6;
   --ok: #1f6b3a;
@@ -534,6 +545,22 @@
     to {
       opacity: 0;
       transform: scale(1.35);
+    }
+  }
+  /* The assistant choosing its next question (portal conversation, 2 Dec 2026) */
+  .typing-dot {
+    animation: typing-dot 1.2s ease-in-out infinite;
+  }
+  @keyframes typing-dot {
+    0%,
+    60%,
+    100% {
+      opacity: 0.35;
+      transform: none;
+    }
+    30% {
+      opacity: 1;
+      transform: translateY(-2px);
     }
   }
 }

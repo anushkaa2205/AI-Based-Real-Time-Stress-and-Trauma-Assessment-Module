@@ -16,15 +16,21 @@
  * (the recorder is restarted every 5 s, because MediaRecorder timeslices after the
  * first are not playable on their own). Windows upload in order with retries.
  * A clear recording indicator is always visible, with Mute and Stop.
- * If the microphone is refused, voice consent is missing, or voice analysis keeps
- * failing, it stops and calls `onFallback`. Nothing about risk is shown except the
- * emergency options (CLAUDE.md rule 1).
+ * If the microphone is refused, voice consent is missing, the line is busy, or voice
+ * analysis keeps failing, it stops and calls `onFallback`. Nothing about risk is shown
+ * except the emergency options (CLAUDE.md rule 1).
+ *
+ * 2 Dec 2026 (portal redesign): `beforeStart` runs before the microphone is opened (the portal claims
+ * the live line there); Cancel stops listening and drops the piece not yet sent (pieces already sent
+ * have reached the helpline); a simple level meter shows while listening, and only then.
  */
 import { Mic, MicOff, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { EmergencyPanel } from "@/contracts/interaction";
 
 const WINDOW_MS = 5_000;
+/** Bars in the waveform shown while listening */
+const BARS = 28;
 const RETRIES = [500, 1_500];
 /** Two windows in a row that could not be analysed: switch to typing (NFR-REL-02). */
 const MAX_UNANALYSED = 2;
@@ -72,6 +78,9 @@ export interface RecorderLabels {
   mute: string;
   unmute: string;
   stop: string;
+  cancel: string;
+  /** Accessible name of the level meter */
+  level: string;
 }
 
 const ENGLISH: RecorderLabels = {
@@ -82,6 +91,8 @@ const ENGLISH: RecorderLabels = {
   mute: "Mute",
   unmute: "Unmute",
   stop: "Stop",
+  cancel: "Cancel",
+  level: "Microphone level",
 };
 
 export function LiveRecorder({
@@ -91,6 +102,8 @@ export function LiveRecorder({
   onReply,
   onFinished,
   onFallback,
+  onCancelled,
+  beforeStart,
   labels = ENGLISH,
   maxTotalMs,
 }: {
@@ -102,7 +115,11 @@ export function LiveRecorder({
   /** Each window's reply as the relay sent it */
   onReply?: (reply: unknown) => void;
   onFinished: () => Promise<void>;
-  onFallback: (reason: "micRefused" | "unavailable" | "needsConsent" | "ended") => void;
+  onFallback: (reason: "micRefused" | "unavailable" | "needsConsent" | "ended" | "busy") => void;
+  /** Shows Cancel: stops without finishing the answer (the unsent piece is dropped) */
+  onCancelled?: () => void;
+  /** Runs before the microphone opens; false stops the start (e.g. the line is busy) */
+  beforeStart?: () => Promise<boolean>;
   labels?: RecorderLabels;
   /** Stops by itself once this much speech has been sent in the interaction (the portal caps it at three minutes). */
   maxTotalMs?: number;
@@ -111,6 +128,8 @@ export function LiveRecorder({
   const [phase, setPhase] = useState<"idle" | "recording" | "finishing">("idle");
   const [muted, setMuted] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  /** Recent loudness levels (0–1), oldest first, for the waveform */
+  const [levels, setLevels] = useState<number[]>([]);
 
   const stream = useRef<MediaStream | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -119,20 +138,65 @@ export function LiveRecorder({
   const unanalysed = useRef(0);
   const clock = useRef<ReturnType<typeof clockFor> | null>(null);
   const timers = useRef<number[]>([]);
+  /** Cancel: the window being recorded is not sent */
+  const discard = useRef(false);
+  const meter = useRef<{ ctx: AudioContext; raf: number } | null>(null);
 
   useEffect(
     () => () => {
       running.current = false;
       timers.current.forEach((x) => clearTimeout(x));
+      if (meter.current) {
+        cancelAnimationFrame(meter.current.raf);
+        void meter.current.ctx.close().catch(() => undefined);
+        meter.current = null;
+      }
       stream.current?.getTracks().forEach((tr) => tr.stop());
     },
     [],
   );
 
+  function stopMeter() {
+    if (meter.current) {
+      cancelAnimationFrame(meter.current.raf);
+      void meter.current.ctx.close().catch(() => undefined);
+      meter.current = null;
+    }
+    setLevels([]);
+  }
+
+  /** A rough loudness level (0–1) while listening, for the meter. Nothing is kept or sent. */
+  function startMeter(s: MediaStream) {
+    try {
+      const ctx = new AudioContext();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      ctx.createMediaStreamSource(s).connect(analyser);
+      const data = new Uint8Array(analyser.fftSize);
+      let last = 0;
+      const tick = (now: number) => {
+        if (!meter.current) return;
+        if (now - last > 90) {
+          last = now;
+          analyser.getByteTimeDomainData(data);
+          let sum = 0;
+          for (const v of data) sum += ((v - 128) / 128) ** 2;
+          const v = Math.min(1, Math.sqrt(sum / data.length) * 4);
+          setLevels((l) => [...l.slice(-(BARS - 1)), v]);
+        }
+        meter.current.raf = requestAnimationFrame(tick);
+      };
+      meter.current = { ctx, raf: requestAnimationFrame(tick) };
+    } catch {
+      meter.current = null; // no meter in this browser; recording still works
+    }
+  }
+
   function release() {
     running.current = false;
     timers.current.forEach((x) => clearTimeout(x));
     timers.current = [];
+    stopMeter();
     stream.current?.getTracks().forEach((tr) => tr.stop());
     stream.current = null;
   }
@@ -160,7 +224,7 @@ export function LiveRecorder({
         const code = ((await res.json().catch(() => null)) as { code?: string } | null)?.code;
         release();
         setPhase("idle");
-        onFallback(code === "INTERACTION_ENDED" ? "ended" : "needsConsent");
+        onFallback(code === "INTERACTION_ENDED" ? "ended" : code === "LINE_BUSY" ? "busy" : "needsConsent");
         return;
       }
       if (attempt >= RETRIES.length || (res && res.status >= 400 && res.status < 500 && res.status !== 429)) {
@@ -189,7 +253,7 @@ export function LiveRecorder({
     rec.onstop = () => {
       clock.current!.addSpoken(Math.min(WINDOW_MS, Date.now() - began));
       const blob = new Blob(parts, { type: rec.mimeType || mime || "audio/webm" });
-      if (blob.size > 0) {
+      if (blob.size > 0 && !discard.current) {
         const idx = clock.current!.nextIndex();
         queue.current = queue.current.then(() => upload(blob, idx, startMs)); // in order
       }
@@ -204,6 +268,7 @@ export function LiveRecorder({
       onFallback("micRefused");
       return;
     }
+    if (beforeStart && !(await beforeStart())) return;
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
     } catch {
@@ -218,7 +283,9 @@ export function LiveRecorder({
       return;
     }
     unanalysed.current = 0;
+    discard.current = false;
     running.current = true;
+    startMeter(stream.current);
     const before = clock.current.spokenMs();
     setElapsed(Math.floor(before / 1000));
     setPhase("recording");
@@ -259,35 +326,75 @@ export function LiveRecorder({
     setPhase("idle");
   }
 
+  async function cancel() {
+    setPhase("finishing");
+    discard.current = true;
+    running.current = false;
+    const rec = recorder.current;
+    if (rec && rec.state === "recording") {
+      await new Promise<void>((resolve) => {
+        rec.addEventListener("stop", () => resolve(), { once: true });
+        rec.stop();
+      });
+    }
+    release();
+    await queue.current; // pieces already sent finish arriving
+    discard.current = false;
+    setPhase("idle");
+    onCancelled?.();
+  }
+
   if (phase === "idle") {
     return (
-      <button type="button" onClick={start} className="btn btn-primary btn-lg w-full sm:w-auto" data-testid="voice-start">
-        <Mic className="size-5" aria-hidden /> {t("speak")}
+      <button type="button" onClick={start} className="btn btn-primary h-10 min-h-10 rounded-full px-5" data-testid="voice-start">
+        <Mic className="size-4" aria-hidden /> {t("speak")}
       </button>
     );
   }
 
   const mm = Math.floor(elapsed / 60);
   const ss = String(elapsed % 60).padStart(2, "0");
+  const level = levels.at(-1) ?? 0;
+  const bars = Array.from({ length: BARS }, (_, i) => levels[levels.length - BARS + i] ?? 0);
   return (
-    <div className="card flex flex-col items-center gap-5 p-6" data-testid="voice-recorder">
-      <span className={`grid size-20 place-items-center rounded-full ${muted ? "bg-surface-2 text-ink-3" : "listening bg-brand text-white"}`} aria-hidden>
-        {muted ? <MicOff className="size-8" /> : <Mic className="size-8" />}
-      </span>
-      <p role="status" aria-live="polite" className="flex flex-col items-center gap-1">
-        <span className="text-lg font-semibold">{phase === "finishing" ? t("sending") : muted ? t("muted") : t("recording")}</span>
-        <span className="num text-2xl text-ink-2">
-          {mm}:{ss}
-          {maxTotalMs ? <span className="text-sm text-ink-3"> / {Math.floor(maxTotalMs / 60_000)}:00</span> : null}
+    <div className="flex w-full flex-col gap-3" data-testid="voice-recorder">
+      <div className="flex items-center gap-3">
+        <span className={`grid size-10 shrink-0 place-items-center rounded-full ${muted ? "bg-surface-2 text-ink-3" : "listening bg-brand text-white"}`} aria-hidden>
+          {muted ? <MicOff className="size-4" /> : <Mic className="size-4" />}
         </span>
-      </p>
-      <div className="flex w-full gap-3 sm:w-auto">
-        <button type="button" onClick={toggleMute} disabled={phase !== "recording"} className="btn btn-secondary min-h-12 flex-1 px-6">
+        <span
+          role="meter"
+          aria-label={t("level")}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(level * 100)}
+          className="flex h-8 min-w-0 flex-1 items-center gap-[3px]"
+          data-testid="voice-level"
+        >
+          {bars.map((v, i) => (
+            <span key={i} className={`w-1 flex-1 rounded-full transition-[height] duration-100 ${muted || phase !== "recording" ? "bg-line" : "bg-brand/70"}`} style={{ height: `${Math.max(10, Math.min(100, v * 130))}%` }} />
+          ))}
+        </span>
+        <p role="status" aria-live="polite" className="flex shrink-0 flex-col items-end leading-tight">
+          <span className="text-xs font-semibold text-ink">{phase === "finishing" ? t("sending") : muted ? t("muted") : t("recording")}</span>
+          <span className="num text-sm text-ink-2">
+            {mm}:{ss}
+            {maxTotalMs ? <span className="text-xs text-ink-3"> / {Math.floor(maxTotalMs / 60_000)}:00</span> : null}
+          </span>
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={stop} disabled={phase !== "recording"} className="btn btn-primary h-9 min-h-9 rounded-full px-4" data-testid="voice-stop">
+          <Square className="size-3.5" aria-hidden /> {t("stop")}
+        </button>
+        <button type="button" onClick={toggleMute} disabled={phase !== "recording"} className="btn btn-secondary h-9 min-h-9 rounded-full px-4">
           {muted ? <Mic className="size-4" aria-hidden /> : <MicOff className="size-4" aria-hidden />} {muted ? t("unmute") : t("mute")}
         </button>
-        <button type="button" onClick={stop} disabled={phase !== "recording"} className="btn btn-primary min-h-12 flex-1 px-6" data-testid="voice-stop">
-          <Square className="size-4" aria-hidden /> {t("stop")}
-        </button>
+        {onCancelled && (
+          <button type="button" onClick={cancel} disabled={phase !== "recording"} className="btn btn-quiet h-9 min-h-9 rounded-full px-3" data-testid="voice-cancel">
+            {t("cancel")}
+          </button>
+        )}
       </div>
     </div>
   );

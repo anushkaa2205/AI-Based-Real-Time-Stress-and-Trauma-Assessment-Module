@@ -1,22 +1,57 @@
 # Nivara
 
-**A real-time stress and trauma assessment module for the National Helpline Against Atrocities (NHAA 14566), integrated into the Nivara portal.**
+**A real-time stress and trauma assessment module for people reaching out to the National Helpline Against Atrocities (NHAA 14566), with a complaint portal and staff portals built around it.**
 
 Live: **https://nivara-black.vercel.app**
 
-Nivara listens to what a person writes or says when they first reach out, finds warning signs, and calculates a **Stress Vulnerability Index (SVI, 0–100)** with a risk band (Low, Moderate, High, Critical). It recommends support and puts the people at highest risk in front of a human responder first. The person never sees a score, and a human approves every action.
+When someone first reaches out, often in distress, the helpline has to work out quickly who needs help most urgently. Nivara listens to what the person writes or says, picks up warning signs, and calculates a **Stress Vulnerability Index (SVI, 0–100)** with a risk band (Low, Moderate, High, Critical). It recommends support and puts the people at highest risk in front of a human responder first.
 
-Built against Smart India Hackathon 2026 problem statement **SIH26093** (Ministry of Social Justice and Empowerment) as our INT257 Next.js course project. All data in this repository is **synthetic**; no real victim data is used anywhere.
+The person never sees a score. The AI never talks to them. A human approves every action.
 
-## What it does
+## How it works
 
-- **Two inputs, text and voice.** The person writes or speaks live. No questionnaires and no key presses; the assistant asks only scripted, pre-translated questions chosen by rules.
-- **Analysis.** Text: language detection, translation and evidence-backed indicator extraction. Voice: speech-to-text, pauses, pitch, energy, speech rate and voice emotion.
-- **Rules compute the score.** The AI finds indicators; deterministic code computes the SVI, the band, the safety overrides and the recommendations. A rule-based safety lexicon checks every message even if the AI service is down.
-- **Staff portals.** Counsellor, supervisor, district, police liaison, welfare and admin portals, each seeing only what its role needs, with a live case queue ordered by risk and real-time alerts.
-- **Case tracking.** Every case gets a docket ID; the person tracks status and the support arranged without an account.
-- **Five languages.** English (default), Hindi, Marathi, Tamil and Bengali. Choosing a language switches the whole site, staff portals included.
-- **Plug-in by design.** The public portal reaches the module only through the integration API (`/api/v1/integration/*`), the same way NHAA's chatbot, helpline or IVRS would. The module runs on its own with the portal switched off.
+```
+ Person                     Nivara module                                  Helpline staff
+ ──────                     ─────────────                                  ──────────────
+ writes or speaks  ──►  safety check on every message (rules, always on)  ──►  live case queue,
+ (portal, chatbot,      AI finds warning signs in the words and voice          highest risk first
+  helpline, IVRS)       rules compute the SVI, band and recommendations   ──►  alerts, approvals,
+                                                                                referrals
+```
+
+1. **The person shares in their own words**, by writing or speaking. There is no questionnaire: an assistant asks only scripted, pre-translated questions chosen by rules, and the person can answer however they like.
+2. **A safety check runs on every message**, in-process and rule-based, before and regardless of any AI. If the AI service is down, Nivara keeps working in fallback mode.
+3. **The AI finds indicators; rules compute the score.** Language models read the text (and, with permission, how the person speaks) and return warning signs, each backed by a word-for-word quote. Deterministic code turns those into the SVI, the band, safety overrides and recommendations. No model is ever asked for a score.
+4. **Humans decide.** Recommendations are proposals until a counsellor or supervisor approves them. Safety overrides can only raise a band; only a person, with a written reason, can lower it.
+
+## For the person reaching out
+
+- **One conversation, two ways to share.** Write or speak in the same conversation, and switch at any time. Voice is turned into text as they speak; the audio is never stored.
+- **In control.** Clear consent before anything is analysed, with optional permissions off by default. A plain explanation of what is collected, who can see it and how long it is kept. Exit at any time.
+- **Help straight away.** If something they share suggests danger, emergency numbers appear on screen at once and helpline staff are alerted.
+- **A case number, no account needed.** After review and submit, the person gets a docket ID to follow their case and see what support has been arranged.
+- **Five languages.** English, Hindi, Marathi, Tamil and Bengali. Choosing a language switches the whole site.
+
+## For helpline staff
+
+- **A portal for each role:** operator, counsellor, supervisor, district officer, police liaison, welfare officer, analytics and admin. Each sees only what its role needs, enforced on the server.
+- **A live case queue** ordered by risk, with real-time alerts, automatic allocation to counsellors on duty, and an unassigned-cases safety net for supervisors.
+- **Case detail** with the person's words (when they allowed it), the evidence behind each indicator, the SVI breakdown and the proposed support to approve.
+- **Referrals, not records.** Police and welfare officers receive only the referral approved for them, never the person's words, indicators or score.
+
+## Privacy and safety by design
+
+- Names, phone numbers and addresses live only in a separate, encrypted identity store, and are removed before any text is sent to an outside AI service.
+- Sensitive fields are encrypted at rest. Raw audio is never kept without explicit consent.
+- No caste or community field anywhere, and identity is never used as a risk signal.
+- Every access to a case, transcript or identity is written to an audit log.
+- Everything in this repository (test cases, seeds, scenarios) is synthetic. No real victim data is used.
+
+## Built to plug in
+
+Nivara is a channel-independent module. NHAA's own systems (chatbot, helpline, IVRS, mobile app, operator desk) hold the conversation and call Nivara through its **integration API** (`/api/v1/integration/*`) with an API key. The public portal uses the same API with its own key, so the module also runs on its own with the portal switched off. Interactive API documentation is served at `/api/docs`.
+
+NHAA 14566 is the Ministry of Social Justice and Empowerment's helpline for the Protection of Civil Rights Act, 1955 and the Scheduled Castes and the Scheduled Tribes (Prevention of Atrocities) Act, 1989.
 
 ## Tech stack
 
@@ -24,24 +59,25 @@ Built against Smart India Hackathon 2026 problem statement **SIH26093** (Ministr
 |---|---|
 | Web app | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, shadcn/ui, Base UI, next-intl, Zod |
 | Database | MongoDB Atlas + Mongoose (assessment data and personal data in separate databases, sensitive fields encrypted) |
-| Auth | Auth.js v5 for staff (password + TOTP); API keys for integrations |
+| Auth | Auth.js v5 for staff (e-mail and password); API keys for integrations |
 | Real time | Pusher Channels (SSE locally) |
 | Analysis service | Python 3.12, FastAPI; Groq (LLM and Whisper), AI4Bharat IndicConformer, Silero VAD, Praat (parselmouth), librosa, emotion2vec+ |
 | Tests | Vitest, Playwright, pytest |
 | Hosting | Vercel (web), MongoDB Atlas (database) |
 
+Every external service runs on a free tier.
+
 ## Repository layout
 
 | Folder | Contents |
 |---|---|
-| `web/` | Next.js app: public portal, staff portals, `/api/v1` integration and staff routes, scoring, safety lexicon |
+| `web/` | Next.js app: complaint portal, staff portals, integration and staff APIs, scoring, safety lexicon, recommendations |
 | `analysis-service/` | Python FastAPI service: speech-to-text, voice features, text analysis |
 | `evaluation/` | Synthetic scenarios, the evaluation runner and its reports |
-| `docs/` | Product vision, requirements, architecture, database, API contracts, flow and UI plan, evaluation report |
 
 ## Getting started
 
-You need Node.js 20+, Python 3.12 and free accounts for MongoDB Atlas, Groq and Pusher (see [`docs/TOOLS_AND_COSTS.md`](docs/TOOLS_AND_COSTS.md)).
+You need Node.js 20+, Python 3.12 and free accounts for MongoDB Atlas, Groq and Pusher.
 
 **Web app** (from `web/`):
 
@@ -63,7 +99,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-Set `ANALYSIS_URL=http://localhost:8000` in `web/.env.local`. Without the analysis service, text still works in fallback mode (safety lexicon and rules only); voice analysis needs it.
+Set `ANALYSIS_URL=http://localhost:8000` in `web/.env.local`. Without the analysis service, text still works in fallback mode (safety check and rules only); voice analysis needs it.
 
 ## Useful commands
 
@@ -78,13 +114,3 @@ Run from `web/`.
 | Check translations | `npm run i18n:check` |
 | Evaluation report | `npm run eval` |
 | Create the portal API key | `npm run api:client -- --portal` |
-
-## Documentation
-
-- [`docs/PRODUCT_VISION.md`](docs/PRODUCT_VISION.md): what Nivara is and why it is a plug-in module
-- [`docs/NIVARA_FLOW_AND_UI_PLAN.md`](docs/NIVARA_FLOW_AND_UI_PLAN.md): the portal journey, staff portals, languages and design
-- [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md): requirements, the SVI formula and safety overrides
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/DATABASE.md`](docs/DATABASE.md), [`docs/API_CONTRACTS.md`](docs/API_CONTRACTS.md)
-- [`docs/EVALUATION_REPORT.md`](docs/EVALUATION_REPORT.md): accuracy and latency results
-- [`CLAUDE.md`](CLAUDE.md): project rules and team workflow
-

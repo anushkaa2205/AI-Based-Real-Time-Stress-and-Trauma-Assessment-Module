@@ -1,9 +1,14 @@
 "use client";
 
 /**
- * Step 1, Before we begin (Phase P, plan §6.3): the consent an NHAA system would collect in its own
- * workflow (PRODUCT_VISION.md §3), worded calmly, and the district the case belongs to (plan §8.4),
- * so district, police and welfare portals receive it. Nothing is analysed before consent (rule 6).
+ * Step 1, Before we begin (plan §6.3, redesigned 2 Dec 2026): the consent an NHAA system would collect
+ * in its own workflow (PRODUCT_VISION.md §3) and the district the case belongs to (plan §8.4), so the
+ * district, police and welfare portals receive it. Nothing is analysed before consent (rule 6).
+ *
+ * The core part (reading what the person shares, with the safety check that always runs) is required
+ * to use this portal and is agreed to with its own checkbox, never ticked in advance. Voice analysis,
+ * sharing with counsellors and follow-up are optional and start unticked: nothing optional is ever
+ * switched on for the person.
  */
 import { useTranslations } from "next-intl";
 
@@ -14,32 +19,16 @@ export interface PortalConsent {
   followUpContact: boolean;
 }
 
-export const FULL_CONSENT: PortalConsent = { textAnalysis: true, voiceAnalysis: true, shareWithCounsellor: true, followUpContact: false };
+/** Text analysis is the core purpose of this portal (agreed separately); every optional permission starts off. */
+export const DEFAULT_CONSENT: PortalConsent = { textAnalysis: true, voiceAnalysis: false, shareWithCounsellor: false, followUpContact: false };
+
+export const OPTIONAL_CONSENTS = ["voiceAnalysis", "shareWithCounsellor", "followUpContact"] as const;
+export type OptionalConsent = (typeof OPTIONAL_CONSENTS)[number];
 
 export interface DistrictOption {
   code: string;
   name: string;
   state: string;
-}
-
-const KEYS: (keyof PortalConsent)[] = ["textAnalysis", "voiceAnalysis", "shareWithCounsellor", "followUpContact"];
-
-export function ConsentFields({ value, onChange, disabled }: { value: PortalConsent; onChange: (v: PortalConsent) => void; disabled?: boolean }) {
-  const t = useTranslations("portal");
-  return (
-    <fieldset className="flex flex-col gap-2" disabled={disabled} data-testid="consent-fields">
-      <legend className="label">{t("begin.consentTitle")}</legend>
-      {KEYS.map((k) => (
-        <label key={k} className="flex cursor-pointer items-start gap-3 rounded-lg border border-line px-3 py-2.5 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-soft/40">
-          <input type="checkbox" name={k} className="mt-0.5 size-4 accent-brand" checked={value[k]} onChange={(e) => onChange({ ...value, [k]: e.target.checked })} />
-          <span>
-            <span className="font-medium text-ink">{t(`consent.${k}`)}</span>
-            <span className="block text-xs leading-relaxed text-ink-2">{t(`consent.${k}Hint`)}</span>
-          </span>
-        </label>
-      ))}
-    </fieldset>
-  );
 }
 
 export function DistrictSelect({ districts, value, onChange, disabled }: { districts: DistrictOption[]; value: string; onChange: (v: string) => void; disabled?: boolean }) {
@@ -59,7 +48,7 @@ export function DistrictSelect({ districts, value, onChange, disabled }: { distr
   );
 }
 
-/** The request body part the integration API expects (ConsentRequest). */
+/** The request body part the integration API expects (ConsentRequest). Raw audio is never kept from the portal. */
 export function consentRequest(c: PortalConsent, language: string) {
   return { noticeVersion: "2026-11-v1", language, ...c, audioRetention: false };
 }

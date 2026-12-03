@@ -13,7 +13,7 @@ import { newRequestId, route, type RouteContext, type RouteOptions } from "@/lib
 import { portalEnabled } from "./client";
 import { PORTAL_LIMITS, OWN_COOKIE, OWN_MAX_AGE_SEC, decodeOwned, encodeOwned, ownKey, sameSite } from "./guard";
 
-export { PORTAL_LIMITS, LIVE_IDLE_MS, MAX_CASE_MS, MAX_LIVE_CALL_MS, MAX_MESSAGES_PER_CASE, caseExpired, lineIsBusy, speechLeft } from "./guard";
+export { PORTAL_LIMITS, LIVE_IDLE_MS, LIVE_REF, TEXT_REF, micClaim, MAX_CASE_MS, MAX_LIVE_CALL_MS, MAX_MESSAGES_PER_CASE, caseExpired, lineIsBusy, speechLeft } from "./guard";
 
 type Params = Record<string, string | string[] | undefined>;
 

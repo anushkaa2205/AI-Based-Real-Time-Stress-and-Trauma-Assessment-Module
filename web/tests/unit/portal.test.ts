@@ -13,12 +13,15 @@ const files = (dir: string): string[] =>
   });
 
 describe("portal journey (P.7)", () => {
-  it("has /start, /start/write and /start/speak", () => {
-    for (const p of ["start/page.tsx", "start/layout.tsx", "start/write/page.tsx", "start/speak/page.tsx"]) expect(existsSync(resolve(WEB, "src/app/(public)", p)), p).toBe(true);
+  it("has /start in its own (assessment) group, and the old /start/write and /start/speak (redirects since 2 Dec 2026)", () => {
+    for (const p of ["start/page.tsx", "start/layout.tsx", "start/write/page.tsx", "start/speak/page.tsx"]) expect(existsSync(resolve(WEB, "src/app/(assessment)", p)), p).toBe(true);
+    // No route files under (public): the journey has no public navbar (an empty leftover folder is harmless).
+    const old = resolve(WEB, "src/app/(public)/start");
+    expect(existsSync(old) ? files(old) : [], "no route files under (public)/start").toEqual([]);
   });
 
   it("never imports staff screens, scoring or score labels into public pages (rule 1)", () => {
-    const pub = [...files(resolve(WEB, "src/app/(public)")), ...files(resolve(WEB, "src/components/portal")), ...files(resolve(WEB, "src/components/public"))];
+    const pub = [...files(resolve(WEB, "src/app/(public)")), ...files(resolve(WEB, "src/app/(assessment)")), ...files(resolve(WEB, "src/components/portal")), ...files(resolve(WEB, "src/components/public"))];
     for (const f of pub) {
       const src = readFileSync(f, "utf8");
       expect(src, f).not.toMatch(/from "@\/components\/staff/);
