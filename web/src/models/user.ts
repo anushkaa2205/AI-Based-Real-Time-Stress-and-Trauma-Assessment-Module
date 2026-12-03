@@ -23,6 +23,11 @@ const UserSchema = new Schema(
     createdBy: { type: ObjectId, ref: "User" },
     // Supervisor portal 3.5: the end of the last shift the supervisor was told about (so the notice is sent once)
     shiftEndNoticeFor: Date,
+    // Supervisor portal part 5: staff work contact and team (staff, never victims: victim PII stays in subject_identities).
+    phone: { type: String, maxlength: 20 },
+    team: { type: String, maxlength: 40 },
+    /** Force logout: sessions that signed in before this are no longer accepted. */
+    sessionsValidAfter: Date,
   },
   base,
 );

@@ -99,6 +99,9 @@ export function RotaEditor() {
   const [overrideFor, setOverrideFor] = useState<string | null>(null);
   // Supervisor portal 3.3: filter by role; select several people and set a shift for them at once.
   const [roleFilter, setRoleFilter] = useState<string>("");
+  // Supervisor portal part 5: filter by team as well.
+  const [teamFilter, setTeamFilter] = useState<string>("");
+  const shownPerson = (p: ShiftStaffItem) => (!roleFilter || p.role === roleFilter) && (!teamFilter || p.team === teamFilter);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulkDays, setBulkDays] = useState<Set<number>>(new Set());
   const [bulkShift, setBulkShift] = useState<string>("");
@@ -173,7 +176,7 @@ export function RotaEditor() {
   }
 
   async function applyToPicked() {
-    const ids = (people ?? []).filter((p) => picked.has(p.id) && (!roleFilter || p.role === roleFilter)).map((p) => p.id);
+    const ids = (people ?? []).filter((p) => picked.has(p.id) && shownPerson(p)).map((p) => p.id);
     if (!ids.length || !bulkDays.size) return setMsg(t("bulkNone"));
     setBulkBusy(true);
     let ok = 0;
@@ -274,6 +277,19 @@ export function RotaEditor() {
                 ))}
               </select>
             </label>
+            {people.some((p) => p.team) && (
+              <label className="flex flex-col gap-1">
+                {t("filterTeam")}
+                <select value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)} className="field min-h-9 w-auto" data-testid="rota-team-filter">
+                  <option value="">{t("allTeams")}</option>
+                  {[...new Set(people.map((p) => p.team).filter((x): x is string => !!x))].sort().map((x) => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <fieldset className="flex flex-col gap-1">
               <legend className="mb-1">{t("bulkDays")}</legend>
               <span className="flex flex-wrap gap-2">
@@ -301,7 +317,7 @@ export function RotaEditor() {
               </select>
             </label>
             <button type="button" disabled={bulkBusy} onClick={() => void applyToPicked()} className="btn btn-sm btn-primary" data-testid="rota-bulk-apply">
-              {t("bulkApply", { count: (people ?? []).filter((p) => picked.has(p.id) && (!roleFilter || p.role === roleFilter)).length })}
+              {t("bulkApply", { count: (people ?? []).filter((p) => picked.has(p.id) && shownPerson(p)).length })}
             </button>
           </div>
           <div className="card overflow-x-auto">
@@ -320,7 +336,7 @@ export function RotaEditor() {
                 </tr>
               </thead>
               <tbody>
-                {people.filter((p) => !roleFilter || p.role === roleFilter).map((p) => (
+                {people.filter(shownPerson).map((p) => (
                   <tr key={p.id} data-testid="rota-row">
                     <th scope="row" className="min-w-44 text-left font-normal">
                       <label className="flex items-center gap-2">
@@ -334,6 +350,7 @@ export function RotaEditor() {
                       </label>
                       <span className="block text-xs text-ink-3">
                         {roles(p.role)} · {p.languages.join(", ").toUpperCase() || "–"}
+                        {p.team ? ` · ${p.team}` : ""}
                       </span>
                       <span className="block text-xs text-ink-3">{p.hasPattern ? (p.current ? t("onShift") : t("offShift")) : t("noPattern")}</span>
                       {p.warnings.map((w) => (

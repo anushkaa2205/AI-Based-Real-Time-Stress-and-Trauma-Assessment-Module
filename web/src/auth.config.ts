@@ -21,17 +21,19 @@ export const authConfig = {
         token.districtId = user.districtId ?? null;
         token.stateId = user.stateId ?? null;
         token.mustChangePassword = user.mustChangePassword === true; // staff accounts: first sign-in
+        token.signedInAt = Date.now(); // supervisor portal part 5: force logout compares with this
       }
       return token;
     },
     session({ session, token }) {
       // Fields set in the jwt callback above.
-      const t = token as typeof token & { uid: string; role: Role; districtId: string | null; stateId: string | null; mustChangePassword?: boolean };
+      const t = token as typeof token & { uid: string; role: Role; districtId: string | null; stateId: string | null; mustChangePassword?: boolean; signedInAt?: number };
       session.user.id = t.uid;
       session.user.role = t.role;
       session.user.districtId = t.districtId;
       session.user.stateId = t.stateId;
       session.user.mustChangePassword = t.mustChangePassword === true;
+      session.user.signedInAt = t.signedInAt ?? 0;
       return session;
     },
   },

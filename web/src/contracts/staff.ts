@@ -405,25 +405,50 @@ export const AuditQuery = z.object({
 // ---- Staff accounts (Hasini, 2 Dec 2026): supervisor-managed accounts, first sign-in, forgot password ----
 
 /** POST /supervisor/users: a counsellor or operator account with a first password the supervisor gives them. */
+/** Supervisor portal part 5: the roles a supervisor manages. */
+export const ManagedRole = z.enum(["NHAA_SUPERVISOR", "COUNSELLOR", "OPERATOR", "POLICE_LIAISON"]);
+/** A staff work phone: digits, spaces, dashes and an optional leading +. Empty clears it. */
+const StaffPhone = z.string().trim().max(20).regex(/^(\+?[0-9][0-9 -]{6,18})?$/, "use digits, spaces or dashes");
+const Team = z.string().trim().max(40);
+const LANGS = z.array(z.enum(["en", "hi", "mr", "ta", "bn"])).max(5);
+
 export const StaffCreateRequest = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.email().max(200),
-  role: z.enum(["COUNSELLOR", "OPERATOR"]),
-  languages: z.array(z.enum(["en", "hi", "mr", "ta", "bn"])).max(5).optional(),
+  role: ManagedRole,
+  languages: LANGS.optional(),
+  phone: StaffPhone.optional(),
+  team: Team.optional(),
+  /** police only: the district they work in */
+  districtId: z.string().regex(/^[a-f0-9]{24}$/).nullable().optional(),
   password: z.string().min(1).max(200),
 });
 
 /** PATCH /supervisor/users/{id}: deactivate / reactivate, or set a new temporary password. */
 export const StaffPatchRequest = z
-  .object({ isActive: z.boolean().optional(), newPassword: z.string().min(1).max(200).optional() })
-  .refine((p) => p.isActive !== undefined || p.newPassword !== undefined, { message: "nothing to change" });
+  .object({
+    isActive: z.boolean().optional(),
+    newPassword: z.string().min(1).max(200).optional(),
+    // Supervisor portal part 5: edit details, and force logout.
+    name: z.string().trim().min(1).max(120).optional(),
+    role: ManagedRole.optional(),
+    languages: LANGS.optional(),
+    phone: StaffPhone.optional(),
+    team: Team.optional(),
+    districtId: z.string().regex(/^[a-f0-9]{24}$/).nullable().optional(),
+    forceLogout: z.literal(true).optional(),
+  })
+  .refine((p) => Object.values(p).some((v) => v !== undefined), { message: "nothing to change" });
 
 export const ManagedStaffDto = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
-  role: z.enum(["COUNSELLOR", "OPERATOR"]),
+  role: ManagedRole,
   languages: z.array(z.string()),
+  phone: z.string().nullable(),
+  team: z.string().nullable(),
+  districtId: z.string().nullable(),
   isActive: z.boolean(),
   isOnDuty: z.boolean(),
   mustChangePassword: z.boolean(),

@@ -69,6 +69,8 @@ export const ShiftStaffItem = z.object({
   name: z.string(),
   role: Role,
   languages: z.array(z.string()),
+  /** supervisor portal part 5 */
+  team: z.string().nullable(),
   isOnDuty: z.boolean(),
   current: ShiftWindowDto.nullable(),
   hasPattern: z.boolean(),

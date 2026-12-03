@@ -15,6 +15,8 @@ declare module "next-auth" {
       districtId: string | null;
       stateId: string | null;
       mustChangePassword: boolean;
+      /** ms; 0 for sessions from before supervisor portal part 5 */
+      signedInAt: number;
     } & DefaultSession["user"];
   }
 }

@@ -18,7 +18,7 @@ function tempPassword(): string {
   return randomBytes(12).toString("base64url"); // 16 characters
 }
 
-async function placeOf(role: Role, districtId: string | null | undefined) {
+export async function placeOf(role: Role, districtId: string | null | undefined) {
   if (DISTRICT_ROLES.includes(role) || role === "STATE_ADMIN") {
     if (!districtId) throw new ApiError("VALIDATION_FAILED", "This role needs a district");
     const d = await District.findById(districtId).select("stateId").lean();

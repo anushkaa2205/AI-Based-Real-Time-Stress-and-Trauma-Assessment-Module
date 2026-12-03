@@ -586,7 +586,9 @@
       "bulkPartial": "Saved {ok} of {count}. Please check the others and try again.",
       "copyWeekStart": "Copy into the week starting",
       "copyWeek": "Copy last week's changes",
-      "copyDone": "Copied {copied} changes from the week before; {skipped} skipped because they clash."
+      "copyDone": "Copied {copied} changes from the week before; {skipped} skipped because they clash.",
+      "filterTeam": "Team",
+      "allTeams": "All teams"
     },
     "assign": {
       "rules": {
@@ -1122,7 +1124,7 @@
     },
     "accounts": {
       "title": "Staff accounts",
-      "lead": "Add counsellors and operators with their own e-mail address. They sign in with the password you give them and choose their own at first sign-in.",
+      "lead": "Add and manage supervisor, counsellor, operator and police accounts with their own e-mail address. They sign in with the password you give them and choose their own at first sign-in.",
       "loadFailed": "Could not load the staff accounts.",
       "failed": "That did not work. Try again.",
       "loading": "Loading…",
@@ -1130,7 +1132,7 @@
       "reactivated": "{name} can sign in again.",
       "deactivated": "{name} can no longer sign in.",
       "passwordReset": "New temporary password set for {name}. They must change it at their next sign-in.",
-      "addTitle": "Add a counsellor or operator",
+      "addTitle": "Add a staff account",
       "addLead": "Use their real e-mail address (for example Gmail). Never ask for their e-mail password: the Nivara password is separate.",
       "name": "Name",
       "email": "E-mail",
@@ -1140,7 +1142,7 @@
       "confirm": "Repeat the password",
       "rulesHint": "At least 10 characters, with a letter and a number; not the e-mail address.",
       "add": "Add account",
-      "listTitle": "Counsellors and operators",
+      "listTitle": "Staff accounts",
       "status": "Status",
       "onDuty": "On duty",
       "lastLogin": "Last sign-in",
@@ -1168,7 +1170,30 @@
         "needNumber": "At least one number.",
         "notEmail": "Not the same as the e-mail address.",
         "mismatch": "The two passwords are not the same."
-      }
+      },
+      "phone": "Work phone",
+      "phoneHint": "Optional. Digits, spaces or dashes.",
+      "team": "Team or centre",
+      "teamHint": "Optional, for example Delhi centre.",
+      "district": "District",
+      "districtHint": "Police accounts see only the referrals for their district.",
+      "search": "Search",
+      "searchPlaceholder": "Name, e-mail, phone or team",
+      "allRoles": "All roles",
+      "allStatuses": "All",
+      "allTeams": "All teams",
+      "shown": "{shown} of {total} shown",
+      "noMatch": "No account matches.",
+      "you": "You",
+      "selfLocked": "Your own account: not changed here",
+      "edit": "Edit",
+      "editTitle": "Edit {name}",
+      "save": "Save",
+      "saved": "{name}'s details are saved.",
+      "roleChangeHint": "A new role takes effect at their next sign-in. They are signed out and taken off duty now.",
+      "forceLogout": "Sign out now",
+      "forceLogoutConfirm": "Sign {name} out on every device now? They will be taken off duty.",
+      "loggedOut": "{name} has been signed out on every device."
     },
     "myShifts": {
       "title": "My shifts",

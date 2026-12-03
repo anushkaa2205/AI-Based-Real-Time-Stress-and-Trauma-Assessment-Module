@@ -444,7 +444,7 @@ export async function swapShifts(supervisorId: string, body: { userA: string; us
 // ---- Supervisor: who is planned, and the coverage strip -----------------------------------------
 
 async function shiftPeople() {
-  return User.find({ role: { $in: SHIFT_ROLES }, isActive: true }).select("name role languages isOnDuty").sort({ role: 1, name: 1 }).lean();
+  return User.find({ role: { $in: SHIFT_ROLES }, isActive: true }).select("name role languages team isOnDuty").sort({ role: 1, name: 1 }).lean();
 }
 
 export async function shiftStaff(now = new Date()): Promise<{ items: ShiftStaffItem[] }> {
@@ -456,7 +456,7 @@ export async function shiftStaff(now = new Date()): Promise<{ items: ShiftStaffI
     items: people.map((p) => {
       const r = rota.get(String(p._id))!;
       const cur = currentWindow(r.windows, now);
-      return { id: String(p._id), name: p.name, role: p.role as Role, languages: p.languages ?? [], isOnDuty: p.isOnDuty === true, current: cur ? windowDto(cur) : null, hasPattern: r.hasPattern, warnings: rotaWarnings(r.planned, now, until) };
+      return { id: String(p._id), name: p.name, role: p.role as Role, languages: p.languages ?? [], team: p.team ?? null, isOnDuty: p.isOnDuty === true, current: cur ? windowDto(cur) : null, hasPattern: r.hasPattern, warnings: rotaWarnings(r.planned, now, until) };
     }),
   };
 }
