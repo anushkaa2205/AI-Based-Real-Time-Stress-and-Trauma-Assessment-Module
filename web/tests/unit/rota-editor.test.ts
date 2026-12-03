@@ -1,6 +1,6 @@
 /** Rota editor helpers and the Rota page entry (task A.4, FR-CASE-02; docs/hasini_allocation.md §2.2, §6). */
 import { describe, expect, it } from "vitest";
-import { WEEK, extraWindow, gridFromPatterns, patternsFromGrid } from "@/components/staff/rota-editor";
+import { WEEK, applyBulk, extraWindow, gridFromPatterns, patternsFromGrid } from "@/components/staff/rota-editor";
 import { indiaMidnight } from "@/core/shifts/times";
 import { STAFF_PAGES, canOpen, navFor } from "@/lib/staff-nav";
 import { ROLES } from "@/models/enums";
@@ -52,5 +52,20 @@ describe("Rota page", () => {
       expect(canOpen(role, "rota")).toBe(role === "NHAA_SUPERVISOR");
       expect(navFor(role).some((p) => p.href === "/rota")).toBe(role === "NHAA_SUPERVISOR");
     }
+  });
+});
+
+describe("bulk assign (supervisor portal 3.3)", () => {
+  const grid = { 0: "", 1: "MORNING", 2: "MORNING", 3: "", 4: "", 5: "", 6: "NIGHT" } as const;
+  it("sets the shift on the chosen days and keeps the others", () => {
+    expect(applyBulk({ ...grid }, "EVENING", [3, 4])).toEqual({ ...grid, 3: "EVENING", 4: "EVENING" });
+  });
+  it("Off clears the chosen days; an added shift type works too", () => {
+    expect(applyBulk({ ...grid }, "", [6])).toEqual({ ...grid, 6: "" });
+    expect(patternsFromGrid(applyBulk({ ...grid }, "LATE", [5]), TODAY)).toEqual([
+      { shift: "MORNING", weekdays: [1, 2], validFrom: TODAY },
+      { shift: "NIGHT", weekdays: [6], validFrom: TODAY },
+      { shift: "LATE", weekdays: [5], validFrom: TODAY },
+    ]);
   });
 });

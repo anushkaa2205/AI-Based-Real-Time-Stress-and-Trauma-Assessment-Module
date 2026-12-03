@@ -573,7 +573,15 @@
       "swapped": "Shifts swapped for {date}.",
       "swapFailed": "That swap is not possible: both people need the same role, at least one must work that day, and neither may already have leave or a change on that date.",
       "warnOverlap": "Two shifts overlap on {date}",
-      "warnShortRest": "Less than 8 hours' rest before the shift on {date}"
+      "warnShortRest": "Less than 8 hours' rest before the shift on {date}",
+      "filterRole": "Role",
+      "allRoles": "All roles",
+      "bulkDays": "Days",
+      "bulkSelect": "Select {name}",
+      "bulkApply": "Set for {count} selected",
+      "bulkNone": "Select people and at least one day first.",
+      "bulkDone": "Saved the rota for {count} people.",
+      "bulkPartial": "Saved {ok} of {count}. Please check the others and try again."
     },
     "assign": {
       "rules": {
