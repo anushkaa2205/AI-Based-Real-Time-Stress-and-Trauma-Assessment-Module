@@ -2,12 +2,13 @@
 import { SiteNav } from "@/components/public/site-nav";
 import { portalEnabled } from "@/core/portal/client";
 import { currentStaff } from "@/lib/staff-session";
+import { homeFor } from "@/lib/staff-nav";
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const user = await currentStaff();
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <SiteNav signedIn={!!user} portalOn={portalEnabled()} />
+      <SiteNav signedIn={!!user} portalOn={portalEnabled()} portalHref={user ? homeFor(user.role) : undefined} />
       <div className="flex flex-1 flex-col">{children}</div>
     </div>
   );

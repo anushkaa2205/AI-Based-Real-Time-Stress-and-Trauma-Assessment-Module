@@ -1,16 +1,6 @@
-/** Analytics for supervisors, district officers, state and ministry admins (task 8.3, FR-DSH-06). Anonymised only. */
-import { getTranslations } from "next-intl/server";
-import { AnalyticsDashboard } from "@/components/staff/analytics-dashboard";
-import { requirePage } from "@/lib/staff-session";
+/** Analytics for district officers, state and ministry admins (supervisors use /supervisor/analytics). */
+import { AnalyticsView } from "../_views/analytics";
 
-export default async function Page() {
-  const user = await requirePage("analytics");
-  const t = await getTranslations("staff.pages");
-  const title = user.role === "MINISTRY_ADMIN" ? t("analyticsNational") : user.role === "STATE_ADMIN" ? t("analyticsState") : user.role === "DISTRICT_OFFICER" ? t("analyticsDistrict") : t("analytics");
-  return (
-    <section className="flex flex-col gap-4">
-      <h1 className="page-title">{title}</h1>
-      <AnalyticsDashboard fixedDistrict={user.role === "DISTRICT_OFFICER"} />
-    </section>
-  );
+export default function Page() {
+  return <AnalyticsView here="/analytics" />;
 }

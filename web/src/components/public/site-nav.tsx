@@ -16,7 +16,8 @@ import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { MobileMenu } from "./mobile-menu";
 import { Wordmark } from "./wordmark";
 
-export function SiteNav({ signedIn, portalOn }: { signedIn: boolean; portalOn: boolean }) {
+/** `portalHref` (role addresses): the signed-in staff member's own home; /staff forwards there when not given. */
+export function SiteNav({ signedIn, portalOn, portalHref = "/staff" }: { signedIn: boolean; portalOn: boolean; portalHref?: string }) {
   const path = usePathname();
   const t = useTranslations("public.nav");
   // Navbar items (2 Dec 2026): sections of the home page until the info pages exist.
@@ -28,7 +29,7 @@ export function SiteNav({ signedIn, portalOn }: { signedIn: boolean; portalOn: b
     { href: "/#questions", label: t("faqs"), active: false },
     { href: "/#contact", label: t("contact"), active: false },
   ];
-  const staff = signedIn ? { href: "/staff", label: t("openPortal"), testId: "nav-portal" } : { href: "/login", label: t("staffLogin"), testId: "nav-staff-login" };
+  const staff = signedIn ? { href: portalHref, label: t("openPortal"), testId: "nav-portal" } : { href: "/login", label: t("staffLogin"), testId: "nav-staff-login" };
   return (
     <>
       {/* Floating navbar, sticky at the top */}

@@ -55,7 +55,7 @@ test("supervisor adds a counsellor; first sign-in forces a password change; forg
 
   // 1. The supervisor adds the counsellor from the Staff accounts page.
   await staffLogin(page, "NHAA_SUPERVISOR");
-  await page.goto("/staff-accounts");
+  await page.goto("/supervisor/staff");
   const form = page.getByTestId("add-staff-form");
   await expect(form).toBeVisible({ timeout: 60_000 });
   await form.locator('input[name="name"]').fill("E2E Counsellor (synthetic)");

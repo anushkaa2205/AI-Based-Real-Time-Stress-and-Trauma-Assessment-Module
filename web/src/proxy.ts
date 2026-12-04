@@ -34,6 +34,11 @@ export const config = {
     "/analytics/:path*",
     "/admin/:path*",
     "/staff-accounts/:path*",
+    // Role addresses (4 Dec 2026) and the old addresses that forward to them.
+    "/supervisor/:path*",
+    "/approvals/:path*",
+    "/rota/:path*",
+    "/my-shifts/:path*",
     "/api/v1/staff/((?!auth/).*)",
   ],
 };

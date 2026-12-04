@@ -124,7 +124,7 @@ describe("who a supervisor may manage", () => {
     for (const role of ROLES) {
       const u = { id: "u", role, districtId: null, stateId: null };
       expect(can(u, "staff.manage")).toBe(role === "NHAA_SUPERVISOR" || role === "SYS_ADMIN");
-      expect(navFor(role).some((p) => p.href === "/staff-accounts")).toBe(role === "NHAA_SUPERVISOR" || role === "SYS_ADMIN");
+      expect(navFor(role).some((p) => p.key === "staffAccounts")).toBe(role === "NHAA_SUPERVISOR" || role === "SYS_ADMIN");
     }
   });
 });

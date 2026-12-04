@@ -261,7 +261,7 @@ test("Quick exit leaves the site and Back does not return (P-D6)", async ({ page
 
 test("analytics can include, exclude or isolate portal cases (M.7)", async ({ page }) => {
   await staffLogin(page, "NHAA_SUPERVISOR");
-  await page.goto("/counsellor");
+  await page.goto("/supervisor/cases");
   for (const portal of ["include", "exclude", "only"]) expect((await page.request.get(`/api/v1/staff/analytics/summary?portal=${portal}`)).status()).toBe(200);
   expect((await page.request.get("/api/v1/staff/analytics/summary?portal=maybe")).status()).toBe(400);
 });

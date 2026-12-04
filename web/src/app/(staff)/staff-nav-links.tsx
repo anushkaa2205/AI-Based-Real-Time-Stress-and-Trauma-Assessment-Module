@@ -6,28 +6,36 @@ import { usePathname } from "next/navigation";
 import { UnassignedBadge } from "@/components/staff/unassigned-badge";
 import { BarChart3, CalendarClock, ClipboardCheck, FileSearch, Headset, Inbox, LayoutGrid, Map, Settings, Shield, UserCog, type LucideIcon } from "lucide-react";
 
+/** Icons by page key (role addresses: the same page has a different address per role). */
 const ICON: Record<string, LucideIcon> = {
-  "/operator": Headset,
-  "/counsellor": Inbox,
-  "/approvals": ClipboardCheck,
-  "/rota": CalendarClock,
-  "/staff-accounts": UserCog,
-  "/district": Map,
-  "/police": Shield,
-  "/welfare": LayoutGrid,
-  "/analytics": BarChart3,
-  "/admin": Settings,
-  "/admin/audit": FileSearch,
+  operator: Headset,
+  counsellor: Inbox,
+  approvals: ClipboardCheck,
+  rota: CalendarClock,
+  staffAccounts: UserCog,
+  district: Map,
+  police: Shield,
+  welfare: LayoutGrid,
+  analytics: BarChart3,
+  admin: Settings,
+  audit: FileSearch,
 };
 
+/** Pure: the menu item for the current address: the longest address that is the path or a parent of it. */
+export function activeHref(items: readonly { href: string }[], path: string): string | null {
+  const hits = items.filter((p) => path === p.href || path.startsWith(`${p.href}/`)).map((p) => p.href);
+  return hits.sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
 /** `unassignedBadgeOn`: the menu item that shows the unassigned-case count (supervisors only, FR-CASE-02). */
-export function StaffNavLinks({ items, unassignedBadgeOn }: { items: readonly { href: string; label: string }[]; unassignedBadgeOn?: string }) {
+export function StaffNavLinks({ items, unassignedBadgeOn }: { items: readonly { key: string; href: string; label: string }[]; unassignedBadgeOn?: string }) {
   const path = usePathname();
+  const current = activeHref(items, path);
   return (
     <ul className="flex flex-row flex-wrap gap-1 md:flex-col">
       {items.map((p) => {
-        const active = p.href === "/admin" ? path === "/admin" : path === p.href || path.startsWith(`${p.href}/`);
-        const Icon = ICON[p.href] ?? LayoutGrid;
+        const active = p.href === current;
+        const Icon = ICON[p.key] ?? LayoutGrid;
         return (
           <li key={p.href}>
             <Link

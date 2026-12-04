@@ -78,7 +78,7 @@ test("an unacknowledged Critical alert escalates; acknowledgement time is stored
 
   // The supervisor acknowledges from the banner.
   await staffLogin(page, "NHAA_SUPERVISOR");
-  await page.goto("/counsellor");
+  await page.goto("/supervisor/cases");
   const banner = page.getByTestId("alert-CRITICAL").filter({ hasText: v.docketNumber });
   await expect(banner).toContainText("Escalated");
   await banner.getByRole("button", { name: "Acknowledge" }).click();
@@ -106,7 +106,7 @@ test("band override without a reason is blocked; with a reason it can lower a lo
   expect(noReason.status()).toBe(422);
   expect((await noReason.json()).code).toBe("REASON_REQUIRED");
 
-  await page.goto(`/counsellor/case/${caseId}`);
+  await page.goto(`/counsellor/cases/${caseId}`);
   const form = page.getByTestId("override-form");
   await form.getByRole("combobox").selectOption("HIGH");
   await form.getByRole("button", { name: "Change band" }).click();
