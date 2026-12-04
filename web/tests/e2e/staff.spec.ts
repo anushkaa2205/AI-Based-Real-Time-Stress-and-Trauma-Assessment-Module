@@ -217,3 +217,22 @@ test("police cannot open case data or real-time channels (AC-DSH-01, task 5.1)",
   });
   expect(auth.status()).toBe(403);
 });
+
+test("leaving the staff area signs staff out: Staff login and the back button both ask for the password again (4 Dec 2026)", async ({ page }) => {
+  await staffLogin(page, "NHAA_SUPERVISOR");
+  await page.goto("/supervisor");
+  await expect(page.getByTestId("supervisor-dashboard")).toBeVisible();
+
+  // The home page: the session ends here, so the navbar offers Staff login, not Open portal.
+  await page.goto("/");
+  await expect(page.getByTestId("nav-staff-login")).toBeVisible();
+  await expect(page.getByTestId("nav-portal")).toHaveCount(0);
+  await page.getByTestId("nav-staff-login").click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByTestId("forgot-link")).toBeVisible();
+
+  // Back button, bookmark or typed address: still signed out, on the page and in the API.
+  await page.goto("/supervisor");
+  await expect(page).toHaveURL(/\/login\?next=%2Fsupervisor$/);
+  expect((await page.request.get("/api/v1/staff/me")).status()).toBe(401);
+});

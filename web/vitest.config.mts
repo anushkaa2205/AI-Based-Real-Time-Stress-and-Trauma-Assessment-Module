@@ -7,6 +7,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // next-auth imports "next/server" without an extension; let Vite resolve it (tests/unit/proxy.test.ts).
+    server: { deps: { inline: ["next-auth"] } },
     include: ["tests/unit/**/*.test.ts"],
     coverage: {
       provider: "v8",
