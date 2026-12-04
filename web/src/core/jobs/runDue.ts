@@ -21,7 +21,7 @@ import { redact } from "@/core/privacy/redact";
 import { activeConfig } from "@/core/scoring/activeConfig";
 import { isMinor, type CaseContextInput } from "@/core/scoring/context";
 import { db } from "@/lib/db";
-import { SUPERVISORS, roleChannel, type OutboundEvent } from "@/lib/realtime/channels";
+import { SUPERVISORS, type OutboundEvent } from "@/lib/realtime/channels";
 import { publish } from "@/lib/realtime/publish";
 import { Alert, Case, Indicator, Interaction, Job, Message } from "@/models";
 
@@ -37,11 +37,12 @@ export function backoff(attempts: number, nowMs: number): Date {
   return new Date(nowMs + Math.min(30, 2 ** Math.max(0, attempts - 1)) * 60_000);
 }
 
-/** Who gets an escalated alert at each level (FR-ALR-03): 1 = supervisors, 2 = district officers. */
-export function escalationChannel(level: number, districtId: string | null): string | null {
-  if (level === 1) return SUPERVISORS;
-  if (level === 2 && districtId) return roleChannel("DISTRICT_OFFICER", districtId);
-  return null;
+/**
+ * Who gets an escalated alert at each level (FR-ALR-03): level 1 = supervisors, and escalation stops there
+ * (four roles only, 4 Dec 2026: district officers were removed). Nothing is sent for any other level.
+ */
+export function escalationChannel(level: number): string | null {
+  return level === 1 ? SUPERVISORS : null;
 }
 
 async function escalate(payload: { alertId?: string; level?: number }, now: Date): Promise<Outcome> {
@@ -50,7 +51,7 @@ async function escalate(payload: { alertId?: string; level?: number }, now: Date
   const level = Math.min(maxLevel, Number(payload.level ?? 1));
   const alert = await Alert.findById(payload.alertId);
   if (!alert || alert.status !== "OPEN" || alert.escalationLevel >= level) return { done: true };
-  const caseDoc = await Case.findById(alert.caseId).select("docketNumber districtId").lean();
+  const caseDoc = await Case.findById(alert.caseId).select("docketNumber").lean();
   alert.escalationLevel = level;
   const nextAt = level < maxLevel ? new Date(now.getTime() + config.alertPolicy.criticalAckTimeoutSec * 1000) : undefined;
   alert.escalateAt = nextAt;
@@ -63,7 +64,7 @@ async function escalate(payload: { alertId?: string; level?: number }, now: Date
     entityId: ID(alert._id),
     metadata: { escalationLevel: level },
   });
-  const channel = escalationChannel(level, caseDoc?.districtId ? ID(caseDoc.districtId) : null);
+  const channel = escalationChannel(level);
   const events: OutboundEvent[] = channel
     ? [
         {

@@ -328,7 +328,7 @@ describe("explanation (task 2.7, FR-RISK-04)", () => {
 
 describe("scoring config v3 (task M.3)", () => {
   it("has no screener source and keeps the other weights (Appendix A)", () => {
-    expect(cfg.version).toBe(3);
+    expect(cfg.version).toBe(4); // v4 (4 Dec 2026, four roles) changed only responsible roles and the escalation chain
     expect(Object.keys(cfg.sourceWeights).sort()).toEqual(["CONTEXT", "SAFETY_LEXICON", "TEXT_NLP", "VOICE"]);
     expect(cfg.sourceWeights).toMatchObject({ TEXT_NLP: 0.4, SAFETY_LEXICON: 0.4, CONTEXT: 0.15, VOICE: 0.15 });
   });

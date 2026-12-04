@@ -7,7 +7,7 @@ import type { ScoringConfig } from "./types";
 import { DEFAULT_ALLOCATION_POLICY_CONFIG } from "./allocationDefaults";
 
 export const DEFAULT_CONFIG: ScoringConfig = {
-  version: 3, // v2: OV-9 "not safe right now" → minimum High · v3: screener source removed (task M.3)
+  version: 4, // v2: OV-9 "not safe right now" → minimum High · v3: screener source removed (task M.3) · v4: four staff roles only (4 Dec 2026)
 
   // Appendix A, step 2 (sums to 1)
   dimensionWeights: {
@@ -140,7 +140,7 @@ export const DEFAULT_CONFIG: ScoringConfig = {
       id: "REC-WITNESS-PROTECTION",
       type: "WITNESS_PROTECTION",
       anyOf: [{ override: "OV-7" }, { fact: "WITNESS_UNDER_THREAT" }],
-      responsibleRole: "DISTRICT_OFFICER",
+      responsibleRole: "COUNSELLOR", // handled inside the helpline since v4 (was DISTRICT_OFFICER)
       urgencyByBand: { CRITICAL: "WITHIN_24_H", HIGH: "WITHIN_24_H", MODERATE: "WITHIN_24_H", LOW: "WITHIN_24_H" },
       requiresApproval: true,
       reason: "Witness protection: pressure to withdraw or a witness under threat",
@@ -150,7 +150,7 @@ export const DEFAULT_CONFIG: ScoringConfig = {
       id: "REC-MEDICAL",
       type: "MEDICAL_ASSISTANCE",
       anyOf: [{ override: "OV-3" }, { fact: "SEXUAL_OFFENCE" }],
-      responsibleRole: "WELFARE_OFFICER",
+      responsibleRole: "COUNSELLOR", // handled inside the helpline since v4 (was WELFARE_OFFICER)
       urgencyByBand: { CRITICAL: "IMMEDIATE", HIGH: "WITHIN_24_H", MODERATE: "WITHIN_24_H", LOW: "WITHIN_24_H" },
       requiresApproval: true,
       reason: "Medical examination or treatment: injury or sexual offence",
@@ -159,7 +159,7 @@ export const DEFAULT_CONFIG: ScoringConfig = {
       id: "REC-LEGAL-AID",
       type: "LEGAL_AID",
       anyOf: [{ fact: "COMPLAINT_NOT_REGISTERED" }, { fact: "RIGHTS_CONFUSION" }, { fact: "LONG_RUNNING_CASE" }],
-      responsibleRole: "WELFARE_OFFICER",
+      responsibleRole: "COUNSELLOR", // handled inside the helpline since v4 (was WELFARE_OFFICER)
       urgencyByBand: { CRITICAL: "WITHIN_72_H", HIGH: "WITHIN_72_H", MODERATE: "WITHIN_72_H", LOW: "WITHIN_72_H" },
       requiresApproval: true,
       reason: "Legal aid: complaint not registered, unsure of rights, or a long-running case",
@@ -169,7 +169,7 @@ export const DEFAULT_CONFIG: ScoringConfig = {
       id: "REC-REHAB-ISOLATION",
       type: "REHABILITATION_RELIEF",
       anyOf: [{ dimension: "SOCIAL_ISOLATION", gte: 0.5 }, { override: "OV-8" }],
-      responsibleRole: "WELFARE_OFFICER",
+      responsibleRole: "COUNSELLOR", // handled inside the helpline since v4 (was WELFARE_OFFICER)
       urgencyByBand: { CRITICAL: "WITHIN_72_H", HIGH: "WITHIN_72_H", MODERATE: "WITHIN_72_H", LOW: "WITHIN_72_H" },
       requiresApproval: true,
       reason: "Rehabilitation and relief: isolation, boycott or displacement",
@@ -187,7 +187,7 @@ export const DEFAULT_CONFIG: ScoringConfig = {
 
   alertPolicy: {
     criticalAckTimeoutSec: 120,
-    escalationChain: ["COUNSELLOR", "NHAA_SUPERVISOR", "DISTRICT_OFFICER"],
+    escalationChain: ["COUNSELLOR", "NHAA_SUPERVISOR"], // v4: stops at supervisors (district officers removed)
   },
 
   // Automatic allocation (AL-D4, docs/hasini_allocation.md §2.3, §3.1)

@@ -18,7 +18,7 @@ const ScoringConfigSchema = new Schema(
     recommendationRules: { type: Schema.Types.Mixed, required: true }, // Appendix C
     alertPolicy: {
       criticalAckTimeoutSec: { type: Number, default: 120 },
-      escalationChain: { type: [String], default: ["COUNSELLOR", "NHAA_SUPERVISOR", "DISTRICT_OFFICER"] },
+      escalationChain: { type: [String], default: ["COUNSELLOR", "NHAA_SUPERVISOR"] },
     },
     // Automatic allocation limits (AL-D4, FR-CASE-02). Missing on configs saved before it: validation fills the defaults.
     allocationPolicy: {

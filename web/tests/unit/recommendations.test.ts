@@ -49,7 +49,7 @@ describe("recommendation engine (task 2.9, Appendix C)", () => {
   it("pressure to withdraw → witness protection with its legal basis (FR-REC-04)", () => {
     const p = evaluateRecommendations(input("HIGH", {}, ["OV-7"]), cfg).find((r) => r.type === "WITNESS_PROTECTION");
     expect(p?.legalBasis).toMatch(/Prevention of Atrocities/);
-    expect(p?.responsibleRole).toBe("DISTRICT_OFFICER");
+    expect(p?.responsibleRole).toBe("COUNSELLOR"); // handled inside the helpline since config v4 (4 Dec 2026)
   });
 
   it("injury → immediate medical assistance; sexual offence → medical within 24 h", () => {
