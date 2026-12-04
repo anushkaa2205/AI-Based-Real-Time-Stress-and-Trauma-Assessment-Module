@@ -13,7 +13,7 @@ import { RealtimeProvider, type RealtimeConfig } from "@/components/realtime/rea
 import { access } from "@/core/policies/rbac";
 import { env } from "@/lib/env";
 import { SUPERVISORS, roleChannel, userChannel } from "@/lib/realtime/channels";
-import { canOpen, navFor, pageKeyOf } from "@/lib/staff-nav";
+import { caseHrefFor, homeFor, navFor, pageHref } from "@/lib/staff-nav";
 import { currentStaff } from "@/lib/staff-session";
 import { SHIFT_ROLES } from "@/models/enums";
 import { DutyToggle } from "./duty-toggle";
@@ -25,7 +25,8 @@ export default async function StaffLayout({ children }: { children: React.ReactN
   if (!user) redirect("/login");
   const t = await getTranslations("staff");
   const roleLabel = t(`roles.${user.role}`);
-  const nav = navFor(user.role).map((p) => ({ href: p.href, label: t(`nav.${pageKeyOf(p.href) ?? "counsellor"}`) }));
+  // Role addresses (4 Dec 2026): each menu item links to this role's own address for the page.
+  const nav = navFor(user.role).map((p) => ({ key: p.key, href: p.href, label: t(`nav.${p.key}`) }));
 
   const e = env();
   // Only the public key and cluster go to the browser; the secret never leaves the server.
@@ -53,14 +54,14 @@ export default async function StaffLayout({ children }: { children: React.ReactN
         <aside className="panel-night flex flex-col gap-6 px-3 py-4 md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:px-4 md:py-5">
           <div className="flex items-center justify-between gap-3 px-1">
             {/* Named "Nivara, My portal": the spoken name starts with the visible word (WCAG 2.5.3, AC-ACC-01). */}
-            <Link href="/staff" className="no-underline">
+            <Link href={homeFor(user.role)} className="no-underline">
               <Wordmark tone="light" />
               <span className="sr-only">, {t("shell.myPortal")}</span>
             </Link>
             <span className="tag border-white/15 bg-white/10 text-white/80 md:hidden">{roleLabel}</span>
           </div>
           <nav aria-label={t("shell.staffNav")} className="md:flex-1">
-            <StaffNavLinks items={nav} unassignedBadgeOn={access(user, "case.assign") ? "/counsellor" : undefined} />
+            <StaffNavLinks items={nav} unassignedBadgeOn={access(user, "case.assign") ? pageHref("counsellor", user.role) : undefined} />
           </nav>
           <div className="flex flex-col gap-3 border-t border-white/10 pt-4">
             {/* Task A.3, AL-D10: every shift role (counsellor, operator, supervisor) has the switch. */}
@@ -84,7 +85,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
                 alertChannels={alertChannels}
                 noticeChannels={user.role === "NHAA_SUPERVISOR" ? [SUPERVISORS] : []}
                 showAlerts={showAlerts}
-                caseHref={canOpen(user.role, "counsellor") ? "/counsellor/case" : null}
+                caseHref={caseHrefFor(user.role)}
               />
             )}
             <LanguageSwitcher />

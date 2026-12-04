@@ -57,7 +57,7 @@ test("no counsellor on duty: the case waits, shows in the supervisor's list, and
   const list = await (await page.request.get("/api/v1/staff/cases/unassigned")).json();
   expect((list.items as { docketNumber: string }[]).some((i) => i.docketNumber === v.docketNumber) || list.total > list.items.length).toBe(true);
 
-  await page.goto("/counsellor");
+  await page.goto("/supervisor/cases");
   await expect(page.getByTestId("unassigned-cases")).toBeVisible();
   await expect(page.getByTestId("unassigned-badge")).toBeVisible();
   // The list is risk-sorted and the shared database holds an old backlog, so assign through the same API the

@@ -11,6 +11,8 @@ import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { Wordmark } from "@/components/public/wordmark";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
+import { homeFor } from "@/lib/staff-nav";
+import { ROLES, type Role } from "@/models/enums";
 
 async function post(path: string, body: unknown): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
   const res = await fetch(path, {
@@ -33,11 +35,13 @@ export function LoginForm({ notice = null }: { notice?: "changed" | "reset" | nu
     const form = new FormData(e.currentTarget);
     setBusy(true);
     setError(null);
-    const { ok, status } = await post("/api/v1/staff/auth/login", { email: form.get("email"), password: form.get("password") });
+    const { ok, status, data } = await post("/api/v1/staff/auth/login", { email: form.get("email"), password: form.get("password") });
     setBusy(false);
     // A server fault (usually the database being unreachable) is not a wrong password: say so.
     if (!ok) return setError(status >= 500 ? t("unavailable") : t("failed"));
-    router.replace("/staff");
+    // Role addresses: straight to the role's own home (a counsellor to /counsellor, a supervisor to /supervisor).
+    const role = (data as { user?: { role?: string } } | null)?.user?.role;
+    router.replace(role && (ROLES as readonly string[]).includes(role) ? homeFor(role as Role) : "/staff");
   }
 
   return (

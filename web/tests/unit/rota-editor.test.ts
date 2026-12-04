@@ -47,10 +47,10 @@ describe("extra shift times (India time)", () => {
 
 describe("Rota page", () => {
   it("is in the supervisor's menu and nobody else's", () => {
-    expect(STAFF_PAGES.rota.href).toBe("/rota");
+    expect(STAFF_PAGES.rota.href).toBe("/supervisor/rota"); // role addresses (4 Dec 2026)
     for (const role of ROLES) {
       expect(canOpen(role, "rota")).toBe(role === "NHAA_SUPERVISOR");
-      expect(navFor(role).some((p) => p.href === "/rota")).toBe(role === "NHAA_SUPERVISOR");
+      expect(navFor(role).some((p) => p.href === "/supervisor/rota")).toBe(role === "NHAA_SUPERVISOR");
     }
   });
 });

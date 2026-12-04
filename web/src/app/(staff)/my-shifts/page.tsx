@@ -1,16 +1,9 @@
-/** My shifts (supervisor portal 3.3): a counsellor or operator sees their own shifts and leave for two weeks. */
-import { getTranslations } from "next-intl/server";
-import { MyShifts } from "@/components/staff/my-shifts";
-import { PageHeader } from "@/components/staff/page-header";
+/** Old address of My shifts. Kept so old links work: sends each role to its own address. */
+import { redirect } from "next/navigation";
+import { pageHref } from "@/lib/staff-nav";
 import { requirePage } from "@/lib/staff-session";
 
 export default async function Page() {
-  await requirePage("myShifts");
-  const t = await getTranslations("staff.myShifts");
-  return (
-    <section className="flex flex-col gap-8">
-      <PageHeader title={t("title")} lead={t("lead")} />
-      <MyShifts />
-    </section>
-  );
+  const user = await requirePage("myShifts");
+  redirect(pageHref("myShifts", user.role));
 }

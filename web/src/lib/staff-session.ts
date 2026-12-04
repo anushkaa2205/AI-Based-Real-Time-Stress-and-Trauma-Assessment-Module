@@ -8,7 +8,7 @@ import { forbidden, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import type { PolicyUser } from "@/core/policies/rbac";
 import { db } from "@/lib/db";
-import { canOpen, type StaffPageKey } from "@/lib/staff-nav";
+import { canOpen, pageHref, type StaffPageKey } from "@/lib/staff-nav";
 import type { Role } from "@/models/enums";
 import { User } from "@/models/user";
 
@@ -44,11 +44,16 @@ export async function currentStaff(): Promise<StaffUser | null> {
   };
 }
 
-/** Page guard: redirect to /login when signed out, 403 when the role may not open the page. */
-export async function requirePage(page: StaffPageKey): Promise<StaffUser> {
+/**
+ * Page guard: redirect to /login when signed out, 403 when the role may not open the page.
+ * `here` (role addresses, 4 Dec 2026): the address being opened; if this role's address for the page is
+ * different, they are sent there (a supervisor opening /counsellor lands on /supervisor/cases).
+ */
+export async function requirePage(page: StaffPageKey, here?: string): Promise<StaffUser> {
   const user = await currentStaff();
   if (!user) redirect("/login");
   if (user.mustChangePassword) redirect("/change-password");
   if (!canOpen(user.role, page)) forbidden();
+  if (here !== undefined && pageHref(page, user.role) !== here) redirect(pageHref(page, user.role));
   return user;
 }

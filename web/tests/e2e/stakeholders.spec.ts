@@ -63,14 +63,14 @@ test("police see nothing until a counsellor approves; then only a minimal action
   expect((await long.json()).code).toBe("REFERRAL_TOO_DETAILED");
 
   // The counsellor approves from the case page (the shared test database holds many older proposals).
-  await counsellor.goto(`/counsellor/case/${v.caseId}`);
+  await counsellor.goto(`/counsellor/cases/${v.caseId}`);
   const row = counsellor.getByTestId("rec-actions-POLICE_INTERVENTION");
   await row.getByRole("button", { name: "Approve" }).click();
   await expect(row.getByRole("note")).toContainText("outside agency");
   await row.getByPlaceholder(/Village or ward/).fill("Ward 7 (synthetic)");
   await row.getByRole("button", { name: "Approve and send referral" }).click();
   await expect(counsellor.getByTestId("case-message")).toContainText("referral was sent");
-  await counsellor.goto("/approvals");
+  await counsellor.goto("/counsellor/approvals");
   await expect(counsellor.getByTestId("approval-inbox")).toBeVisible();
   const again = await counsellor.request.post(`/api/v1/staff/recommendations/${rec!.id}/decision`, { data: { decision: "APPROVE" } });
   expect(again.status()).toBe(409);

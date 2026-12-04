@@ -25,7 +25,7 @@ export function waitedFor(since: string, now: Date): { unit: "minutes" | "hours"
 
 const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
-export function SupervisorDashboardView({ caseHref }: { caseHref: string | null }) {
+export function SupervisorDashboardView({ caseHref, rotaHref }: { caseHref: string | null; rotaHref: string }) {
   const t = useTranslations("staff.dashboard");
   const st = useTranslations("staff");
   const lang = useTranslations("languageNames");
@@ -223,7 +223,7 @@ export function SupervisorDashboardView({ caseHref }: { caseHref: string | null 
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="section-title">{t("gaps")}</h2>
-          <Link href="/rota" className="link text-sm">
+          <Link href={rotaHref} className="link text-sm">
             {t("rota")}
           </Link>
         </div>

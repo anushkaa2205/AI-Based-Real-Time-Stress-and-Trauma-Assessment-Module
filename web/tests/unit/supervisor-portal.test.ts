@@ -23,7 +23,7 @@ describe("Admin folded into Supervisor", () => {
       expect(can(u("NHAA_SUPERVISOR"), action), action).toBe(true);
     }
     const hrefs = navFor("NHAA_SUPERVISOR").map((p) => p.href);
-    expect(hrefs).toEqual(expect.arrayContaining(["/admin", "/admin/audit", "/staff-accounts", "/rota"]));
+    expect(hrefs).toEqual(expect.arrayContaining(["/supervisor/admin", "/supervisor/audit", "/supervisor/staff", "/supervisor/rota"])); // role addresses
   });
   it("counsellors, operators and police get none of it", () => {
     for (const role of ["COUNSELLOR", "OPERATOR", "POLICE_LIAISON"] as const) {
@@ -232,9 +232,9 @@ describe("copy last week (supervisor portal 3.3)", () => {
 
 describe("My shifts (supervisor portal 3.3)", () => {
   it("counsellors and operators get the page; supervisors use the rota instead", () => {
-    expect(navFor("COUNSELLOR").map((p) => p.href)).toContain("/my-shifts");
-    expect(navFor("OPERATOR").map((p) => p.href)).toContain("/my-shifts");
-    expect(navFor("POLICE_LIAISON").map((p) => p.href)).not.toContain("/my-shifts");
+    expect(navFor("COUNSELLOR").map((p) => p.href)).toContain("/counsellor/my-shifts");
+    expect(navFor("OPERATOR").map((p) => p.href)).toContain("/operator/my-shifts");
+    expect(navFor("POLICE_LIAISON").some((p) => p.key === "myShifts")).toBe(false);
   });
   it("lists shifts that have not ended, up to the limit, oldest first", () => {
     const now = new Date("2026-12-07T05:00:00Z"); // Monday 10:30 India time

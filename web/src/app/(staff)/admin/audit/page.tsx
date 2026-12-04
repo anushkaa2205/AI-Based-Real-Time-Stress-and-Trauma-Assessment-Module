@@ -1,16 +1,6 @@
-/** Audit log for the auditor (task 8.6, FR-AUD-03). */
-import { getTranslations } from "next-intl/server";
-import { AuditViewer } from "@/components/staff/audit-viewer";
-import { requirePage } from "@/lib/staff-session";
+/** Audit log for auditors (supervisors use /supervisor/audit). */
+import { AuditView } from "../../_views/audit";
 
-export default async function Page() {
-  await requirePage("audit");
-  const t = await getTranslations("staff.pages");
-  return (
-    <section className="flex flex-col gap-4">
-      <h1 className="page-title">{t("auditTitle")}</h1>
-      <p className="text-sm text-ink-3">{t("auditLead")}</p>
-      <AuditViewer />
-    </section>
-  );
+export default function Page() {
+  return <AuditView here="/admin/audit" />;
 }
