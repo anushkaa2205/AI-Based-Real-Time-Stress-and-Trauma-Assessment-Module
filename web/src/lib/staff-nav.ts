@@ -6,6 +6,9 @@
  * Role addresses (4 Dec 2026): a page several roles share has its own address for each role, so the address bar
  * always says whose portal it is (a supervisor's case queue is /supervisor/cases, a counsellor's is /counsellor).
  * `href` is the address for every role not listed in `byRole`. Opening another role's address sends you to yours.
+ *
+ * Four roles (4 Dec 2026): operator, counsellor, NHAA supervisor, police liaison. `/admin`, `/admin/audit`, `/analytics`
+ * and `/staff-accounts` were the removed roles' addresses; they now only forward a supervisor to `/supervisor/...`.
  */
 import { rolesFor } from "@/core/policies/rbac";
 import type { Role } from "@/models/enums";
@@ -36,9 +39,7 @@ export const STAFF_PAGES = {
   staffAccounts: { href: "/staff-accounts", byRole: { NHAA_SUPERVISOR: "/supervisor/staff" }, label: "Staff accounts", roles: rolesFor("staff.manage") }, // staff accounts (2 Dec 2026)
   reports: { href: "/supervisor/reports", label: "Reports", roles: rolesFor("supervisor.reports") }, // supervisor portal part 7
   allocationSettings: { href: "/supervisor/settings", label: "Allocation settings", roles: rolesFor("allocation.settings") }, // supervisor portal part 7
-  district: { href: "/district", label: "District dashboard", roles: ["DISTRICT_OFFICER"] },
   police: { href: "/police", label: "Action requests", roles: ["POLICE_LIAISON"] },
-  welfare: { href: "/welfare", label: "Referrals", roles: ["WELFARE_OFFICER"] },
   analytics: { href: "/analytics", byRole: { NHAA_SUPERVISOR: "/supervisor/analytics" }, label: "Analytics", roles: rolesFor("analytics.read") },
   admin: { href: "/admin", byRole: { NHAA_SUPERVISOR: "/supervisor/admin" }, label: "Administration", roles: rolesFor("admin.users") },
   audit: { href: "/admin/audit", byRole: { NHAA_SUPERVISOR: "/supervisor/audit" }, label: "Audit log", roles: rolesFor("audit.read") },
@@ -50,13 +51,7 @@ export const ROLE_HOME: Record<Role, StaffPageKey> = {
   OPERATOR: "operator",
   NHAA_SUPERVISOR: "dashboard", // supervisor portal part 4
   COUNSELLOR: "counsellor",
-  DISTRICT_OFFICER: "district",
   POLICE_LIAISON: "police",
-  WELFARE_OFFICER: "welfare",
-  STATE_ADMIN: "analytics",
-  MINISTRY_ADMIN: "analytics",
-  SYS_ADMIN: "admin",
-  AUDITOR: "audit",
 };
 
 /** The page's address for this role. */
@@ -95,11 +90,5 @@ export const ROLE_LABEL: Record<Role, string> = {
   OPERATOR: "Operator",
   NHAA_SUPERVISOR: "NHAA supervisor",
   COUNSELLOR: "Counsellor",
-  DISTRICT_OFFICER: "District officer",
   POLICE_LIAISON: "Police liaison",
-  WELFARE_OFFICER: "Welfare officer",
-  STATE_ADMIN: "State admin",
-  MINISTRY_ADMIN: "Ministry admin",
-  SYS_ADMIN: "System admin",
-  AUDITOR: "Auditor",
 };

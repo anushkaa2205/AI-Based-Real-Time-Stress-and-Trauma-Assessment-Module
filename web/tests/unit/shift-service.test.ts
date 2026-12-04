@@ -93,7 +93,7 @@ describe("contracts", () => {
 });
 
 describe("who may use the shift API", () => {
-  const u = (role: Role): PolicyUser => ({ id: "u1", role, districtId: "d1", stateId: "s1" });
+  const u = (role: Role): PolicyUser => ({ id: "u1", role, districtId: "d1" });
   it("only the supervisor manages the rota, extra shifts and coverage; a counsellor gets 403 on /shifts/*", () => {
     for (const role of ROLES) expect(can(u(role), "shift.manage")).toBe(role === "NHAA_SUPERVISOR");
   });

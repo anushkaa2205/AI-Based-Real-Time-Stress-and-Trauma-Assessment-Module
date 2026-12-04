@@ -14,6 +14,8 @@ import type { Role } from "@/models/enums";
 import { User } from "@/models/user";
 
 export interface StaffUser extends PolicyUser {
+  /** Profile only (GET /me); no permission uses it since the state roles were removed (4 Dec 2026). */
+  stateId: string | null;
   name: string;
   email: string;
   languages: string[];

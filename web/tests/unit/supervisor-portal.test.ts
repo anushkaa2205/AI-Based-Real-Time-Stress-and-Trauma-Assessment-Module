@@ -247,7 +247,7 @@ describe("My shifts (supervisor portal 3.3)", () => {
 describe("supervisor dashboard (supervisor portal part 4)", () => {
   it("only supervisors open the dashboard, and it is their home page", () => {
     expect(can(u("NHAA_SUPERVISOR"), "supervisor.dashboard")).toBe(true);
-    for (const role of ["COUNSELLOR", "OPERATOR", "POLICE_LIAISON", "DISTRICT_OFFICER"] as const) expect(can(u(role), "supervisor.dashboard"), role).toBe(false);
+    for (const role of ["COUNSELLOR", "OPERATOR", "POLICE_LIAISON"] as const) expect(can(u(role), "supervisor.dashboard"), role).toBe(false);
     expect(homeFor("NHAA_SUPERVISOR")).toBe("/supervisor");
   });
   it("joins rota gap hours with the same gaps into ranges", () => {

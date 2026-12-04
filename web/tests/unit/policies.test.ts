@@ -13,44 +13,43 @@ import { ROLES, type Role } from "@/models/enums";
 /**
  * API_CONTRACTS.md §4, transcribed independently of rbac.ts.
  * F = always full (✅) · C = full only in scope / when conditions hold (🔸, own calls, assigned, consent)
- * R = reduced fields, only in scope (🔸🔒) · - = forbidden
- * Column order: OPERATOR NHAA_SUPERVISOR COUNSELLOR DISTRICT_OFFICER POLICE_LIAISON WELFARE_OFFICER
- *               STATE_ADMIN MINISTRY_ADMIN SYS_ADMIN AUDITOR
+ * - = forbidden
+ * Column order: OPERATOR NHAA_SUPERVISOR COUNSELLOR POLICE_LIAISON (four roles, 4 Dec 2026: the district, welfare,
+ * state, ministry, system admin and auditor columns and the reduced view were removed)
  */
 const MATRIX: Record<Action, string> = {
-  "staff.self": "F F F F F F F F F F",
-  "case.list": "F F F R - - R - - -",
-  "case.read": "C F C R - - R - - -",
-  "case.transcript.read": "C C C - - - - - - -",
-  "case.assessment.read": "F F C R - - - - - -",
-  "case.review": "- F C - - - - - - -",
-  "recommendation.decide": "- F C C - - - - - -",
-  "referral.list": "- F C C C C C - - -",
-  "referral.update": "- F C C C C - - - -", // counsellor: internal support tasks of their own cases (4 Dec 2026)
-  "alert.read": "F F C C - - - - - -",
-  "followup.manage": "- F C C - - - - - -",
-  "shift.self": "F F F - - - - - - -",
-  "shift.manage": "- F - - - - - - - -",
-  "case.assign": "- F - - - - - - - -",
-  "supervisor.dashboard": "- F - - - - - - - -",
-  "case.oversee": "- F - - - - - - - -",
-  "allocation.settings": "- F - - - - - - - -",
-  "supervisor.reports": "- F - - - - - - - -",
-  "staff.manage": "- F - - - - - - F -", // staff accounts (2 Dec 2026): counsellor and operator accounts only
-  "analytics.read": "- F - C - - C F - -",
-  "identity.read": "- F C - - - - - - -",
-  "scoringConfig.read": "- F - - - - - - F F", // supervisor portal: Admin folded into Supervisor (3 Dec 2026)
-  "scoringConfig.write": "- F - - - - - - F -",
-  "admin.users": "- F - - - - - - F -",
-  "audit.read": "- F - - - - - - - F",
-  "portal.takeover": "- F - - - - - - - -",
+  "staff.self": "F F F F",
+  "case.list": "F F F -",
+  "case.read": "C F C -",
+  "case.transcript.read": "C C C -",
+  "case.assessment.read": "F F C -",
+  "case.review": "- F C -",
+  "recommendation.decide": "- F C -",
+  "referral.list": "- F C C",
+  "referral.update": "- F C C", // counsellor: internal support tasks of their own cases (4 Dec 2026)
+  "alert.read": "F F C -",
+  "followup.manage": "- F C -",
+  "shift.self": "F F F -",
+  "shift.manage": "- F - -",
+  "case.assign": "- F - -",
+  "supervisor.dashboard": "- F - -",
+  "case.oversee": "- F - -",
+  "allocation.settings": "- F - -",
+  "supervisor.reports": "- F - -",
+  "staff.manage": "- F - -", // staff accounts (2 Dec 2026): counsellor and operator accounts only
+  "analytics.read": "- F - -",
+  "identity.read": "- F C -",
+  "scoringConfig.read": "- F - -", // supervisor portal: Admin folded into Supervisor (3 Dec 2026)
+  "scoringConfig.write": "- F - -",
+  "admin.users": "- F - -",
+  "audit.read": "- F - -",
+  "portal.takeover": "- F - -",
 };
 
 const userOf = (role: Role, extra: Partial<PolicyUser> = {}): PolicyUser => ({
   id: "u1",
   role,
   districtId: "d1",
-  stateId: "s1",
   isOnDuty: false,
   ...extra,
 });
@@ -58,27 +57,19 @@ const userOf = (role: Role, extra: Partial<PolicyUser> = {}): PolicyUser => ({
 /** Satisfies every condition for the role. */
 const inScope = (role: Role): PolicyResource => ({
   districtId: "d1",
-  stateId: "s1",
   operatorIds: ["u1"],
   assignedCounsellorId: "u1",
-  escalated: true,
   shareWithCounsellor: true,
   referralTargetRole: role,
-  recommendationType: "POLICE_INTERVENTION",
-  alertEscalationLevel: 2,
 });
 
 /** Violates every condition. */
 const outOfScope: PolicyResource = {
   districtId: "d2",
-  stateId: "s2",
   operatorIds: [],
   assignedCounsellorId: "someone-else",
-  escalated: false,
   shareWithCounsellor: false,
-  referralTargetRole: "COUNSELLOR",
-  recommendationType: "COUNSELLING",
-  alertEscalationLevel: 0,
+  referralTargetRole: "OPERATOR", // matches no role's own referrals (and is not an internal task)
 };
 
 describe("authorisation matrix, every cell (task 1.7)", () => {
@@ -101,10 +92,6 @@ describe("authorisation matrix, every cell (task 1.7)", () => {
         break;
       case "C":
         expect(inside).toBe("full");
-        expect(outside).toBeNull();
-        break;
-      case "R":
-        expect(inside).toBe("reduced");
         expect(outside).toBeNull();
         break;
       default:
@@ -143,37 +130,26 @@ describe("matrix conditions", () => {
     expect(can(c, "identity.read", { assignedCounsellorId: "u1", shareWithCounsellor: true })).toBe(true);
   });
 
-  it("state admins see only escalated cases in their state", () => {
-    const s = userOf("STATE_ADMIN");
-    expect(access(s, "case.read", { stateId: "s1", escalated: false })).toBeNull();
-    expect(access(s, "case.read", { stateId: "s1", escalated: true })).toBe("reduced");
-    expect(access(s, "case.read", { stateId: "s2", escalated: true })).toBeNull();
+  it("police see only police referrals, never the internal support tasks (rule 8)", () => {
+    const p = userOf("POLICE_LIAISON");
+    expect(can(p, "referral.list", { districtId: "d1", referralTargetRole: "POLICE_LIAISON" })).toBe(true);
+    expect(can(p, "referral.list", { districtId: "d1", referralTargetRole: "COUNSELLOR" })).toBe(false);
+    expect(can(p, "referral.update", { districtId: "d1", referralTargetRole: "COUNSELLOR" })).toBe(false);
   });
 
-  it("district officers decide only police/protection recommendations", () => {
-    const d = userOf("DISTRICT_OFFICER");
-    expect(can(d, "recommendation.decide", { districtId: "d1", recommendationType: "WITNESS_PROTECTION" })).toBe(true);
-    expect(can(d, "recommendation.decide", { districtId: "d1", recommendationType: "COUNSELLING" })).toBe(false);
+  it("a counsellor moves internal tasks of their own cases only, never a police task", () => {
+    const c = userOf("COUNSELLOR");
+    expect(can(c, "referral.update", { assignedCounsellorId: "u1", referralTargetRole: "COUNSELLOR" })).toBe(true);
+    expect(can(c, "referral.update", { assignedCounsellorId: "other", referralTargetRole: "COUNSELLOR" })).toBe(false);
+    expect(can(c, "referral.update", { assignedCounsellorId: "u1", referralTargetRole: "POLICE_LIAISON" })).toBe(false);
   });
 
-  it("district officers see alerts only once escalated to them", () => {
-    const d = userOf("DISTRICT_OFFICER");
-    expect(can(d, "alert.read", { districtId: "d1", alertEscalationLevel: 1 })).toBe(false);
-    expect(can(d, "alert.read", { districtId: "d1", alertEscalationLevel: 2 })).toBe(true);
-  });
-
-  it("police see only police referrals, welfare only welfare ones", () => {
-    expect(can(userOf("POLICE_LIAISON"), "referral.list", { districtId: "d1", referralTargetRole: "WELFARE_OFFICER" })).toBe(false);
-    expect(can(userOf("WELFARE_OFFICER"), "referral.list", { districtId: "d1", referralTargetRole: "POLICE_LIAISON" })).toBe(false);
-  });
-
-  it("a scoped role without a district or state assigned is denied", () => {
-    expect(can(userOf("DISTRICT_OFFICER", { districtId: null }), "case.list")).toBe(false);
-    expect(can(userOf("STATE_ADMIN", { stateId: null }), "analytics.read")).toBe(false);
+  it("a police liaison without a district is denied", () => {
+    expect(can(userOf("POLICE_LIAISON", { districtId: null }), "referral.list")).toBe(false);
   });
 
   it("police get 403 on every case, transcript, indicator and assessment action (AC-DSH-01)", () => {
-    for (const role of ["POLICE_LIAISON", "WELFARE_OFFICER"] as const) {
+    for (const role of ["POLICE_LIAISON"] as const) {
       for (const action of ["case.list", "case.read", "case.transcript.read", "case.assessment.read", "identity.read"] as const) {
         expect(can(userOf(role), action, inScope(role)), `${role} ${action}`).toBe(false);
       }
@@ -182,11 +158,9 @@ describe("matrix conditions", () => {
 });
 
 describe("listScope", () => {
-  it("scopes queries by district, state or nothing", () => {
+  it("scopes queries by owner, district (police) or nothing", () => {
     expect(listScope(userOf("COUNSELLOR"), "case.list")).toEqual({ kind: "own", userId: "u1" }); // A.6b
     expect(listScope(userOf("NHAA_SUPERVISOR"), "case.list")).toEqual({ kind: "all" });
-    expect(listScope(userOf("DISTRICT_OFFICER"), "case.list")).toEqual({ kind: "district", districtId: "d1" });
-    expect(listScope(userOf("STATE_ADMIN"), "case.list")).toEqual({ kind: "state", stateId: "s1" });
     expect(listScope(userOf("POLICE_LIAISON"), "referral.list")).toEqual({ kind: "district", districtId: "d1" });
     expect(listScope(userOf("POLICE_LIAISON"), "case.list")).toBeNull();
   });
@@ -257,17 +231,8 @@ describe("role serialisers", () => {
     expect(out.latestAssessment).toHaveProperty("dimensions");
   });
 
-  it("strips narrative, context and breakdown for district officers", () => {
-    const out = serializeCaseDetail(userOf("DISTRICT_OFFICER"), detail, { districtId: "d1" });
-    const json = JSON.stringify(out);
-    for (const field of ["summary", "context", "dimensions", "topEvidence", "explanation"]) {
-      expect(json).not.toContain(`"${field}"`);
-    }
-    expect(out.latestAssessment).toEqual({ id: id(1), interactionId: id(2), seq: 3, svi: 81, band: "CRITICAL", createdAt: now });
-  });
-
-  it("refuses case and assessment data for police and welfare", () => {
-    for (const role of ["POLICE_LIAISON", "WELFARE_OFFICER"] as const) {
+  it("refuses case and assessment data for police", () => {
+    for (const role of ["POLICE_LIAISON"] as const) {
       const u = userOf(role);
       expect(() => serializeCaseDetail(u, detail, { districtId: "d1" })).toThrow(ForbiddenError);
       expect(() => serializeCaseQueueItem(u, queueItem, { districtId: "d1" })).toThrow(ForbiddenError);
@@ -275,8 +240,7 @@ describe("role serialisers", () => {
     }
   });
 
-  it("drops the evidence-derived top reason from the district queue", () => {
-    expect(serializeCaseQueueItem(userOf("DISTRICT_OFFICER"), queueItem, { districtId: "d1" })).not.toHaveProperty("topReason");
+  it("keeps the top reason in the counsellor's queue", () => {
     expect(serializeCaseQueueItem(userOf("COUNSELLOR"), queueItem).topReason).toBe("synthetic top reason");
   });
 

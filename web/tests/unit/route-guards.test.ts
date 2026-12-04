@@ -86,10 +86,10 @@ describe("every API route is guarded (task 9.5)", () => {
     for (const f of files) expect(f.src, f.path).not.toMatch(/auth: "victim"/);
   });
 
-  it("police and welfare can only reach referral endpoints (rule 8)", async () => {
+  it("the police can only reach referral endpoints (rule 8)", async () => {
     const { access } = await import("@/core/policies/rbac");
     const { ACTIONS } = await import("@/core/policies/rbac");
-    for (const role of ["POLICE_LIAISON", "WELFARE_OFFICER"] as const) {
+    for (const role of ["POLICE_LIAISON"] as const) {
       const allowed = ACTIONS.filter((a) => access({ id: "u", role, districtId: "d" }, a) !== null);
       expect(allowed.sort()).toEqual(["referral.list", "referral.update", "staff.self"]);
     }

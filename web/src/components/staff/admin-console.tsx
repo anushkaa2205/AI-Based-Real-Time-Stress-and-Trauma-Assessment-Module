@@ -45,7 +45,7 @@ interface Sim {
   confusionMatrix: number[][];
 }
 
-const ROLES = ["OPERATOR", "NHAA_SUPERVISOR", "COUNSELLOR", "DISTRICT_OFFICER", "POLICE_LIAISON", "WELFARE_OFFICER", "STATE_ADMIN", "MINISTRY_ADMIN", "SYS_ADMIN", "AUDITOR"];
+const ROLES = ["OPERATOR", "NHAA_SUPERVISOR", "COUNSELLOR", "POLICE_LIAISON"]; // four roles (4 Dec 2026)
 const BANDS = ["LOW", "MODERATE", "HIGH", "CRITICAL"];
 const pct = (x: number | null) => (x === null ? "–" : `${Math.round(x * 100)}%`);
 

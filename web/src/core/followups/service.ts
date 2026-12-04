@@ -65,7 +65,6 @@ export async function listFollowUps(
     const caseFilter: Record<string, unknown> = {};
     if (scope.kind === "own") caseFilter.assignedCounsellorId = new mongoose.Types.ObjectId(scope.userId); // A.6b
     if (scope.kind === "district") caseFilter.districtId = new mongoose.Types.ObjectId(scope.districtId);
-    if (scope.kind === "state") caseFilter.stateId = new mongoose.Types.ObjectId(scope.stateId);
     if (q.caseId) caseFilter._id = new mongoose.Types.ObjectId(q.caseId);
     filter.caseId = { $in: await Case.find(caseFilter).distinct("_id") };
   }

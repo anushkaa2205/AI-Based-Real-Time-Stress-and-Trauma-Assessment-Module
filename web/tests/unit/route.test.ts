@@ -126,12 +126,13 @@ describe("route helper (task 1.8)", () => {
   });
 
   it("lets handlers make resource-level checks", async () => {
-    state.user = staff("DISTRICT_OFFICER");
+    // Four roles (4 Dec 2026): the district officer's reduced view is gone; a counsellor's own-case check stands in.
+    state.user = staff("COUNSELLOR");
     const detail = route({ auth: "staff", rateLimit: false }, async ({ authorize }) => ({
-      level: authorize("case.read", { districtId: "d1" }),
+      level: authorize("case.read", { assignedCounsellorId: "0123456789abcdef01234567" }),
     }));
-    expect(await (await detail(req("GET"), seg)).json()).toEqual({ level: "reduced" });
-    const other = route({ auth: "staff", rateLimit: false }, async ({ authorize }) => authorize("case.read", { districtId: "d2" }));
+    expect(await (await detail(req("GET"), seg)).json()).toEqual({ level: "full" });
+    const other = route({ auth: "staff", rateLimit: false }, async ({ authorize }) => authorize("case.read", { assignedCounsellorId: "someone-else" }));
     expect((await other(req("GET"), seg)).status).toBe(403);
   });
 });

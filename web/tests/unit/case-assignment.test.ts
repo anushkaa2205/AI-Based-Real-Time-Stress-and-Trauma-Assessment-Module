@@ -10,7 +10,7 @@ import { ROLES, type Role } from "@/models/enums";
 
 const me = "c1";
 const other = "c2";
-const user = (role: Role, id = me): PolicyUser => ({ id, role, districtId: "d1", stateId: "s1", isOnDuty: true });
+const user = (role: Role, id = me): PolicyUser => ({ id, role, districtId: "d1", isOnDuty: true });
 const SOMEONE = "6aff27710542c5ad231f3e07";
 
 /** What the PATCH route does: refuse first, otherwise apply the body to the case. */

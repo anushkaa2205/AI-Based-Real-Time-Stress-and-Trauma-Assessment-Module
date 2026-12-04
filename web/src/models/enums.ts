@@ -3,18 +3,11 @@
  * Use these everywhere instead of retyping string literals (CLAUDE.md).
  */
 
-export const ROLES = [
-  "OPERATOR",
-  "NHAA_SUPERVISOR",
-  "COUNSELLOR",
-  "DISTRICT_OFFICER",
-  "POLICE_LIAISON",
-  "WELFARE_OFFICER",
-  "STATE_ADMIN",
-  "MINISTRY_ADMIN",
-  "SYS_ADMIN",
-  "AUDITOR",
-] as const;
+/**
+ * The four staff roles (4 Dec 2026). District officer, welfare officer, state admin, ministry admin, system admin
+ * and auditor were removed (future scope; system admin and auditor duties belong to the supervisor).
+ */
+export const ROLES = ["OPERATOR", "NHAA_SUPERVISOR", "COUNSELLOR", "POLICE_LIAISON"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const CHANNELS = ["PORTAL", "CHATBOT", "VOICE_CALL", "IVRS", "MOBILE_APP", "OPERATOR_ASSISTED", "API"] as const;

@@ -266,7 +266,7 @@ test("analytics can include, exclude or isolate portal cases (M.7)", async ({ pa
   expect((await page.request.get("/api/v1/staff/analytics/summary?portal=maybe")).status()).toBe(400);
 });
 
-test("a portal case in Pune reaches the district, police and welfare portals after approval (plan §8.4)", async ({ page, baseURL }) => {
+test("a portal case in Pune reaches the police portal after approval (plan §8.4)", async ({ page, baseURL }) => {
   test.setTimeout(180_000);
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": freshIp(), origin: baseURL ?? "http://localhost:3000" });
   await page.goto("/");
@@ -275,10 +275,6 @@ test("a portal case in Pune reaches the district, police and welfare portals aft
   // A statement the rules read as a threat to life: OV-4, High, with a police-intervention proposal.
   await page.request.post(`/api/portal/interactions/${interactionId}/messages`, { data: { text: "They said if I do not withdraw the complaint I will not live long." } });
   const { docketNumber } = (await (await page.request.post(`/api/portal/interactions/${interactionId}/end`)).json()) as { docketNumber: string };
-
-  await staffLogin(page, "DISTRICT_OFFICER");
-  await page.goto("/district");
-  await expect(page.getByText(docketNumber).first()).toBeVisible({ timeout: 60_000 });
 
   const caseId = await assignToDemoCounsellor(docketNumber); // counsellors see only their own cases (A.6b)
   await staffLogin(page, "COUNSELLOR");

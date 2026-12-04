@@ -1,5 +1,6 @@
 /**
- * Administration (task 8.6, FR-SVI-06, FR-AUD-03, API_CONTRACTS §5.9). Synthetic users and keys,
+ * Administration (task 8.6, FR-SVI-06, FR-AUD-03, API_CONTRACTS §5.9). Supervisors hold it since the system admin and
+ * auditor roles were removed (4 Dec 2026); `/admin` and `/admin/audit` forward them. Synthetic users and keys,
  * removed afterwards. Activation is checked on a copy of the active config, then the original
  * version is re-activated so other tests keep their numbers.
  */
@@ -17,7 +18,7 @@ test.afterAll(() =>
 );
 
 test("users: create with one-time password, deactivate; API keys shown once and revocable", async ({ page, request }) => {
-  await staffLogin(page, "SYS_ADMIN");
+  await staffLogin(page, "NHAA_SUPERVISOR");
   const district = await withDb(async (db) => String((await db.collection("districts").findOne({ code: "MH-PUN" }))!._id));
 
   const noDistrict = await page.request.post("/api/v1/staff/admin/users", { data: { email, name: "Test Officer", role: "POLICE_LIAISON" } });
@@ -50,8 +51,8 @@ test("users: create with one-time password, deactivate; API keys shown once and 
   await expect(page.getByTestId("users")).toContainText("Test Officer");
 });
 
-test("scoring versions: invalid rejected, simulate, activate, auditor-only log with an intact chain (FR-SVI-06, FR-AUD-03)", async ({ page }) => {
-  await staffLogin(page, "SYS_ADMIN");
+test("scoring versions: invalid rejected, simulate, activate, supervisor-only log with an intact chain (FR-SVI-06, FR-AUD-03)", async ({ page }) => {
+  await staffLogin(page, "NHAA_SUPERVISOR");
   const list = await page.request.get("/api/v1/staff/admin/scoring-configs").then((r) => r.json());
   const active = list.items.find((c: { isActive: boolean }) => c.isActive) ?? list.items[0];
   test.skip(!active, "no stored scoring config (run the seed)");
@@ -78,9 +79,10 @@ test("scoring versions: invalid rejected, simulate, activate, auditor-only log w
     await db.collection("scoring_configs").deleteOne({ version });
   });
 
-  // Only the auditor reads the log.
+  // Only supervisors read the log.
+  await staffLogin(page, "COUNSELLOR");
   expect((await page.request.get("/api/v1/staff/admin/audit")).status()).toBe(403);
-  await staffLogin(page, "AUDITOR");
+  await staffLogin(page, "NHAA_SUPERVISOR");
   const log = await page.request.get("/api/v1/staff/admin/audit?action=scoringConfig.activate").then((r) => r.json());
   expect(log.items.length).toBeGreaterThan(0);
   await page.goto("/admin/audit");

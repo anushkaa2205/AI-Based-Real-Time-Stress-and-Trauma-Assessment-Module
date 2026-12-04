@@ -31,8 +31,8 @@ test.afterAll(async () => {
   });
 });
 
-test("ministry analytics show no identifiers and suppress every cell under 5 (AC-DSH-02)", async ({ page }) => {
-  await staffLogin(page, "MINISTRY_ADMIN");
+test("analytics show no identifiers and suppress every cell under 5 (AC-DSH-02)", async ({ page }) => {
+  await staffLogin(page, "NHAA_SUPERVISOR");
   const q = `${range}&scope=district&districtId=${districtId}`;
   const s = await page.request.get(`/api/v1/staff/analytics/summary?${q}`).then((r) => r.json());
   expect(s.interactions).toEqual({ value: 32, suppressed: false });
@@ -62,13 +62,8 @@ test("ministry analytics show no identifiers and suppress every cell under 5 (AC
   await expect(page.getByTestId("tile-interactions")).toBeVisible();
 });
 
-test("scope is enforced on the server; other roles get 403 (FR-DSH-06, NFR-PRI-02)", async ({ page }) => {
-  await staffLogin(page, "DISTRICT_OFFICER");
-  expect((await page.request.get(`/api/v1/staff/analytics/summary?${range}&scope=district&districtId=${districtId}`)).status()).toBe(403);
-  const own = await page.request.get(`/api/v1/staff/analytics/summary?${range}`).then((r) => r.json());
-  expect(own.interactions.value).toBe(0); // the test district is not theirs
-
-  for (const role of ["COUNSELLOR", "OPERATOR", "POLICE_LIAISON", "WELFARE_OFFICER", "SYS_ADMIN", "AUDITOR"]) {
+test("analytics are enforced on the server: only supervisors, other roles get 403 (FR-DSH-06, NFR-PRI-02)", async ({ page }) => {
+  for (const role of ["COUNSELLOR", "OPERATOR", "POLICE_LIAISON"]) {
     await staffLogin(page, role);
     expect((await page.request.get(`/api/v1/staff/analytics/summary?${range}`)).status(), role).toBe(403);
   }

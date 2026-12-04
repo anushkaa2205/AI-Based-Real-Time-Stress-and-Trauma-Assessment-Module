@@ -12,12 +12,12 @@ import type { StaffUser } from "@/lib/staff-session";
 const ME = "aaaaaaaaaaaaaaaaaaaaaaaa";
 const OTHER = "bbbbbbbbbbbbbbbbbbbbbbbb";
 const DISTRICT = "dddddddddddddddddddddddd";
-const counsellor: PolicyUser = { id: ME, role: "COUNSELLOR", districtId: DISTRICT, stateId: "s1", isOnDuty: true };
-const supervisor: PolicyUser = { id: "cccccccccccccccccccccccc", role: "NHAA_SUPERVISOR", districtId: null, stateId: null, isOnDuty: true };
+const counsellor: PolicyUser = { id: ME, role: "COUNSELLOR", districtId: DISTRICT, isOnDuty: true };
+const supervisor: PolicyUser = { id: "cccccccccccccccccccccccc", role: "NHAA_SUPERVISOR", districtId: null, isOnDuty: true };
 const mine: PolicyResource = { assignedCounsellorId: ME, shareWithCounsellor: true, districtId: DISTRICT };
 const theirs: PolicyResource = { assignedCounsellorId: OTHER, shareWithCounsellor: true, districtId: DISTRICT };
 const pool: PolicyResource = { assignedCounsellorId: null, shareWithCounsellor: true, districtId: DISTRICT };
-const staff = (u: PolicyUser): StaffUser => ({ ...u, name: "Test", email: "test@example.test", languages: ["en"], isOnDuty: u.isOnDuty === true, mustChangePassword: false });
+const staff = (u: PolicyUser): StaffUser => ({ ...u, stateId: null, name: "Test", email: "test@example.test", languages: ["en"], isOnDuty: u.isOnDuty === true, mustChangePassword: false });
 
 describe("a counsellor cannot list, open or read the transcript of a case that isn't theirs", () => {
   it("lists only their own cases (list scope 'own', which the queue, Approvals, follow-ups, alerts and referrals filter on)", () => {

@@ -26,15 +26,12 @@ import { ForbiddenError, serializeReferral } from "@/core/policies/serializers";
 import { ApiError } from "@/lib/problem";
 import { roleChannel, type OutboundEvent } from "@/lib/realtime/channels";
 import { publish } from "@/lib/realtime/publish";
-import { Case, District, Recommendation, Referral, User, type ReferralStatus, type Role, type SupportType } from "@/models";
+import { Case, Recommendation, Referral, User, type ReferralStatus, type Role, type SupportType } from "@/models";
 import { checkDecision, checkReferralText, checkReferralTransition, contactRoute, referralDueAt, type RecommendationStatus } from "./rules";
 
 const ID = (v: unknown) => String(v);
 const iso = (d: unknown) => new Date(d as string | number | Date).toISOString();
 const isId = (v: string) => /^[a-f0-9]{24}$/.test(v);
-
-/** District officers decide police and protection proposals only (§4 matrix). */
-const DISTRICT_DECIDE_TYPES: readonly SupportType[] = ["POLICE_INTERVENTION", "WITNESS_PROTECTION"];
 
 // --- referral → DTO ----------------------------------------------------------
 
@@ -114,12 +111,7 @@ export async function recommendationInbox(
   if (q.responsibleRole) filter.responsibleRole = q.responsibleRole;
   if (q.needsReview === "true") Object.assign(filter, { status: "AUTO_TRIGGERED", type: "EMERGENCY_SUPPORT", postReviewedAt: null });
 
-  let districtId = q.districtId;
-  if (scope.kind === "district") {
-    if (districtId && districtId !== scope.districtId) throw new ForbiddenError();
-    districtId = scope.districtId;
-    filter.type = { $in: DISTRICT_DECIDE_TYPES };
-  }
+  const districtId = q.districtId;
   if (districtId) {
     const caseIds = await Case.find({ districtId }).distinct("_id");
     filter.caseId = { $in: caseIds };
@@ -143,7 +135,7 @@ export async function recommendationInbox(
   const items = page.flatMap((r) => {
     const c = byCase.get(ID(r.caseId));
     if (!c) return [];
-    const resource: PolicyResource = { districtId: c.districtId ? ID(c.districtId) : null, recommendationType: r.type as SupportType };
+    const resource: PolicyResource = { districtId: c.districtId ? ID(c.districtId) : null };
     if (!access(user, "recommendation.decide", resource)) return [];
     return [
       {
@@ -165,12 +157,10 @@ export async function decideRecommendation(user: PolicyUser & { name: string }, 
   if (!isId(id)) throw new ApiError("NOT_FOUND");
   const rec = await Recommendation.findById(id).lean();
   if (!rec) throw new ApiError("NOT_FOUND");
-  const caseDoc = await Case.findById(rec.caseId).select("docketNumber districtId stateId isPortal").lean();
+  const caseDoc = await Case.findById(rec.caseId).select("docketNumber districtId isPortal").lean();
   if (!caseDoc) throw new ApiError("NOT_FOUND");
   const resource: PolicyResource = {
     districtId: caseDoc.districtId ? ID(caseDoc.districtId) : null,
-    stateId: caseDoc.stateId ? ID(caseDoc.stateId) : null,
-    recommendationType: rec.type as SupportType,
   };
   // A.6b (AL-D16): a counsellor decides only on proposals for cases assigned to them.
   const holder = await Case.findById(rec.caseId).select("assignedCounsellorId").lean();
@@ -277,8 +267,6 @@ export async function listReferrals(
     filter.districtId = new mongoose.Types.ObjectId(scope.districtId);
     // The police see their own role's referrals only.
     if (user.role === "POLICE_LIAISON") filter.targetRole = user.role;
-  } else if (scope.kind === "state") {
-    filter.districtId = { $in: await District.find({ stateId: scope.stateId }).distinct("_id") };
   } else if (scope.kind === "own") {
     filter.caseId = { $in: await Case.find({ assignedCounsellorId: scope.userId }).distinct("_id") }; // A.6b
   }

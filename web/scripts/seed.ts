@@ -39,16 +39,11 @@ const STAFF_NAMES: Record<Role, string> = {
   OPERATOR: "Nivara Operator",
   NHAA_SUPERVISOR: "Nivara Supervisor",
   COUNSELLOR: "Nivara Counsellor",
-  DISTRICT_OFFICER: "Nivara District Officer",
   POLICE_LIAISON: "Nivara Police Liaison",
-  WELFARE_OFFICER: "Nivara Welfare Officer",
-  STATE_ADMIN: "Nivara State Admin",
-  MINISTRY_ADMIN: "Nivara Ministry Admin",
-  SYS_ADMIN: "Nivara System Admin",
-  AUDITOR: "Nivara Auditor",
 };
 
-const DISTRICT_ROLES: readonly Role[] = ["DISTRICT_OFFICER", "POLICE_LIAISON", "WELFARE_OFFICER"];
+/** Four roles (4 Dec 2026): only the police liaison belongs to a district. */
+const DISTRICT_ROLES: readonly Role[] = ["POLICE_LIAISON"];
 const RESET_BACKUP = process.argv.includes("--reset-backup-passwords");
 const RESET_SUPERVISOR = process.argv.includes("--reset-supervisor-password");
 
@@ -86,7 +81,7 @@ async function seedUsers(home: { id: Types.ObjectId; stateId: Types.ObjectId }) 
     const email = `${role.toLowerCase().replace(/_/g, "-")}@${EMAIL_DOMAIN}`;
     const place = {
       districtId: DISTRICT_ROLES.includes(role) ? home.id : null,
-      stateId: DISTRICT_ROLES.includes(role) || role === "STATE_ADMIN" ? home.stateId : null,
+      stateId: DISTRICT_ROLES.includes(role) ? home.stateId : null,
     };
     const exists = await User.exists({ email });
     if (exists && !RESET_BACKUP) {
@@ -128,13 +123,15 @@ async function seedRealStaff() {
   const name = process.env.SEED_SUPERVISOR_NAME?.trim();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("SEED_SUPERVISOR_EMAIL is missing or not an e-mail address: set it in web/.env.local (the first real supervisor)");
   await seedRealAccount("NHAA_SUPERVISOR", email, name || "NHAA Supervisor", { districtId: null, stateId: null });
+  // The system admin role was removed on 4 Dec 2026: the admin account from .env is a supervisor (supervisors hold
+  // every admin feature). Run `npm run db:retire-roles` first so an older SYS_ADMIN account is converted, not refused.
   const admin = process.env.SEED_ADMIN_EMAIL?.trim();
-  if (admin) await seedRealAccount("SYS_ADMIN", admin, process.env.SEED_ADMIN_NAME?.trim() || "System Admin", { districtId: null, stateId: null });
+  if (admin) await seedRealAccount("NHAA_SUPERVISOR", admin, process.env.SEED_ADMIN_NAME?.trim() || "NHAA Supervisor", { districtId: null, stateId: null });
 }
 
 async function seedScoringConfig() {
-  const admin = await User.findOne({ role: "SYS_ADMIN" }).lean();
-  if (!admin) throw new Error("SYS_ADMIN user missing");
+  const admin = await User.findOne({ role: "NHAA_SUPERVISOR" }).sort({ createdAt: 1 }).lean();
+  if (!admin) throw new Error("NHAA_SUPERVISOR user missing");
   const checked = validateConfig(DEFAULT_CONFIG);
   if (!checked.ok) throw new Error(`default scoring config is invalid: ${checked.errors.join("; ")}`);
   const c = checked.config;

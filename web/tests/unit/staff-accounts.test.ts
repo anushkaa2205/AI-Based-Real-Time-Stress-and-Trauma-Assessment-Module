@@ -120,11 +120,11 @@ describe("who a supervisor may manage", () => {
     expect(manageRefusal(SUPERVISOR, { id: "b".repeat(24), role: "COUNSELLOR", email: "counsellor@staff.nivara.test" })).toMatch(/backup/);
     expect(isBackupAccount("Counsellor-2@STAFF.nivara.test ")).toBe(true);
   });
-  it("only supervisors and the system admin hold staff.manage; the page is in their menu only", () => {
+  it("only supervisors hold staff.manage; the page is in their menu only", () => {
     for (const role of ROLES) {
-      const u = { id: "u", role, districtId: null, stateId: null };
-      expect(can(u, "staff.manage")).toBe(role === "NHAA_SUPERVISOR" || role === "SYS_ADMIN");
-      expect(navFor(role).some((p) => p.key === "staffAccounts")).toBe(role === "NHAA_SUPERVISOR" || role === "SYS_ADMIN");
+      const u = { id: "u", role, districtId: null };
+      expect(can(u, "staff.manage")).toBe(role === "NHAA_SUPERVISOR");
+      expect(navFor(role).some((p) => p.key === "staffAccounts")).toBe(role === "NHAA_SUPERVISOR");
     }
   });
 });

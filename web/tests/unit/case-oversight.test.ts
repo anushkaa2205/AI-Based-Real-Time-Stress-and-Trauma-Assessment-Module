@@ -109,7 +109,7 @@ describe("flag high-risk (attention only)", () => {
   });
   it("only supervisors may oversee", () => {
     expect(can({ id: SUP, role: "NHAA_SUPERVISOR" }, "case.oversee")).toBe(true);
-    for (const role of ["COUNSELLOR", "OPERATOR", "POLICE_LIAISON", "WELFARE_OFFICER", "SYS_ADMIN"] as const) expect(can({ id: SUP, role }, "case.oversee")).toBe(false);
+    for (const role of ["COUNSELLOR", "OPERATOR", "POLICE_LIAISON"] as const) expect(can({ id: SUP, role }, "case.oversee")).toBe(false);
   });
 });
 

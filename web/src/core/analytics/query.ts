@@ -28,12 +28,8 @@ export interface ResolvedScope {
 export function resolveScope(user: PolicyUser, q: AnalyticsQuery, now: Date): ResolvedScope {
   const scope = listScope(user, "analytics.read");
   if (!scope) throw new ForbiddenError();
-  let stateId = q.scope !== "national" ? (q.stateId ?? null) : null;
+  const stateId = q.scope !== "national" ? (q.stateId ?? null) : null;
   let districtId = q.scope === "district" ? (q.districtId ?? null) : null;
-  if (scope.kind === "state") {
-    if (stateId && stateId !== scope.stateId) throw new ForbiddenError();
-    stateId = scope.stateId;
-  }
   if (scope.kind === "district") {
     if (districtId && districtId !== scope.districtId) throw new ForbiddenError();
     districtId = scope.districtId;

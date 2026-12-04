@@ -1,4 +1,4 @@
-/** Audit log for auditors (supervisors use /supervisor/audit). */
+/** Old address for the audit log: forwards a supervisor to /supervisor/audit (the auditor role was removed, 4 Dec 2026). */
 import { AuditView } from "../../_views/audit";
 
 export default function Page() {

@@ -1,5 +1,5 @@
 /**
- * Staff users and API clients (task 8.6, API_CONTRACTS §5.9, NFR-SEC-02). System admin only.
+ * Staff users and API clients (task 8.6, API_CONTRACTS §5.9, NFR-SEC-02). Supervisors only (four roles, 4 Dec 2026).
  * Temporary passwords and API keys are returned ONCE in the response and
  * never stored in plain text, logged or written to the audit trail.
  */
@@ -11,19 +11,19 @@ import { ApiError } from "@/lib/problem";
 import { ApiClient, District, User, type Role } from "@/models";
 
 const ID = (v: unknown) => (v ? String(v) : null);
-/** Roles tied to one district (police, welfare and district officers see only their district). */
-const DISTRICT_ROLES: readonly Role[] = ["DISTRICT_OFFICER", "POLICE_LIAISON", "WELFARE_OFFICER"];
+/** Roles tied to one district: the police liaison sees only their district's referrals (four roles, 4 Dec 2026). */
+const DISTRICT_ROLES: readonly Role[] = ["POLICE_LIAISON"];
 
 function tempPassword(): string {
   return randomBytes(12).toString("base64url"); // 16 characters
 }
 
 export async function placeOf(role: Role, districtId: string | null | undefined) {
-  if (DISTRICT_ROLES.includes(role) || role === "STATE_ADMIN") {
+  if (DISTRICT_ROLES.includes(role)) {
     if (!districtId) throw new ApiError("VALIDATION_FAILED", "This role needs a district");
     const d = await District.findById(districtId).select("stateId").lean();
     if (!d) throw new ApiError("VALIDATION_FAILED", "Unknown district");
-    return { districtId: role === "STATE_ADMIN" ? null : districtId, stateId: String(d.stateId) };
+    return { districtId, stateId: String(d.stateId) };
   }
   return { districtId: null, stateId: null };
 }

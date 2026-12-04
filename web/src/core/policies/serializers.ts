@@ -29,9 +29,6 @@ export function serializeAssessment(
 ): AssessmentDto | AssessmentSummaryDto {
   const level = access(user, "case.assessment.read", resource);
   if (!level) throw new ForbiddenError();
-  if (level === "reduced") {
-    return { id: a.id, interactionId: a.interactionId, seq: a.seq, svi: a.svi, band: a.band, createdAt: a.createdAt };
-  }
   return {
     id: a.id,
     interactionId: a.interactionId,
@@ -68,7 +65,6 @@ export function serializeCaseQueueItem(user: PolicyUser, c: CaseQueueItem, resou
     isPortal: c.isPortal === true,
     flagged: c.flagged === true,
   };
-  if (level === "reduced") return base; // no topReason: it is derived from evidence
   return { ...base, channel: c.channel, language: c.language, topReason: c.topReason };
 }
 
@@ -86,9 +82,7 @@ export function serializeCaseDetail(user: PolicyUser, c: CaseDetailDto, resource
     consent: c.consent,
     interactions: c.interactions,
     latestAssessment: latest
-      ? level === "reduced"
-        ? { id: latest.id, interactionId: latest.interactionId, seq: latest.seq, svi: latest.svi, band: latest.band, createdAt: latest.createdAt }
-        : serializeAssessment(user, latest, resource)
+      ? serializeAssessment(user, latest, resource)
       : null,
     recommendations: c.recommendations,
     openAlerts: c.openAlerts,
@@ -96,7 +90,6 @@ export function serializeCaseDetail(user: PolicyUser, c: CaseDetailDto, resource
     assignedTo: c.assignedTo,
     isPortal: c.isPortal === true,
   };
-  if (level === "reduced") return shaped; // §5.2: no summary, context, dimensions, evidence
   return {
     ...shaped,
     summary: c.summary,

@@ -42,7 +42,7 @@ describe("decided-by line", () => {
 });
 
 describe("who may assign", () => {
-  const u = (role: (typeof ROLES)[number]): PolicyUser => ({ id: "u1", role, districtId: "d1", stateId: "s1" });
+  const u = (role: (typeof ROLES)[number]): PolicyUser => ({ id: "u1", role, districtId: "d1" });
   it("only a supervisor holds case.assign, so a counsellor gets 403 on POST /cases/{id}/assign", () => {
     for (const role of ROLES) expect(can(u(role), "case.assign")).toBe(role === "NHAA_SUPERVISOR");
   });

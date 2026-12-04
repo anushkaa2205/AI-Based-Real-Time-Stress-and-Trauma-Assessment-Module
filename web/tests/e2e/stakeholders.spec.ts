@@ -106,12 +106,6 @@ test("police see nothing until a counsellor approves; then only a minimal action
   ];
   for (const url of blocked) expect((await police.request.get(url)).status(), url).toBe(403);
 
-  // Welfare officers do not see police referrals.
-  const welfare = await browser.newPage();
-  await staffLogin(welfare, "WELFARE_OFFICER");
-  const w = await welfare.request.get("/api/v1/staff/referrals").then((r) => r.json());
-  expect((w.items as { docketNumber: string }[]).some((r) => r.docketNumber === v.docketNumber)).toBe(false);
-
   // Auto-triggered emergency support is reviewed afterwards, once (FR-REC-05).
   const em = await recFor(counsellor, v.docketNumber, "?needsReview=true", "EMERGENCY_SUPPORT");
   expect(em).toBeTruthy();
@@ -122,35 +116,7 @@ test("police see nothing until a counsellor approves; then only a minimal action
     const audit = await db.collection("audit_logs").find({ entityId: { $in: [rec!.id, String(ref.id)] } }).toArray();
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(["recommendation.decide", "referral.update"]));
   });
-  await Promise.all([counsellor.close(), police.close(), welfare.close()]);
-});
-
-test("district officer decides police proposals in the district and sees band and SVI only (FR-DSH-03)", async ({ page, request }) => {
-  const v = await policeCase(request);
-  await staffLogin(page, "DISTRICT_OFFICER");
-  const rec = await recFor(page, v.docketNumber, "?status=PROPOSED", "POLICE_INTERVENTION");
-  expect(rec, "district officers see police proposals in their district").toBeTruthy();
-  const counselling = await page.request.get("/api/v1/staff/recommendations?status=PROPOSED").then((r) => r.json());
-  for (const i of counselling.items as { type: string }[]) expect(["POLICE_INTERVENTION", "WITNESS_PROTECTION"]).toContain(i.type);
-
-  await page.goto("/district");
-  const row = page.getByTestId("district-case-row").filter({ hasText: v.docketNumber });
-  await expect(row).toBeVisible();
-  await expect(row.locator("[data-band=CRITICAL]")).toBeVisible();
-  // Page through the reduced queue (the shared test database holds many Critical cases).
-  let item: Record<string, unknown> | undefined;
-  for (let cursor: string | null = null, n = 0; !item && n < 20; n++) {
-    const q = (await page.request.get(`/api/v1/staff/cases?band=CRITICAL&limit=100${cursor ? `&cursor=${cursor}` : ""}`).then((r) => r.json())) as { items: Record<string, unknown>[]; nextCursor: string | null };
-    item = q.items.find((c) => c.docketNumber === v.docketNumber);
-    cursor = q.nextCursor;
-    if (!cursor) break;
-  }
-  expect(item, "the case is in the district queue").toBeTruthy();
-  expect(item!.topReason).toBeUndefined(); // reduced view: no evidence-based reason
-  expect((await page.request.get(`/api/v1/staff/interactions/${v.interactionId}/transcript`)).status()).toBe(403);
-  // Escalated alerts reach the district without the evidence-based reason (§4 rule 2).
-  const alerts = await page.request.get("/api/v1/staff/alerts").then((r) => r.json());
-  for (const a of alerts.items as { reason: string }[]) expect(a.reason).not.toMatch(/threat|intimidation|suicid|OV-\d/i);
+  await Promise.all([counsellor.close(), police.close()]);
 });
 
 test("closing a Critical case needs a follow-up; the reminder fires and an unanswered one is marked missed (FR-REC-09)", async ({ page, request }) => {
@@ -183,7 +149,7 @@ test("closing a Critical case needs a follow-up; the reminder fires and an unans
   expect(missed.items).toHaveLength(1);
 });
 
-const ROLES: Role[] = ["OPERATOR", "NHAA_SUPERVISOR", "COUNSELLOR", "DISTRICT_OFFICER", "POLICE_LIAISON", "WELFARE_OFFICER", "STATE_ADMIN", "MINISTRY_ADMIN", "SYS_ADMIN", "AUDITOR"];
+const ROLES: Role[] = ["OPERATOR", "NHAA_SUPERVISOR", "COUNSELLOR", "POLICE_LIAISON"]; // four roles (4 Dec 2026)
 
 for (const role of ROLES) {
   test(`${role} lands on its own dashboard and cannot open the others (AC-DSH-03)`, async ({ page }) => {

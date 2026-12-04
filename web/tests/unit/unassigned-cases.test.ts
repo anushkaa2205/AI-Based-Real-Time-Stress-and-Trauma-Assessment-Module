@@ -53,7 +53,7 @@ describe("what counts as unassigned", () => {
 });
 
 describe("who may see the list and assign (FR-CASE-02, A.6b)", () => {
-  const u = (role: Role): PolicyUser => ({ id: "0123456789abcdef01234567", role, districtId: null, stateId: null });
+  const u = (role: Role): PolicyUser => ({ id: "0123456789abcdef01234567", role, districtId: null });
   it("only a supervisor; a counsellor gets 403 (no claiming)", () => {
     for (const role of ROLES) expect(can(u(role), "case.assign")).toBe(role === "NHAA_SUPERVISOR");
   });

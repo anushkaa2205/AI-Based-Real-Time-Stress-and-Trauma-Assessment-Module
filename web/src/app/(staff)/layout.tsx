@@ -14,7 +14,7 @@ import { NotificationBell } from "@/components/staff/notification-bell";
 import { RealtimeProvider, type RealtimeConfig } from "@/components/realtime/realtime-provider";
 import { access } from "@/core/policies/rbac";
 import { env } from "@/lib/env";
-import { SUPERVISORS, roleChannel, userChannel } from "@/lib/realtime/channels";
+import { SUPERVISORS, userChannel } from "@/lib/realtime/channels";
 import { caseHrefFor, homeFor, navFor, pageHref } from "@/lib/staff-nav";
 import { currentStaff } from "@/lib/staff-session";
 import { SHIFT_ROLES } from "@/models/enums";
@@ -35,11 +35,10 @@ export default async function StaffLayout({ children }: { children: React.ReactN
   const realtime: RealtimeConfig =
     e.REALTIME_DRIVER === "pusher" ? { driver: "pusher", key: e.PUSHER_KEY, cluster: e.PUSHER_CLUSTER } : { driver: "sse" };
   // A.6b (AL-D17): alerts follow the assignment. Counsellors and operators get theirs on their own channel;
-  // supervisors on the supervisors' channel; district officers once escalated to them.
+  // supervisors on the supervisors' channel (escalation stops there since 4 Dec 2026).
   const alertChannels = [
     ...(user.role === "COUNSELLOR" || user.role === "OPERATOR" || user.role === "NHAA_SUPERVISOR" ? [userChannel(user.id)] : []),
     ...(user.role === "NHAA_SUPERVISOR" ? [SUPERVISORS] : []),
-    ...(user.role === "DISTRICT_OFFICER" && user.districtId ? [roleChannel("DISTRICT_OFFICER", user.districtId)] : []),
   ];
   const showAlerts = access(user, "alert.read") !== null;
   const initials = user.name

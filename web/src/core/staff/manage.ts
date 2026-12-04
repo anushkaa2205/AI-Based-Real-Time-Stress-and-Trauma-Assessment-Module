@@ -1,5 +1,5 @@
 /**
- * Supervisor-managed staff accounts (staff accounts, 2 Dec 2026). A supervisor (or the system admin) adds,
+ * Supervisor-managed staff accounts (staff accounts, 2 Dec 2026). A supervisor adds,
  * deactivates, reactivates and resets the password of staff accounts, never anyone else and never themselves.
  * Supervisor portal part 5 (3 Dec 2026): supervisors and police liaison accounts too; edit name, role, languages,
  * work phone, team and (police) district; force logout. There is always at least one active supervisor. Staff sign in with their real e-mail address and a Nivara-only password; a new or reset account must

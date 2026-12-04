@@ -23,7 +23,6 @@ export async function caseQueue(user: StaffUser, scope: ListScope, q: z.output<t
   filter.status = q.status?.length ? { $in: q.status } : { $ne: "CLOSED" };
   if (q.band?.length) filter.bandRank = { $in: q.band.map((b) => BAND_RANK[b]) };
   if (scope.kind === "district") filter.districtId = scope.districtId;
-  else if (scope.kind === "state") filter.stateId = scope.stateId;
   if (q.districtId && scope.kind !== "district") filter.districtId = q.districtId;
   if (q.assignedTo === "me") filter.assignedCounsellorId = user.id;
   else if (q.assignedTo === "unassigned") filter.assignedCounsellorId = null;
