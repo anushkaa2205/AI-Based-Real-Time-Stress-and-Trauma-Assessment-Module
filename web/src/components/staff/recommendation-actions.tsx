@@ -2,8 +2,9 @@
 
 /**
  * Approve / reject / review one recommendation (task 6.1, FR-REC-05/07).
- * The referral text is what police or welfare will read, so the form says so,
- * counts characters, and the server rejects anything over 300 (REFERRAL_TOO_DETAILED).
+ * The referral text is what the police will read, so the form says so, counts characters, and the server rejects
+ * anything over 300 (REFERRAL_TOO_DETAILED). Other support (four roles, 4 Dec 2026) stays inside the helpline as a
+ * support task on the case, and the form says that instead.
  */
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
@@ -119,7 +120,7 @@ export function RecommendationActions({ rec, onDone }: { rec: RecLike; onDone: (
             {t("whatShould", { role })}
           </label>
           <p role="note" className="text-warn">
-            {t("outsideAgency")}
+            {rec.responsibleRole === "POLICE_LIAISON" ? t("outsideAgency") : t("insideHelpline")}
           </p>
           <textarea id={`act-${rec.id}`} name="actionRequested" value={action} onChange={(e) => setAction(e.target.value)} rows={2} className="field" />
           <span className={action.length > MAX ? "text-danger" : "text-ink-3"}>

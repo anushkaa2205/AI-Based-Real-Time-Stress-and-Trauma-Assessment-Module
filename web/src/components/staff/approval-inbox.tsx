@@ -2,7 +2,7 @@
 
 /**
  * Approval inbox (task 6.1, FR-REC-05). Proposals wait here until a counsellor or
- * supervisor (or, for police and protection types, the district officer) decides.
+ * supervisor decides.
  * Auto-triggered emergency support is listed separately for its review afterwards.
  */
 import Link from "next/link";

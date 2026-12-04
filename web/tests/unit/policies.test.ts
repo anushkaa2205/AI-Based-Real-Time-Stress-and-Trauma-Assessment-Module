@@ -26,7 +26,7 @@ const MATRIX: Record<Action, string> = {
   "case.review": "- F C - - - - - - -",
   "recommendation.decide": "- F C C - - - - - -",
   "referral.list": "- F C C C C C - - -",
-  "referral.update": "- F - C C C - - - -",
+  "referral.update": "- F C C C C - - - -", // counsellor: internal support tasks of their own cases (4 Dec 2026)
   "alert.read": "F F C C - - - - - -",
   "followup.manage": "- F C C - - - - - -",
   "shift.self": "F F F - - - - - - -",

@@ -11,6 +11,7 @@ import { useRealtime } from "@/components/realtime/realtime-provider";
 import { BandBadge } from "./band-badge";
 import { PageHeader } from "./page-header";
 import { RecommendationActions } from "./recommendation-actions";
+import { SupportTasks } from "./support-tasks";
 import { useEnumLabel } from "./use-labels";
 import { AssignmentPanel } from "./assignment-panel";
 import { ComplaintPanel } from "./complaint-panel";
@@ -488,6 +489,7 @@ export function CaseDetailView({ caseId, assignmentChannels }: { caseId: string;
               </li>
             ))}
           </ul>
+          <SupportTasks caseId={caseId} />
         </div>
         <div className="card card-pad flex flex-col gap-2 text-sm">
           <h2 className="section-title">{t("consentContext")}</h2>

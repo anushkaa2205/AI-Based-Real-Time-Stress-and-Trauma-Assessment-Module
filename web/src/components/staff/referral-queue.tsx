@@ -35,7 +35,7 @@ const OPEN = new Set(["PENDING", "ACCEPTED", "IN_PROGRESS"]);
 const POLL_MS = 15_000;
 
 /**
- * Police and welfare cards grouped by status, in the order of REFERRAL_STATUSES (pending → accepted →
+ * Police cards grouped by status, in the order of REFERRAL_STATUSES (pending → accepted →
  * in progress → done → declined; task H.7, plan §4.5–4.6). Empty groups are left out; order inside a group is kept.
  */
 export function groupByStatus<T extends { status: string }>(items: readonly T[]): { status: string; items: T[] }[] {
@@ -74,7 +74,7 @@ export function ReferralQueue({
   const t = useTranslations("staff.referrals");
   const tc = useTranslations("staff.common");
   const e = useEnumLabel();
-  /** Police and welfare pages list every referral with no filter: those are grouped by status (H.7). */
+  /** The police page lists every referral with no filter: those are grouped by status (H.7). */
   const grouped = !query;
 
   const load = useCallback(async () => {

@@ -1068,7 +1068,8 @@
       "recordNote": "Note for the record (optional)",
       "approveSend": "Approve and send referral",
       "cancel": "Cancel",
-      "whyNot": "Why not? (at least 5 characters)"
+      "whyNot": "Why not? (at least 5 characters)",
+      "insideHelpline": "This task stays inside the helpline: it is listed under Support tasks on this case. Write the action only."
     },
     "referrals": {
       "loadFailed": "Could not load referrals.",
@@ -1556,6 +1557,11 @@
       "inShift": "On duty in shift (h)",
       "covered": "Shift covered",
       "noRota": "No rota"
+    },
+    "supportTasks": {
+      "title": "Support tasks",
+      "lead": "Medical help, legal aid, witness protection and rehabilitation are arranged by the helpline team. Move each task along here.",
+      "empty": "No support tasks for this case."
     }
   },
   "account": {

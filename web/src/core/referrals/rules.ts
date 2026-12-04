@@ -5,7 +5,7 @@
 import { dueAt } from "@/core/recommendations/evaluate";
 import type { ReferralStatus, SupportType, Urgency } from "@/models/enums";
 
-/** Referral text is all police and welfare ever see; longer text tends to carry clinical detail (§5.5). */
+/** Referral text is all the police ever see; longer text tends to carry clinical detail (§5.5). */
 export const REFERRAL_TEXT_MAX = 300;
 
 /**

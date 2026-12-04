@@ -76,6 +76,8 @@ const ownCall = (u: PolicyUser, r?: PolicyResource) => !r || (r.operatorIds ?? [
 /** A.6b (AL-D15, AL-D16): a counsellor acts only on cases assigned to them. Being on duty no longer opens other cases. */
 const ownCase = (u: PolicyUser, r?: PolicyResource) => !r || r.assignedCounsellorId === u.id;
 const ownReferralRole = (u: PolicyUser, r?: PolicyResource) => !r || r.referralTargetRole === u.role;
+/** Four roles (4 Dec 2026): tasks handled inside the helpline (medical, legal aid, witness protection, rehabilitation). */
+const internalTask = (r?: PolicyResource) => !r || r.referralTargetRole === "COUNSELLOR";
 
 const POLICE_PROTECTION_TYPES: readonly SupportType[] = ["POLICE_INTERVENTION", "WITNESS_PROTECTION"];
 /** District officers see an alert once it escalates to them (level 2, ARCHITECTURE §6.3). */
@@ -142,6 +144,8 @@ const MATRIX: Record<Action, Partial<Record<Role, Rule>>> = {
   },
   "referral.update": {
     NHAA_SUPERVISOR: full,
+    // A counsellor marks the internal tasks of their own cases; police tasks stay with the police (and supervisors).
+    COUNSELLOR: (u, r) => yes(ownCase(u, r) && internalTask(r)),
     DISTRICT_OFFICER: (u, r) => yes(inDistrict(u, r)),
     POLICE_LIAISON: (u, r) => yes(inDistrict(u, r) && ownReferralRole(u, r)),
     WELFARE_OFFICER: (u, r) => yes(inDistrict(u, r) && ownReferralRole(u, r)),

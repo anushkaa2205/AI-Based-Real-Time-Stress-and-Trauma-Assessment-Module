@@ -323,6 +323,10 @@ export const ReferralQuery = z.object({
   type: csv(SupportType),
   /** Only referrals past their due time that are still open. */
   overdue: z.enum(["true", "false"]).optional(),
+  /** One case's tasks (the case page's "Support tasks" list, 4 Dec 2026). */
+  caseId: z.string().regex(/^[a-f0-9]{24}$/).optional(),
+  /** true: only tasks handled inside the helpline (target COUNSELLOR); false: only tasks sent to the police. */
+  internal: z.enum(["true", "false"]).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z.string().max(40).optional(),
 });
