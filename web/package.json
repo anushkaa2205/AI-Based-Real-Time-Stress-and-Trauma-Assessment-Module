@@ -24,6 +24,7 @@
     "seed:shifts": "tsx scripts/seed-shifts.ts",
     "db:deactivate-seed-users": "tsx scripts/deactivate-seed-users.ts",
     "db:close-test-cases": "tsx scripts/close-test-cases.ts",
+    "db:retire-roles": "tsx scripts/retire-roles.ts",
     "seed:supervisor": "tsx scripts/seed-supervisor.ts",
     "dev:test": "node scripts/with-test-db.mjs next dev",
     "e2e:test": "node scripts/with-test-db.mjs playwright test",
