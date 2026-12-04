@@ -5,6 +5,7 @@ import { decrypt } from "@/core/privacy/crypto";
 import type { StaffUser } from "@/lib/staff-session";
 import { Alert, Assessment, Recommendation } from "@/models";
 import { assessmentDto, recommendationDto, userNames, userRef } from "./dto";
+import { scoringView } from "./scoring-view";
 import type { loadCaseResource } from "./resource";
 
 const ID = (v: unknown) => String(v);
@@ -25,10 +26,13 @@ export async function caseDetail(user: StaffUser, loaded: Awaited<ReturnType<typ
     Recommendation.find({ caseId: caseDoc._id, status: { $ne: "SUPERSEDED" } }).sort({ createdAt: -1 }).lean(),
     Alert.find({ caseId: caseDoc._id, status: "OPEN" }).select("level createdAt").lean(),
   ]);
-  const names = await userNames([
-    caseDoc.assignedCounsellorId,
-    ...recs.map((r) => r.decision?.byUserId),
-    ...(caseDoc.bandOverrides ?? []).map((o) => o.byUserId),
+  const [names, scoring] = await Promise.all([
+    userNames([
+      caseDoc.assignedCounsellorId,
+      ...recs.map((r) => r.decision?.byUserId),
+      ...(caseDoc.bandOverrides ?? []).map((o) => o.byUserId),
+    ]),
+    scoringView(latest?.configVersion),
   ]);
   const lastInteraction = interactions.at(-1);
   const consentOk = latestConsent && latestConsent.action !== "WITHDRAWN";
@@ -70,6 +74,7 @@ export async function caseDetail(user: StaffUser, loaded: Awaited<ReturnType<typ
       at: iso(o.at),
     })),
     assignedTo: userRef(caseDoc.assignedCounsellorId, names),
+    scoring,
   };
   return serializeCaseDetail(user, dto, resource);
 }

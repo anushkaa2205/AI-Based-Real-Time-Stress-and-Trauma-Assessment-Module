@@ -102,6 +102,7 @@ export function serializeCaseDetail(user: PolicyUser, c: CaseDetailDto, resource
     summary: c.summary,
     summaryTranslated: c.summaryTranslated,
     context: c.context,
+    scoring: c.scoring,
   };
 }
 

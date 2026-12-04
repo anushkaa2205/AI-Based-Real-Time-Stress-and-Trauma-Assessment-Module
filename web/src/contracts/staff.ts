@@ -126,6 +126,14 @@ export const CaseDetailDto = z.object({
   bandOverrides: z.array(z.unknown()),
   assignedTo: UserRef.nullable(),
   isPortal: z.boolean().optional(), // M.7
+  /** Voice analysis section: the weights and band thresholds the latest assessment used (full access only) */
+  scoring: z
+    .object({
+      version: z.number().int(),
+      dimensionWeights: z.partialRecord(Dimension, z.number()),
+      bandThresholds: z.object({ moderate: z.number(), high: z.number(), critical: z.number() }),
+    })
+    .optional(),
 });
 export type CaseDetailDto = z.infer<typeof CaseDetailDto>;
 
