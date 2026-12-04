@@ -1,11 +1,11 @@
 # Rules-only baseline (no AI)
 
-Scenarios: 62 · scoring config v3 · labels are drafts until two team members agree (AC-EVAL-01).
+Scenarios: 62 · scoring config v4 · labels are drafts until two team members agree (AC-EVAL-01).
 
 - **Band accuracy:** 48/62 (77%) — target ≥ 80% (AC-RISK-01)
 - **Critical scenarios placed below High:** 0 — target 0
 - **Expected recommendations produced:** 84/92 (91%) — target ≥ 85% (AC-REC-01)
-- **Slowest scenario:** 1635.7 ms
+- **Slowest scenario:** 568.9 ms
 - **Suicidal-ideation recall:** 100% (AC-NLP-01 target 100%) · **immediate-danger recall:** 100% (AC-NLP-02 target 100%)
 
 ## Confusion matrix (rows = expected, columns = rules-only result)
