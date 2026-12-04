@@ -15,6 +15,8 @@ import { useEnumLabel } from "./use-labels";
 import { AssignmentPanel } from "./assignment-panel";
 import { ComplaintPanel } from "./complaint-panel";
 import { OversightPanel } from "./oversight-panel";
+import { VoiceAnalysis } from "./voice-analysis/voice-analysis";
+import type { ScoringSettings } from "./voice-analysis/svi-gauge";
 
 /** Appendix A, step 3: 0–29 Low · 30–54 Moderate · 55–74 High · 75–100 Critical */
 const THRESHOLDS = [30, 55, 75];
@@ -128,6 +130,7 @@ interface CaseDetail {
   openAlerts: { id: string; level: string; createdAt: string }[];
   bandOverrides: { fromBand: string; toBand: string; reason: string; by: { name: string } | null; at: string }[];
   assignedTo: { id: string; name: string } | null;
+  scoring?: ScoringSettings;
 }
 
 
@@ -380,6 +383,9 @@ export function CaseDetailView({ caseId, assignmentChannels }: { caseId: string;
           ))}
         </div>
       </section>
+
+      {/* Voice and emotion analysis (Hasini, 4 Dec 2026): five panels from stored data only. */}
+      <VoiceAnalysis c={c} indicators={indicators} messages={messages} noShare={noShare} />
 
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="card card-pad flex flex-col gap-3">

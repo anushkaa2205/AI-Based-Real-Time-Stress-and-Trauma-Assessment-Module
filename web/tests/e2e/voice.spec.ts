@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { dropIntegrationKeys, integrationSession, staffLogin, withDb } from "./helpers";
+import { assignToDemoCounsellor, dropIntegrationKeys, integrationSession, releaseDemoAssignments, staffLogin, withDb } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -49,6 +49,7 @@ function wavWindows(path: string): Buffer[] {
 }
 
 test.afterAll(dropIntegrationKeys);
+test.afterAll(releaseDemoAssignments);
 
 test.beforeAll(async () => {
   const url = process.env.ANALYSIS_URL;
@@ -200,4 +201,51 @@ test("voice without voice consent is refused before any analysis (FR-CON-02)", a
   });
   expect(r.status()).toBe(409);
   expect((await r.json()).code).toBe("CONSENT_REQUIRED");
+});
+
+test("the case page shows the voice and emotion analysis from stored windows (voice analysis section)", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  const v = await integrationSession(request, { channel: "VOICE_CALL", consent: { voiceAnalysis: true, shareWithCounsellor: true } });
+  for (const [i, wav] of wavWindows(FIXTURE).entries()) {
+    const r = await request.post(`${v.base}/audio`, {
+      headers: v.headers,
+      multipart: { audio: { name: `w${i}.wav`, mimeType: "audio/wav", buffer: wav }, windowIndex: String(i), startMs: String(i * WINDOW_S * 1000) },
+    });
+    expect(r.status()).toBe(202);
+  }
+  const caseId = await assignToDemoCounsellor(v.docketNumber);
+  await staffLogin(page, "COUNSELLOR");
+  await page.goto(`/counsellor/case/${caseId}`);
+  const section = page.getByTestId("voice-analysis");
+  await expect(section).toBeVisible();
+  // Panel 1: one bar per window and the four cards.
+  await expect(section.getByTestId("speech-strip")).toBeVisible({ timeout: 15_000 });
+  await expect(section.getByTestId("speech-strip").locator("rect")).toHaveCount(wavWindows(FIXTURE).length);
+  for (const card of ["card-rate", "card-pauses", "card-pitch", "card-steadiness"]) await expect(section.getByTestId(card)).toBeVisible();
+  await expect(section.getByTestId("voice-header")).toContainText(v.docketNumber);
+  // Panels 3 and 5: the radar over the eight dimensions and the SVI gauge with the stored SVI.
+  await expect(section.getByTestId("dimension-radar")).toBeVisible();
+  await expect(section.getByTestId("dimension-ranked").locator("li")).toHaveCount(8);
+  await expect(section.getByTestId("svi-semicircle")).toBeVisible();
+  const svi = await page.request.get(`/api/v1/staff/cases/${caseId}`).then(async (r) => (await r.json()).svi as number | null);
+  await expect(section.getByTestId("svi-semicircle")).toHaveAttribute("data-svi", String(svi ?? ""));
+  await expect(section.getByTestId("voice-supporting")).toBeVisible();
+  // Every chart is labelled for screen readers.
+  for (const id of ["speech-strip", "dimension-radar", "svi-semicircle", "emotion-timeline"]) {
+    await expect(section.getByTestId(id)).toHaveAttribute("role", "img");
+    await expect(section.getByTestId(id)).toHaveAttribute("aria-label", /.+/);
+  }
+});
+
+test("without voice consent the case page shows one calm line instead of the voice panels", async ({ page, request }) => {
+  const v = await integrationSession(request, { consent: { voiceAnalysis: false, shareWithCounsellor: true } });
+  expect((await v.say("I am worried about my family after the meeting in the village.")).status()).toBeLessThan(300);
+  const caseId = await assignToDemoCounsellor(v.docketNumber);
+  await staffLogin(page, "COUNSELLOR");
+  await page.goto(`/counsellor/case/${caseId}`);
+  const section = page.getByTestId("voice-analysis");
+  await expect(section.getByTestId("voice-no-consent").first()).toHaveText("Voice analysis was not consented to.");
+  await expect(section.getByTestId("speech-strip")).toHaveCount(0);
+  await expect(section.getByTestId("emotion-timeline")).toHaveCount(0);
+  await expect(section.getByTestId("voice-supporting")).toHaveCount(0);
 });
