@@ -1062,6 +1062,11 @@
       "decline": "Decline",
       "declineOpen": "Decline…"
     },
+    "supportTasks": {
+      "title": "Support tasks",
+      "lead": "Medical help, legal aid, witness protection and rehabilitation are arranged by the helpline team. Move each task along here.",
+      "empty": "No support tasks for this case."
+    },
     "operator": {
       "svi": "SVI",
       "noVoice": "No voice yet.",
@@ -1529,11 +1534,6 @@
       "inShift": "On duty in shift (h)",
       "covered": "Shift covered",
       "noRota": "No rota"
-    },
-    "supportTasks": {
-      "title": "Support tasks",
-      "lead": "Medical help, legal aid, witness protection and rehabilitation are arranged by the helpline team. Move each task along here.",
-      "empty": "No support tasks for this case."
     }
   },
   "account": {
